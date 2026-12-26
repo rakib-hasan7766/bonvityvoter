@@ -4,80 +4,46 @@ import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import {
-  parseVoterExcel,
-  fuzzyScore,
-  toBn,
-  computeFamilyForTarget,
-  FamilyRelation,
-  RelationType,
+  parseVoterExcel, fuzzyScore, toBn, computeFamilyForTarget,
+  FamilyRelation, RelationType,
 } from "@/lib/voter-utils";
 import { printVoterSlip } from "@/lib/print-slip";
 
 interface Voter {
-  id: string;
-  serial_no: string;
-  name: string;
-  gender: "male" | "female";
-  father_husband_name: string;
-  mother_name: string;
-  occupation: string;
-  birth_date: string;
-  age: number | null;
-  address_full: string;
-  area_id: string;
-  ward_name: string;
-  family_id: string;
-  slip_given: boolean;
-  slip_given_at?: string | null;
-  slip_given_by?: string | null;
-  is_starred: boolean;
-  upload_id?: string;
+  id: string; serial_no: string; name: string; gender: "male" | "female";
+  father_husband_name: string; mother_name: string; occupation: string;
+  birth_date: string; age: number | null; address_full: string; area_id: string;
+  ward_name: string; family_id: string; slip_given: boolean;
+  slip_given_at?: string | null; slip_given_by?: string | null;
+  is_starred: boolean; upload_id?: string;
 }
 
 interface UploadRow {
-  id: string;
-  filename: string;
-  area_id: string;
-  gender: string;
-  row_count: number;
-  uploaded_by: string;
-  uploaded_at: string;
+  id: string; filename: string; area_id: string; gender: string;
+  row_count: number; uploaded_by: string; uploaded_at: string;
 }
 
 interface DialogState {
   type: "alert" | "confirm" | "prompt";
   variant?: "info" | "success" | "warning" | "error" | "danger";
-  title?: string;
-  message: string;
-  defaultValue?: string;
-  placeholder?: string;
-  onOk?: (val?: string) => void;
-  onCancel?: () => void;
+  title?: string; message: string; defaultValue?: string; placeholder?: string;
+  onOk?: (val?: string) => void; onCancel?: () => void;
 }
 
-interface SelectOption {
-  value: string;
-  label: string;
-  desc?: string;
-}
+interface SelectOption { value: string; label: string; desc?: string; }
 
-/* ================= CUSTOM SELECT (কোনো নেটিভ <select> নেই) ================= */
+type ModalState =
+  | { type: "voter"; voter: Voter }
+  | { type: "family"; voter: Voter };
+
 function CustomSelect({
-  value,
-  onChange,
-  options,
-  title,
-  className = "",
+  value, onChange, options, title, className = "",
 }: {
-  value: string;
-  onChange: (val: string) => void;
-  options: SelectOption[];
-  title?: string;
-  className?: string;
+  value: string; onChange: (val: string) => void;
+  options: SelectOption[]; title?: string; className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const current = options.find(o => o.value === value) || options[0];
-
   return (
     <>
       <button
@@ -90,52 +56,28 @@ function CustomSelect({
           <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-
       {open && (
-        <div
-          className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setOpen(false)}
-        >
-          <div
-            className="w-full max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white px-5 py-4 flex items-center justify-between">
-              <p className="font-bold text-sm">{title || "নির্বাচন করুন"}</p>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm"
-              >
-                ✕
-              </button>
+        <div className="fixed inset-0 z-[120] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setOpen(false)}>
+          <div className="w-full max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <p className="font-bold text-sm text-slate-800">{title || "নির্বাচন করুন"}</p>
+              <button type="button" onClick={() => setOpen(false)} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 text-sm">✕</button>
             </div>
             <div className="p-2 max-h-[65vh] overflow-y-auto space-y-1">
               {options.map(opt => {
                 const active = opt.value === value;
                 return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      onChange(opt.value);
-                      setOpen(false);
-                    }}
-                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-left transition-colors ${
-                      active
-                        ? "bg-emerald-50 border border-emerald-300 text-emerald-800"
-                        : "hover:bg-slate-50 text-slate-700 border border-transparent"
+                  <button key={opt.value} type="button"
+                    onClick={() => { onChange(opt.value); setOpen(false); }}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-left transition-colors ${
+                      active ? "bg-emerald-50 border border-emerald-300 text-emerald-800" : "hover:bg-slate-50 text-slate-700 border border-transparent"
                     }`}
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-bold truncate">{opt.label}</p>
                       {opt.desc && <p className="text-[11px] text-slate-500 truncate mt-0.5">{opt.desc}</p>}
                     </div>
-                    <span
-                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                        active ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"
-                      }`}
-                    >
+                    <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${active ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"}`}>
                       {active && (
                         <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
                           <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
@@ -153,8 +95,13 @@ function CustomSelect({
   );
 }
 
-function getTodayStr() {
-  return new Date().toISOString().split("T")[0];
+function getTodayStr() { return new Date().toISOString().split("T")[0]; }
+
+function maskDob(dob: string | null | undefined): string {
+  if (!dob || dob === "-") return "-";
+  const parts = String(dob).split("/");
+  if (parts.length === 3) return `${parts[0]}/••/••••`;
+  return "••/••/••••";
 }
 
 function relationStyle(rel: RelationType): { chip: string; label: string } {
@@ -171,146 +118,61 @@ function relationStyle(rel: RelationType): { chip: string; label: string } {
   }
 }
 
-/* ================= ভোটার কার্ডের ছবি তৈরি ও সেভ ================= */
 async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial: boolean): Promise<Blob> {
-  const W = 760;
-  const H = 960;
+  const W = 760, H = 960;
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
+  canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-
-  // Background gradient
   const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, "#064e3b");
-  bg.addColorStop(0.5, "#0f172a");
-  bg.addColorStop(1, "#022c22");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Decorative circles
-  ctx.fillStyle = "rgba(16,185,129,0.15)";
-  ctx.beginPath();
-  ctx.arc(W - 60, 80, 160, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "rgba(245,158,11,0.10)";
-  ctx.beginPath();
-  ctx.arc(60, H - 100, 150, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Inner card
-  const pad = 40;
-  const cardX = pad;
-  const cardY = 140;
-  const cardW = W - pad * 2;
-  const cardH = H - cardY - 90;
-
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
-  ctx.lineWidth = 2;
-  roundRect(ctx, cardX, cardY, cardW, cardH, 28);
-  ctx.fill();
-  ctx.stroke();
-
-  // Top badge / branding
-  ctx.fillStyle = "#10b981";
-  roundRect(ctx, 40, 40, 190, 42, 12);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
-  ctx.fillText("বনভেটি ২০২৫", 56, 68);
-
-  ctx.fillStyle = "#fbbf24";
-  ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
-  ctx.fillText("ভোটার তথ্য কার্ড", 250, 68);
-
-  // Avatar circle
-  ctx.fillStyle = "#059669";
-  ctx.beginPath();
-  ctx.arc(W / 2, cardY + 85, 52, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 44px 'Hind Siliguri', sans-serif";
-  ctx.textAlign = "center";
+  bg.addColorStop(0, "#064e3b"); bg.addColorStop(0.5, "#0f172a"); bg.addColorStop(1, "#022c22");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(16,185,129,0.15)"; ctx.beginPath(); ctx.arc(W - 60, 80, 160, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "rgba(245,158,11,0.10)"; ctx.beginPath(); ctx.arc(60, H - 100, 150, 0, Math.PI * 2); ctx.fill();
+  const pad = 40, cardX = pad, cardY = 140, cardW = W - pad * 2, cardH = H - cardY - 90;
+  ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 2;
+  roundRect(ctx, cardX, cardY, cardW, cardH, 28); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#10b981"; roundRect(ctx, 40, 40, 190, 42, 12); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px 'Hind Siliguri', sans-serif"; ctx.fillText("বনভেটি ২০২৫", 56, 68);
+  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px 'Hind Siliguri', sans-serif"; ctx.fillText("ভোটার তথ্য কার্ড", 250, 68);
+  ctx.fillStyle = "#059669"; ctx.beginPath(); ctx.arc(W / 2, cardY + 85, 52, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 44px 'Hind Siliguri', sans-serif"; ctx.textAlign = "center";
   ctx.fillText((voter.name || "?").trim().charAt(0), W / 2, cardY + 100);
-
-  // Name
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 34px 'Hind Siliguri', sans-serif";
-  ctx.fillText(voter.name || "", W / 2, cardY + 180);
-
-  // Subtitle
-  ctx.fillStyle = "#6ee7b7";
-  ctx.font = "600 20px 'Hind Siliguri', sans-serif";
-  const sub = `${areaName} • ${voter.gender === "male" ? "পুরুষ" : "মহিলা"}${!hideSerial ? ` • ক্রমিক ${toBn(voter.serial_no)}` : ""}`;
-  ctx.fillText(sub, W / 2, cardY + 215);
-
-  // Info rows
+  ctx.font = "bold 34px 'Hind Siliguri', sans-serif"; ctx.fillText(voter.name || "", W / 2, cardY + 180);
+  ctx.fillStyle = "#6ee7b7"; ctx.font = "600 20px 'Hind Siliguri', sans-serif";
+  ctx.fillText(`${areaName} • ${voter.gender === "male" ? "পুরুষ" : "মহিলা"}${!hideSerial ? ` • ক্রমিক ${toBn(voter.serial_no)}` : ""}`, W / 2, cardY + 215);
   const rows: [string, string][] = [
     ["পিতা / স্বামী", voter.father_husband_name || "-"],
     ["মাতা", voter.mother_name || "-"],
     ["পেশা", voter.occupation || "-"],
-    ["জন্ম তারিখ", voter.birth_date || "-"],
     ["পাড়া", voter.ward_name || "-"],
     ["ঠিকানা", voter.address_full || "-"],
   ];
-
-  let y = cardY + 275;
-  ctx.textAlign = "left";
+  let y = cardY + 275; ctx.textAlign = "left";
   for (const [label, val] of rows) {
-    ctx.fillStyle = "rgba(255,255,255,0.06)";
-    roundRect(ctx, cardX + 28, y - 26, cardW - 56, 62, 14);
-    ctx.fill();
-
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "600 16px 'Hind Siliguri', sans-serif";
-    ctx.fillText(label, cardX + 46, y - 4);
-
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
-    const maxW = cardW - 100;
-    const lines = wrapText(ctx, val, maxW);
+    ctx.fillStyle = "rgba(255,255,255,0.06)"; roundRect(ctx, cardX + 28, y - 26, cardW - 56, 62, 14); ctx.fill();
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px 'Hind Siliguri', sans-serif"; ctx.fillText(label, cardX + 46, y - 4);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
+    const lines = wrapText(ctx, val, cardW - 100);
     ctx.fillText(lines[0] || "-", cardX + 46, y + 20);
-
     y += 74;
   }
-
-  // Footer
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#fbbf24";
-  ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
+  ctx.textAlign = "center"; ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
   ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি ইউনিয়ন", W / 2, H - 48);
-
-  return new Promise(resolve => {
-    canvas.toBlob(blob => {
-      if (blob) resolve(blob);
-    }, "image/png", 0.95);
-  });
+  return new Promise(resolve => { canvas.toBlob(blob => { if (blob) resolve(blob); }, "image/png", 0.95); });
 }
 
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-  const words = String(text).split(" ");
-  const lines: string[] = [];
-  let current = "";
+  const words = String(text).split(" "); const lines: string[] = []; let current = "";
   for (const w of words) {
     const test = current ? current + " " + w : w;
-    if (ctx.measureText(test).width > maxWidth && current) {
-      lines.push(current);
-      current = w;
-    } else {
-      current = test;
-    }
+    if (ctx.measureText(test).width > maxWidth && current) { lines.push(current); current = w; }
+    else current = test;
   }
   if (current) lines.push(current);
   return lines;
@@ -321,7 +183,6 @@ export default function DashboardPage() {
   const [areas, setAreas] = useState<any[]>([]);
   const [allVoters, setAllVoters] = useState<Voter[]>([]);
   const [loading, setLoading] = useState(true);
-
   const profileRef = useRef<any>(null);
   const myAreaIdsRef = useRef<string[]>([]);
 
@@ -338,8 +199,11 @@ export default function DashboardPage() {
   const todayCountRef = useRef(0);
   const cardOpensRef = useRef(0);
 
-  const [selectedVoter, setSelectedVoter] = useState<Voter | null>(null);
-  const [familyModalVoter, setFamilyModalVoter] = useState<Voter | null>(null);
+  // Modal stack (for proper back navigation)
+  const [modalStack, setModalStack] = useState<ModalState[]>([]);
+  const currentModal = modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
+  const selectedVoter = currentModal?.type === "voter" ? currentModal.voter : null;
+  const familyModalVoter = currentModal?.type === "family" ? currentModal.voter : null;
 
   const [uploadAreaId, setUploadAreaId] = useState("");
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
@@ -363,6 +227,7 @@ export default function DashboardPage() {
   const isAdmin = role === "admin";
   const isManager = role === "manager";
   const isUser = role === "user";
+  const showFullDob = isAdmin || isManager || profile?.can_view_dob === true;
 
   const dailySearchLimit = profile?.daily_search_limit ?? 5;
   const dailyCardLimit = profile?.daily_card_limit ?? 20;
@@ -376,52 +241,27 @@ export default function DashboardPage() {
   function showPrompt(message: string, onOk: (val: string) => void, placeholder?: string, title?: string) {
     setDialog({ type: "prompt", message, onOk: (val) => onOk(val || ""), placeholder, title });
   }
-  function showToast(msg: string) {
-    setToast(msg);
-    setTimeout(() => setToast(null), 2500);
-  }
+  function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2500); }
 
-  const areaMap = useMemo(() => {
-    const m: Record<string, string> = {};
-    areas.forEach(a => (m[a.id] = a.name));
-    return m;
-  }, [areas]);
-
-  const visibleAreas = useMemo(() => {
-    if (isManager) return areas.filter(a => myAreaIds.includes(a.id));
-    return areas;
-  }, [areas, isManager, myAreaIds]);
-
-  const voters = useMemo(() => {
-    if (activeAreaId === "all") return allVoters;
-    return allVoters.filter(v => v.area_id === activeAreaId);
-  }, [allVoters, activeAreaId]);
+  const areaMap = useMemo(() => { const m: Record<string, string> = {}; areas.forEach(a => (m[a.id] = a.name)); return m; }, [areas]);
+  const visibleAreas = useMemo(() => { if (isManager) return areas.filter(a => myAreaIds.includes(a.id)); return areas; }, [areas, isManager, myAreaIds]);
+  const voters = useMemo(() => { if (activeAreaId === "all") return allVoters; return allVoters.filter(v => v.area_id === activeAreaId); }, [allVoters, activeAreaId]);
 
   useEffect(() => {
     if (!isManager) return;
     if (visibleAreas.length === 0) return;
-    if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) {
-      setActiveAreaId(visibleAreas[0].id);
-    }
+    if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) setActiveAreaId(visibleAreas[0].id);
   }, [isManager, visibleAreas, activeAreaId]);
 
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     const onlyAreas = profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
-    if (onlyAreas && onlyAreas.length === 0) {
-      setAllVoters([]);
-      if (!silent) setLoading(false);
-      return;
-    }
-    const PAGE = 1000;
-    let from = 0;
-    let all: Voter[] = [];
+    if (onlyAreas && onlyAreas.length === 0) { setAllVoters([]); if (!silent) setLoading(false); return; }
+    const PAGE = 1000; let from = 0; let all: Voter[] = [];
     while (true) {
-      let q = supabase
-        .from("voters")
+      let q = supabase.from("voters")
         .select("id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id")
-        .eq("is_deleted", false)
-        .order("serial_no", { ascending: true });
+        .eq("is_deleted", false).order("serial_no", { ascending: true });
       if (onlyAreas) q = q.in("area_id", onlyAreas);
       const { data, error } = await q.range(from, from + PAGE - 1);
       if (error || !data || data.length === 0) break;
@@ -429,32 +269,16 @@ export default function DashboardPage() {
       if (data.length < PAGE) break;
       from += PAGE;
     }
-    if (all.length > 0) {
-      setAllVoters(all);
-      try { localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all)); } catch {}
-    } else {
-      try {
-        const cached = localStorage.getItem("bonbheti_voters_cache");
-        if (cached) setAllVoters(JSON.parse(cached));
-      } catch {}
-    }
+    if (all.length > 0) { setAllVoters(all); try { localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all)); } catch {} }
+    else { try { const c = localStorage.getItem("bonbheti_voters_cache"); if (c) setAllVoters(JSON.parse(c)); } catch {} }
     if (!silent) setLoading(false);
   }, []);
 
   const loadUserActivity = useCallback(async (userId: string) => {
     const today = getTodayStr();
-    const { data } = await supabase
-      .from("user_daily_activity")
-      .select("search_count,card_open_count")
-      .eq("user_id", userId)
-      .eq("activity_date", today)
-      .single();
-    const s = data?.search_count || 0;
-    const c = data?.card_open_count || 0;
-    todayCountRef.current = s;
-    cardOpensRef.current = c;
-    setTodayCount(s);
-    setCardOpens(c);
+    const { data } = await supabase.from("user_daily_activity").select("search_count,card_open_count").eq("user_id", userId).eq("activity_date", today).single();
+    const s = data?.search_count || 0; const c = data?.card_open_count || 0;
+    todayCountRef.current = s; cardOpensRef.current = c; setTodayCount(s); setCardOpens(c);
   }, []);
 
   const loadUploads = useCallback(async () => {
@@ -471,15 +295,17 @@ export default function DashboardPage() {
       supabase.from("areas").select("*").order("name"),
       supabase.from("user_daily_activity").select("*").eq("activity_date", today),
     ]);
-    setAllUsers(u || []);
-    setManagerAreas(ma || []);
-    setRequests(rq || []);
-    setAreas(ar || []);
+    setAllUsers(u || []); setManagerAreas(ma || []); setRequests(rq || []); setAreas(ar || []);
     const actMap: Record<string, { search_count: number; card_open_count: number }> = {};
-    (act || []).forEach((a: any) => {
-      actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count };
-    });
+    (act || []).forEach((a: any) => { actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count }; });
     setUserActivities(actMap);
+  }, []);
+
+  const loadProfile = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user) return;
+    const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
+    if (p) { profileRef.current = p; setProfile(p); }
   }, []);
 
   useEffect(() => {
@@ -487,137 +313,87 @@ export default function DashboardPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) { setLoading(false); return; }
       const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
-      profileRef.current = p;
-      setProfile(p);
-
+      profileRef.current = p; setProfile(p);
       const { data: areaList } = await supabase.from("areas").select("*").order("name");
-      setAreas(areaList || []);
-      if (areaList?.[0]) setUploadAreaId(areaList[0].id);
-
+      setAreas(areaList || []); if (areaList?.[0]) setUploadAreaId(areaList[0].id);
       if (p?.role === "manager") {
         const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", session.user.id);
         const ids = (ma || []).map((x: any) => x.area_id);
-        myAreaIdsRef.current = ids;
-        setMyAreaIds(ids);
+        myAreaIdsRef.current = ids; setMyAreaIds(ids);
         if (ids[0]) setActiveAreaId(ids[0]);
       }
-
-      await Promise.all([
-        loadVoters(),
-        loadUserActivity(session.user.id),
-        loadUploads(),
-      ]);
+      await Promise.all([loadVoters(), loadUserActivity(session.user.id), loadUploads()]);
       if (p?.role === "admin") await loadAdminData();
     })();
   }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
 
+  // Polling
   useEffect(() => {
-    if (!isAdmin && !isManager) return;
     const timer = setInterval(async () => {
       if (document.visibilityState === "visible") {
-        await loadVoters(true);
         if (isAdmin) await loadUploads();
+        if (isAdmin || isManager) await loadVoters(true);
+        await loadProfile();
       }
     }, 10000);
     return () => clearInterval(timer);
-  }, [isAdmin, isManager, loadVoters, loadUploads]);
+  }, [isAdmin, isManager, loadVoters, loadUploads, loadProfile]);
 
   async function recordActivity(field: "search_count" | "card_open_count") {
     if (!profile?.id) return;
     const today = getTodayStr();
-    const { data: existing } = await supabase
-      .from("user_daily_activity")
-      .select("id")
-      .eq("user_id", profile.id)
-      .eq("activity_date", today)
-      .single();
+    const { data: existing } = await supabase.from("user_daily_activity").select("id").eq("user_id", profile.id).eq("activity_date", today).single();
     const currentVal = field === "search_count" ? todayCountRef.current : cardOpensRef.current;
-    if (existing) {
-      await supabase.from("user_daily_activity").update({ [field]: currentVal }).eq("id", existing.id);
-    } else {
-      await supabase.from("user_daily_activity").insert({
-        user_id: profile.id,
-        activity_date: today,
-        [field]: 1,
-      });
-    }
+    if (existing) await supabase.from("user_daily_activity").update({ [field]: currentVal }).eq("id", existing.id);
+    else await supabase.from("user_daily_activity").insert({ user_id: profile.id, activity_date: today, [field]: 1 });
   }
 
   const performSearch = useCallback(async (explicitQ?: string) => {
     const q = (explicitQ ?? query).trim();
-    if (q.length < 1) {
-      setSearched(false);
-      setResults([]);
-      return;
-    }
-
+    if (q.length < 1) { setSearched(false); setResults([]); return; }
     if (isUser && todayCountRef.current >= dailySearchLimit) {
       showAlert(`আজকের ${dailySearchLimit}টি সার্চের লিমিট শেষ! রাত ১২টায় রিসেট হবে।`, "warning", "সার্চ লিমিট শেষ");
       return;
     }
-
     let pool = voters;
     if (genderFilter !== "all") pool = pool.filter(v => v.gender === genderFilter);
-
-    const scored = pool
-      .map(v => {
-        let score = 0;
-        if (searchField === "all") {
-          // কোনো অতিরিক্ত গুণক ছাড়া সঠিক স্কোর
-          const sName = fuzzyScore(q, v.name);
-          const sFather = fuzzyScore(q, v.father_husband_name);
-          const sMother = fuzzyScore(q, v.mother_name);
-          const sSerial = fuzzyScore(q, v.serial_no);
-          const sAddr = q.length >= 3 ? fuzzyScore(q, v.address_full) : 0;
-          const sWard = q.length >= 3 ? fuzzyScore(q, v.ward_name) : 0;
-          score = Math.max(
-            sName,
-            sFather >= 75 ? sFather - 4 : sFather,
-            sMother >= 75 ? sMother - 5 : sMother,
-            sSerial,
-            sAddr >= 80 ? sAddr - 6 : sAddr,
-            sWard >= 80 ? sWard - 10 : sWard
-          );
-        } else {
-          const map: Record<string, string | null | undefined> = {
-            name: v.name,
-            father: v.father_husband_name,
-            mother: v.mother_name,
-            address: v.address_full,
-            serial: v.serial_no,
-          };
-          score = fuzzyScore(q, map[searchField]);
-        }
-        return { voter: v, score };
-      })
-      .filter(x => x.score >= 55)
-      .sort((a, b) => b.score - a.score);
-
+    const scored = pool.map(v => {
+      let score = 0;
+      if (searchField === "all") {
+        const sName = fuzzyScore(q, v.name), sFather = fuzzyScore(q, v.father_husband_name),
+          sMother = fuzzyScore(q, v.mother_name), sSerial = fuzzyScore(q, v.serial_no),
+          sAddr = q.length >= 3 ? fuzzyScore(q, v.address_full) : 0,
+          sWard = q.length >= 3 ? fuzzyScore(q, v.ward_name) : 0;
+        score = Math.max(sName, sFather >= 75 ? sFather - 4 : sFather, sMother >= 75 ? sMother - 5 : sMother,
+          sSerial, sAddr >= 80 ? sAddr - 6 : sAddr, sWard >= 80 ? sWard - 10 : sWard);
+      } else {
+        const map: Record<string, string | null | undefined> = {
+          name: v.name, father: v.father_husband_name, mother: v.mother_name,
+          address: v.address_full, serial: v.serial_no,
+        };
+        score = fuzzyScore(q, map[searchField]);
+      }
+      return { voter: v, score };
+    }).filter(x => x.score >= 55).sort((a, b) => b.score - a.score);
     const maxResults = isUser ? 20 : 100;
     const finalList = scored.slice(0, maxResults);
-
-    setResults(finalList);
-    setSearched(true);
-
+    setResults(finalList); setSearched(true);
     if (isUser && profile?.id) {
-      todayCountRef.current = todayCountRef.current + 1;
-      setTodayCount(todayCountRef.current);
+      todayCountRef.current += 1; setTodayCount(todayCountRef.current);
       await recordActivity("search_count");
     }
   }, [query, searchField, genderFilter, voters, isUser, dailySearchLimit, profile]);
 
-  // Auto-search শুধু Admin ও Manager-এর জন্য; Normal User বাটনে ক্লিক করলেই সার্চ হবে
   useEffect(() => {
     if (isUser) return;
     const q = query.trim();
-    if (q.length < 2) {
-      setSearched(false);
-      setResults([]);
-      return;
-    }
+    if (q.length < 2) { setSearched(false); setResults([]); return; }
     const timer = setTimeout(() => { performSearch(q); }, 600);
     return () => clearTimeout(timer);
   }, [isUser, query, searchField, genderFilter, activeAreaId, voters.length]);
+
+  function pushModal(m: ModalState) { setModalStack(prev => [...prev, m]); }
+  function closeModal() { setModalStack(prev => prev.slice(0, -1)); }
 
   function openVoterCard(v: Voter) {
     if (isUser) {
@@ -625,21 +401,36 @@ export default function DashboardPage() {
         showAlert(`আজকের ${dailyCardLimit}টি কার্ড দেখার লিমিট শেষ! রাত ১২টায় রিসেট হবে।`, "warning", "কার্ড লিমিট শেষ");
         return;
       }
-      cardOpensRef.current = cardOpensRef.current + 1;
-      setCardOpens(cardOpensRef.current);
+      cardOpensRef.current += 1; setCardOpens(cardOpensRef.current);
       recordActivity("card_open_count");
     }
-    setSelectedVoter(v);
+    pushModal({ type: "voter", voter: v });
+  }
+
+  function openFamilyFromVoter(v: Voter) { pushModal({ type: "family", voter: v }); }
+
+  async function requestDob() {
+    if (!profile?.id || profile.dob_request_pending || profile?.can_view_dob) return;
+    await supabase.from("users").update({ dob_request_pending: true }).eq("id", profile.id);
+    setProfile((prev: any) => ({ ...prev, dob_request_pending: true }));
+    profileRef.current = { ...profileRef.current, dob_request_pending: true };
+    showToast("অনুমতির জন্য অনুরোধ পাঠানো হয়েছে");
+  }
+
+  async function approveDob(userId: string) {
+    await supabase.from("users").update({ can_view_dob: true, dob_request_pending: false }).eq("id", userId);
+    await loadAdminData(); showToast("জন্ম তারিখ দেখার অনুমতি দেওয়া হয়েছে");
+  }
+  async function rejectDob(userId: string) {
+    await supabase.from("users").update({ dob_request_pending: false }).eq("id", userId);
+    await loadAdminData(); showToast("অনুরোধ প্রত্যাখ্যান করা হয়েছে");
   }
 
   async function toggleSlipGiven(v: Voter) {
     if (isUser) { showAlert("আপনার রোলে এই কাজ করা যাবে না", "warning"); return; }
-    const newVal = !v.slip_given;
-    const now = new Date().toISOString();
+    const newVal = !v.slip_given; const now = new Date().toISOString();
     setAllVoters(prev => prev.map(x => x.id === v.id ? { ...x, slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null } : x));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, slip_given: newVal } } : r)));
-    setSelectedVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
-    setFamilyModalVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
     const { error } = await supabase.from("voters").update({ slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null }).eq("id", v.id);
     if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); loadVoters(true); }
   }
@@ -648,8 +439,6 @@ export default function DashboardPage() {
     const newVal = !v.is_starred;
     setAllVoters(prev => prev.map(x => (x.id === v.id ? { ...x, is_starred: newVal } : x)));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, is_starred: newVal } } : r)));
-    setSelectedVoter(prev => (prev && prev.id === v.id ? { ...prev, is_starred: newVal } : prev));
-    setFamilyModalVoter(prev => (prev && prev.id === v.id ? { ...prev, is_starred: newVal } : prev));
     await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
   }
 
@@ -657,9 +446,7 @@ export default function DashboardPage() {
     if (isAdmin) {
       showConfirm("এই ভোটার ডিলিট করবেন?", async () => {
         await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id);
-        setSelectedVoter(null);
-        loadVoters(true);
-        showToast("ভোটার ডিলিট হয়েছে");
+        closeModal(); loadVoters(true); showToast("ভোটার ডিলিট হয়েছে");
       }, "danger", "ডিলিট নিশ্চিত করুন");
     } else if (isManager) {
       showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => {
@@ -671,7 +458,7 @@ export default function DashboardPage() {
   }
 
   async function copyVoterInfo(v: Voter) {
-    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${v.birth_date}\nঠিকানা: ${v.address_full}`;
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nঠিকানা: ${v.address_full}`;
     try { await navigator.clipboard.writeText(text); showToast("কপি হয়েছে ✓"); }
     catch { showPrompt("কপি করুন:", () => {}, text); }
   }
@@ -683,55 +470,37 @@ export default function DashboardPage() {
       const blob = await generateVoterCardBlob(v, areaName, isUser);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = `${(v.name || "voter").replace(/\s+/g, "_")}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
+      a.href = url; a.download = `${(v.name || "voter").replace(/\s+/g, "_")}.png`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       showToast("ছবি সেভ হয়েছে ✓");
-    } catch {
-      showAlert("ছবি সেভ করা যায়নি", "error");
-    }
+    } catch { showAlert("ছবি সেভ করা যায়নি", "error"); }
   }
 
   async function shareVoterInfo(v: Voter) {
     const areaName = areaMap[v.area_id] || "বনভেটি";
-    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${v.birth_date}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
     try {
       if (typeof navigator !== "undefined" && (navigator as any).share) {
         try {
           const blob = await generateVoterCardBlob(v, areaName, isUser);
           const file = new File([blob], "voter-card.png", { type: "image/png" });
           if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) {
-            await (navigator as any).share({
-              title: v.name,
-              text,
-              files: [file],
-            });
+            await (navigator as any).share({ title: v.name, text, files: [file] });
             return;
           }
         } catch {}
         await (navigator as any).share({ title: v.name, text });
-      } else {
-        await navigator.clipboard.writeText(text);
-        showToast("তথ্য কপি হয়েছে ✓");
-      }
+      } else { await navigator.clipboard.writeText(text); showToast("তথ্য কপি হয়েছে ✓"); }
     } catch {
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast("তথ্য কপি হয়েছে ✓");
-      } catch {
-        showAlert("শেয়ার করা যায়নি", "error");
-      }
+      try { await navigator.clipboard.writeText(text); showToast("তথ্য কপি হয়েছে ✓"); }
+      catch { showAlert("শেয়ার করা যায়নি", "error"); }
     }
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file || !uploadAreaId) return;
-    setUploading(true);
-    setUploadMsg("ফাইল পড়া হচ্ছে...");
+    const file = e.target.files?.[0]; if (!file || !uploadAreaId) return;
+    setUploading(true); setUploadMsg("ফাইল পড়া হচ্ছে...");
     try {
       const { data: upData, error: upErr } = await supabase.from("uploads").insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id }).select("id").single();
       if (upErr) throw upErr;
@@ -766,8 +535,7 @@ export default function DashboardPage() {
 
   async function updateUserRole(userId: string, newRole: string) {
     await supabase.from("users").update({ role: newRole }).eq("id", userId);
-    await loadAdminData();
-    showToast("রোল আপডেট হয়েছে");
+    await loadAdminData(); showToast("রোল আপডেট হয়েছে");
   }
 
   async function updateUserLimit(userId: string, field: "daily_card_limit" | "daily_search_limit", value: number) {
@@ -779,8 +547,7 @@ export default function DashboardPage() {
   function resetUserActivity(userId: string, userName: string) {
     showConfirm(`"${userName}" এর আজকের সার্চ ও কার্ড লিমিট রিসেট করবেন?`, async () => {
       await supabase.from("user_daily_activity").delete().eq("user_id", userId).eq("activity_date", getTodayStr());
-      await loadAdminData();
-      showToast("লিমিট রিসেট হয়েছে");
+      await loadAdminData(); showToast("লিমিট রিসেট হয়েছে");
     }, "warning", "লিমিট রিসেট");
   }
 
@@ -793,15 +560,13 @@ export default function DashboardPage() {
 
   async function handleAddArea(e: React.FormEvent) {
     e.preventDefault();
-    const name = newAreaName.trim();
-    if (!name) return;
+    const name = newAreaName.trim(); if (!name) return;
     if (areas.some(a => a.name === name)) { showAlert("এই নামে এলাকা আগেই আছে", "warning"); return; }
     setAddingArea(true);
     try {
       const { data, error } = await supabase.from("areas").insert({ name, union_name: "বনভেটি", district: "বগুড়া" }).select("id").single();
       if (error) throw error;
-      setNewAreaName("");
-      await loadAdminData();
+      setNewAreaName(""); await loadAdminData();
       if (data?.id) setUploadAreaId(data.id);
       showToast("নতুন এলাকা যোগ হয়েছে: " + name);
     } catch (err: any) { showAlert("সমস্যা: " + (err?.message || "এলাকা যোগ ব্যর্থ"), "error"); }
@@ -836,26 +601,17 @@ export default function DashboardPage() {
     return computeFamilyForTarget(familyModalVoter, voters);
   }, [familyModalVoter, voters]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  if (loading) return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /></div>;
 
-  if (!profile) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 p-4">
-        <p className="text-sm text-slate-600">প্রথমে লগইন করুন</p>
-        <Link href="/" className="bg-emerald-600 text-white px-5 py-2 rounded-lg text-sm font-semibold">হোমে ফিরুন</Link>
-      </div>
-    );
-  }
+  if (!profile) return (
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 p-4">
+      <p className="text-sm text-slate-600">প্রথমে লগইন করুন</p>
+      <Link href="/" className="bg-emerald-600 text-white px-5 py-2 rounded-lg text-sm font-semibold">হোমে ফিরুন</Link>
+    </div>
+  );
 
   const pendingCount = requests.filter(r => r.status === "pending").length;
   const activeAreaName = activeAreaId === "all" ? "সব এলাকা" : (areaMap[activeAreaId] || "এলাকা");
-
   const searchFieldOptions: SelectOption[] = [
     { value: "all", label: "সব তথ্য", desc: "নাম, পিতা-মাতা, ঠিকানা, ক্রমিক" },
     { value: "name", label: "ভোটারের নাম" },
@@ -864,16 +620,14 @@ export default function DashboardPage() {
     { value: "address", label: "ঠিকানা" },
     { value: "serial", label: "ক্রমিক নং" },
   ];
-
   const genderOptions: SelectOption[] = [
     { value: "all", label: "সব লিঙ্গ" },
     { value: "male", label: "পুরুষ" },
     { value: "female", label: "মহিলা" },
   ];
-
   const roleOptions: SelectOption[] = [
-    { value: "user", label: "ইউজার", desc: "সীমিত সার্চ ও কার্ড দেখার সুবিধা" },
-    { value: "manager", label: "ম্যানেজার", desc: "নির্ধারিত এলাকার সব ভোটার ও স্লিপ" },
+    { value: "user", label: "ইউজার", desc: "সীমিত সার্চ ও কার্ড" },
+    { value: "manager", label: "ম্যানেজার", desc: "এলাকার সব ভোটার" },
     { value: "admin", label: "অ্যাডমিন", desc: "সম্পূর্ণ নিয়ন্ত্রণ" },
   ];
 
@@ -883,18 +637,14 @@ export default function DashboardPage() {
         <div className="max-w-5xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Link href="/" className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 shrink-0">
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M19 12H5m6-6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5m6-6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </Link>
             <div className="min-w-0">
               <p className="text-xs font-semibold truncate">{profile.name || profile.email}</p>
               <p className="text-[10px] text-emerald-200 uppercase">{role}</p>
             </div>
           </div>
-          <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg shrink-0">
-            লগ আউট
-          </button>
+          <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg shrink-0">লগ আউট</button>
         </div>
       </header>
 
@@ -932,7 +682,7 @@ export default function DashboardPage() {
             <div className="flex items-start justify-between gap-2 flex-wrap">
               <div>
                 <h1 className="text-base font-bold text-slate-900">ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span></h1>
-                <p className="text-[11px] text-slate-500">এই এলাকায় মোট {toBn(voters.length)} জন ভোটার • বাংলা বা বাংলিশে লিখুন</p>
+                <p className="text-[11px] text-slate-500">এই এলাকায় মোট {toBn(voters.length)} জন ভোটার</p>
               </div>
               {isUser && (
                 <div className="flex gap-1.5 flex-wrap">
@@ -943,62 +693,29 @@ export default function DashboardPage() {
             </div>
 
             {isManager && myAreaIds.length === 0 && (
-              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-lg">আপনার কোনো এলাকা অ্যাসাইন করা নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।</div>
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-lg">আপনার কোনো এলাকা অ্যাসাইন করা নেই।</div>
             )}
 
             <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-sm">
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  performSearch();
-                }}
-                className="flex gap-2"
-              >
+              <form onSubmit={e => { e.preventDefault(); performSearch(); }} className="flex gap-2">
                 <div className="flex-1 relative min-w-0">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
                     <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" strokeLinecap="round" /></svg>
                   </span>
-                  <input
-                    value={query}
-                    onChange={e => setQuery(e.target.value)}
-                    placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক (1 / ১)..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-8 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
-                  />
+                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক (1 / ১)..." className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-8 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600" />
                   {query && (
-                    <button
-                      type="button"
-                      onClick={() => { setQuery(""); setSearched(false); setResults([]); }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
-                    >
+                    <button type="button" onClick={() => { setQuery(""); setSearched(false); setResults([]); }} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700">
                       <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" /></svg>
                     </button>
                   )}
                 </div>
-                <button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shrink-0">
-                  খুঁজুন
-                </button>
+                <button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shrink-0">খুঁজুন</button>
               </form>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <CustomSelect
-                  title="কোথায় খুঁজবেন?"
-                  value={searchField}
-                  onChange={v => setSearchField(v as any)}
-                  options={searchFieldOptions}
-                />
-                <CustomSelect
-                  title="লিঙ্গ নির্বাচন"
-                  value={genderFilter}
-                  onChange={v => setGenderFilter(v as any)}
-                  options={genderOptions}
-                />
-                <button
-                  type="button"
-                  onClick={() => { setQuery(""); setSearched(false); setResults([]); }}
-                  className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
-                >
-                  রিসেট
-                </button>
+                <CustomSelect title="কোথায় খুঁজবেন?" value={searchField} onChange={v => setSearchField(v as any)} options={searchFieldOptions} />
+                <CustomSelect title="লিঙ্গ নির্বাচন" value={genderFilter} onChange={v => setGenderFilter(v as any)} options={genderOptions} />
+                <button type="button" onClick={() => { setQuery(""); setSearched(false); setResults([]); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200">রিসেট</button>
               </div>
             </div>
 
@@ -1010,75 +727,48 @@ export default function DashboardPage() {
 
             {searched && (
               <div>
-                <p className="text-xs text-slate-500 mb-2">
-                  {results.length === 0
-                    ? "কোনো মিল পাওয়া যায়নি — বানান বা ফিল্টার বদলে দেখুন।"
-                    : `${toBn(results.length)}টি ফলাফল`}
-                </p>
+                <p className="text-xs text-slate-500 mb-2">{results.length === 0 ? "কোনো মিল পাওয়া যায়নি — বানান বা ফিল্টার বদলে দেখুন।" : `${toBn(results.length)}টি ফলাফল`}</p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {results.map(({ voter: v, score }) => {
-                    // সঠিক ব্যাজ লজিক
-                    const badge =
-                      score >= 98
-                        ? { text: "হুবহু মিল", cls: "bg-emerald-100 text-emerald-800 border-emerald-300" }
-                        : score >= 85
-                        ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-800 border-sky-300" }
-                        : score >= 70
-                        ? { text: "কিছু মিল", cls: "bg-amber-100 text-amber-800 border-amber-300" }
-                        : { text: "কাছাকাছি মিল", cls: "bg-orange-50 text-orange-700 border-orange-200" };
+                    const badge = score >= 98 ? { text: "হুবহু মিল", cls: "bg-emerald-100 text-emerald-800 border-emerald-300" }
+                      : score >= 85 ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-800 border-sky-300" }
+                      : score >= 70 ? { text: "কিছু মিল", cls: "bg-amber-100 text-amber-800 border-amber-300" }
+                      : { text: "কাছাকাছি মিল", cls: "bg-orange-50 text-orange-700 border-orange-200" };
 
                     let borderCls = "border border-slate-200";
-                    if (v.slip_given && v.is_starred) {
-                      borderCls = "border-2 border-emerald-500 ring-2 ring-amber-400";
-                    } else if (v.slip_given) {
-                      borderCls = "border-2 border-emerald-500";
-                    } else if (v.is_starred) {
-                      borderCls = "border-2 border-amber-500";
-                    }
+                    if (v.slip_given && v.is_starred) borderCls = "border-2 border-emerald-500 ring-2 ring-amber-400";
+                    else if (v.slip_given) borderCls = "border-2 border-emerald-500";
+                    else if (v.is_starred) borderCls = "border-2 border-amber-500";
 
                     return (
                       <div key={v.id} onClick={() => openVoterCard(v)} className={`bg-white ${borderCls} hover:shadow-md rounded-xl p-3 shadow-sm space-y-2 cursor-pointer transition-all active:scale-[0.99]`}>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                            {!isUser && (
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">#{toBn(v.serial_no)}</span>
-                            )}
+                            {!isUser && (<span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">#{toBn(v.serial_no)}</span>)}
                             <span className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold ${badge.cls}`}>{badge.text}</span>
                           </div>
-
                           <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                             {!isUser && (
-                              <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`} title="স্টার">
+                              <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={v.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z" /></svg>
                               </button>
                             )}
-
-                            {/* Print শুধু Admin/Manager দেখবে */}
                             {!isUser && (
-                              <button onClick={() => printVoterSlip(v, "80mm")} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="প্রিন্ট">
+                              <button onClick={() => printVoterSlip(v, "80mm")} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
                               </button>
                             )}
-
-                            {/* শেয়ার ও ছবি সেভ সবার জন্য */}
-                            <button onClick={() => shareVoterInfo(v)} className="p-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700" title="শেয়ার করুন">
-                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                                <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
-                                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
-                              </svg>
+                            <button onClick={() => shareVoterInfo(v)} className="p-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700" title="শেয়ার">
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>
                             </button>
-                            <button onClick={() => saveVoterPicture(v)} className="p-1.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700" title="ছবি সেভ করুন">
-                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
+                            <button onClick={() => saveVoterPicture(v)} className="p-1.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700" title="ছবি সেভ">
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" /></svg>
                             </button>
-
-                            <button onClick={() => copyVoterInfo(v)} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="কপি">
+                            <button onClick={() => copyVoterInfo(v)} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
                               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
                             </button>
-
                             {isAdmin && (
-                              <button onClick={() => handleDeleteVoter(v)} className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500" title="ডিলিট">
+                              <button onClick={() => handleDeleteVoter(v)} className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" /></svg>
                               </button>
                             )}
@@ -1098,7 +788,16 @@ export default function DashboardPage() {
                           <p className="break-words"><span className="text-slate-400">মাতা:</span> {v.mother_name || "-"}</p>
                           <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                             <span><span className="text-slate-400">পেশা:</span> {v.occupation || "-"}</span>
-                            <span><span className="text-slate-400">জন্ম:</span> {v.birth_date || "-"}</span>
+                            <span>
+                              <span className="text-slate-400">জন্ম:</span>{" "}
+                              {showFullDob ? (v.birth_date || "-") : maskDob(v.birth_date)}
+                              {!showFullDob && !profile?.dob_request_pending && (
+                                <button onClick={e => { e.stopPropagation(); requestDob(); }} className="ml-1 text-[9px] text-emerald-700 underline">অনুমতি</button>
+                              )}
+                              {!showFullDob && profile?.dob_request_pending && (
+                                <span className="ml-1 text-[9px] text-amber-600">(অপেক্ষমাণ)</span>
+                              )}
+                            </span>
                           </div>
                           <p className="break-words"><span className="text-slate-400">ঠিকানা:</span> {v.address_full || "-"}</p>
                           <div className="flex flex-wrap gap-1 pt-1">
@@ -1110,7 +809,7 @@ export default function DashboardPage() {
 
                         <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg p-2 flex items-center justify-between gap-2">
                           <div className="min-w-0"><p className="text-[11px] font-semibold text-emerald-800">পরিবার দেখতে ট্যাপ করুন</p></div>
-                          <button onClick={e => { e.stopPropagation(); setFamilyModalVoter(v); }} className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded shrink-0 font-semibold">ফ্যামিলি ট্রি</button>
+                          <button onClick={e => { e.stopPropagation(); openFamilyFromVoter(v); }} className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded shrink-0 font-semibold">ফ্যামিলি ট্রি</button>
                         </div>
                       </div>
                     );
@@ -1184,26 +883,13 @@ export default function DashboardPage() {
                 <div>
                   <label className="text-[11px] text-slate-500">এলাকা</label>
                   <div className="mt-1">
-                    <CustomSelect
-                      title="এলাকা নির্বাচন"
-                      value={uploadAreaId}
-                      onChange={setUploadAreaId}
-                      options={areas.map(a => ({ value: a.id, label: a.name }))}
-                    />
+                    <CustomSelect title="এলাকা নির্বাচন" value={uploadAreaId} onChange={setUploadAreaId} options={areas.map(a => ({ value: a.id, label: a.name }))} />
                   </div>
                 </div>
                 <div>
                   <label className="text-[11px] text-slate-500">লিঙ্গ</label>
                   <div className="mt-1">
-                    <CustomSelect
-                      title="লিঙ্গ নির্বাচন"
-                      value={uploadGender}
-                      onChange={v => setUploadGender(v as any)}
-                      options={[
-                        { value: "male", label: "পুরুষ" },
-                        { value: "female", label: "মহিলা" },
-                      ]}
-                    />
+                    <CustomSelect title="লিঙ্গ নির্বাচন" value={uploadGender} onChange={v => setUploadGender(v as any)} options={[{ value: "male", label: "পুরুষ" }, { value: "female", label: "মহিলা" }]} />
                   </div>
                 </div>
               </div>
@@ -1240,10 +926,12 @@ export default function DashboardPage() {
             <form onSubmit={handleAddArea} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
               <p className="text-xs font-bold text-slate-800">নতুন এলাকা যোগ করুন</p>
               <div className="flex gap-2">
-                <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="এলাকার নাম (যেমন: দেশমা, চকবোয়াল...)" className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
+                <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="এলাকার নাম..." className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
                 <button type="submit" disabled={addingArea || !newAreaName.trim()} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0">{addingArea ? "যোগ হচ্ছে..." : "+ যোগ করুন"}</button>
               </div>
+              <p className="text-[10px] text-slate-400">এলাকা যোগ করা যাবে, তবে এডিট বা ডিলিট করা যাবে না।</p>
             </form>
+
             <div className="space-y-3">
               {allUsers.map(u => {
                 const assigned = managerAreas.filter(m => m.manager_id === u.id).map(m => areaMap[m.area_id]).filter(Boolean);
@@ -1257,14 +945,26 @@ export default function DashboardPage() {
                         <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                       </div>
                       <div className="w-32 shrink-0">
-                        <CustomSelect
-                          title="রোল পরিবর্তন"
-                          value={u.role}
-                          onChange={newRole => updateUserRole(u.id, newRole)}
-                          options={roleOptions}
-                        />
+                        <CustomSelect title="রোল পরিবর্তন" value={u.role} onChange={newRole => updateUserRole(u.id, newRole)} options={roleOptions} />
                       </div>
                     </div>
+
+                    {/* DOB permission request */}
+                    {u.dob_request_pending && (
+                      <div className="bg-amber-50 border border-amber-300 rounded-xl p-3">
+                        <p className="text-xs font-bold text-amber-900 mb-2">জন্ম তারিখ দেখার অনুমতি চেয়েছে</p>
+                        <div className="flex gap-2">
+                          <button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold">অনুমোদন</button>
+                          <button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 text-slate-700 py-2 rounded-lg text-xs font-semibold">প্রত্যাখ্যান</button>
+                        </div>
+                      </div>
+                    )}
+
+                    {u.can_view_dob && (
+                      <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2 text-[11px] text-emerald-800 font-semibold">
+                        ✓ জন্ম তারিখ দেখার অনুমতি দেওয়া আছে
+                      </div>
+                    )}
 
                     {isU && (
                       <div className="border-t border-slate-100 pt-3 space-y-2">
@@ -1331,8 +1031,9 @@ export default function DashboardPage() {
         )}
       </main>
 
+      {/* VOTER DETAIL MODAL */}
       {selectedVoter && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setSelectedVoter(null)}>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeModal}>
           <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white p-5 rounded-t-3xl">
               <div className="flex justify-between items-start gap-3">
@@ -1340,7 +1041,7 @@ export default function DashboardPage() {
                   <p className="text-lg font-bold break-words">{selectedVoter.name}</p>
                   <p className="text-xs text-emerald-200 mt-1">ক্রমিক {toBn(selectedVoter.serial_no)} • {selectedVoter.gender === "male" ? "পুরুষ" : "মহিলা"}</p>
                 </div>
-                <button onClick={() => setSelectedVoter(null)} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
+                <button onClick={closeModal} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
               </div>
             </div>
             <div className="p-5 space-y-4">
@@ -1348,11 +1049,22 @@ export default function DashboardPage() {
                 <InfoBox label="পিতা/স্বামী" value={selectedVoter.father_husband_name} />
                 <InfoBox label="মাতা" value={selectedVoter.mother_name} />
                 <InfoBox label="পেশা" value={selectedVoter.occupation} />
-                <InfoBox label="জন্ম তারিখ" value={selectedVoter.birth_date} />
+                <InfoBox label="জন্ম তারিখ" value={showFullDob ? selectedVoter.birth_date : maskDob(selectedVoter.birth_date)} />
                 <InfoBox label="পাড়া" value={selectedVoter.ward_name} />
                 <InfoBox label="এলাকা" value={areaMap[selectedVoter.area_id] || "-"} />
                 <div className="col-span-2"><InfoBox label="ঠিকানা" value={selectedVoter.address_full} /></div>
               </div>
+
+              {!showFullDob && !profile?.dob_request_pending && (
+                <button onClick={requestDob} className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold">
+                  সম্পূর্ণ জন্ম তারিখ দেখার অনুমতি চান
+                </button>
+              )}
+              {!showFullDob && profile?.dob_request_pending && (
+                <div className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold text-center">
+                  অনুমতির জন্য অপেক্ষা করছেন
+                </div>
+              )}
 
               {!isUser && (
                 <button onClick={() => toggleSlipGiven(selectedVoter)} className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition-all ${selectedVoter.slip_given ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"}`}>
@@ -1361,15 +1073,10 @@ export default function DashboardPage() {
               )}
 
               <div className="grid grid-cols-2 gap-2">
-                <button onClick={() => shareVoterInfo(selectedVoter)} className="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                  শেয়ার করুন
-                </button>
-                <button onClick={() => saveVoterPicture(selectedVoter)} className="bg-sky-600 hover:bg-sky-700 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
-                  ছবি সেভ করুন
-                </button>
+                <button onClick={() => shareVoterInfo(selectedVoter)} className="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold">শেয়ার করুন</button>
+                <button onClick={() => saveVoterPicture(selectedVoter)} className="bg-sky-600 hover:bg-sky-700 text-white py-2.5 rounded-xl text-xs font-semibold">ছবি সেভ করুন</button>
               </div>
 
-              {/* Print শুধু Admin/Manager */}
               {!isUser && (
                 <div>
                   <p className="text-xs text-slate-500 mb-2 font-semibold">স্লিপ প্রিন্ট (ভোটার নং ছাড়া)</p>
@@ -1381,7 +1088,7 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              <button onClick={() => { setFamilyModalVoter(selectedVoter); setSelectedVoter(null); }} className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2.5 rounded-xl text-xs font-semibold transition-colors">পরিবার দেখুন →</button>
+              <button onClick={() => openFamilyFromVoter(selectedVoter)} className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2.5 rounded-xl text-xs font-semibold transition-colors">পরিবার দেখুন →</button>
               {isManager && (
                 <button onClick={() => handleDeleteVoter(selectedVoter)} className="w-full bg-rose-50 border border-rose-200 text-rose-600 py-2.5 rounded-xl text-xs font-semibold">ডিলিট রিকোয়েস্ট পাঠান</button>
               )}
@@ -1390,8 +1097,9 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* FAMILY TREE MODAL */}
       {familyModalVoter && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setFamilyModalVoter(null)}>
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeModal}>
           <div className="w-full max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-gradient-to-br from-slate-900 to-emerald-950 text-white p-5 rounded-t-3xl z-10">
               <div className="flex justify-between items-start gap-3">
@@ -1399,7 +1107,7 @@ export default function DashboardPage() {
                   <h3 className="text-base font-bold break-words">{familyModalVoter.name} — পরিবার</h3>
                   <p className="text-xs text-emerald-200 mt-1">{areaMap[familyModalVoter.area_id] || "-"} • মোট {toBn(familyRelations.length)} জন</p>
                 </div>
-                <button onClick={() => setFamilyModalVoter(null)} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
+                <button onClick={closeModal} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
               </div>
               <div className="flex flex-wrap gap-1.5 mt-3 text-[10px] font-semibold">
                 <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-md">● আপন ভাই/বোন</span>
@@ -1417,7 +1125,11 @@ export default function DashboardPage() {
                 familyRelations.map(({ voter: fm, relation }) => {
                   const st = relationStyle(relation);
                   return (
-                    <div key={fm.id} className="bg-white border border-slate-200 rounded-2xl p-3 flex justify-between items-center gap-3 shadow-sm hover:shadow-md transition-shadow">
+                    <button
+                      key={fm.id}
+                      onClick={() => openVoterCard(fm)}
+                      className="w-full text-left bg-white border border-slate-200 rounded-2xl p-3 flex justify-between items-center gap-3 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all active:scale-[0.99]"
+                    >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-slate-900 break-words">{fm.name}</p>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
@@ -1428,8 +1140,8 @@ export default function DashboardPage() {
                           </span>
                         </div>
                       </div>
-                      <button onClick={() => { setFamilyModalVoter(null); openVoterCard(fm); }} className="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shrink-0 font-semibold transition-colors">দেখুন</button>
-                    </div>
+                      <span className="text-emerald-600 text-lg font-bold shrink-0">→</span>
+                    </button>
                   );
                 })
               )}
@@ -1513,9 +1225,7 @@ function InfoBox({ label, value }: { label: string; value?: string | null }) {
 function Donut({ given, remaining }: { given: number; remaining: number }) {
   const total = given + remaining || 1;
   const pct = given / total;
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const dash = c * pct;
+  const r = 34; const c = 2 * Math.PI * r; const dash = c * pct;
   return (
     <svg viewBox="0 0 90 90" className="w-24 h-24 shrink-0">
       <circle cx="45" cy="45" r={r} fill="none" stroke="#E2E8F0" strokeWidth="10" />
