@@ -109,14 +109,12 @@ export function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
-// ===== সঠিক ও কঠোর ম্যাচ স্কোরিং =====
 export function fuzzyScore(query: string, target?: string | null): number {
   if (!query || !target) return 0;
   const qRaw = String(query).trim();
   const tRaw = String(target).trim();
   if (!qRaw || !tRaw) return 0;
 
-  // ১. শুধু সংখ্যা হলে ক্রমিক নং ম্যাচ
   const qEn = bnToEnDigits(qRaw);
   const qDigits = qEn.replace(/[^0-9]/g, "");
   const digitsOnly = /^[0-9\s#]+$/.test(qEn.trim()) && qDigits.length > 0;
@@ -138,7 +136,6 @@ export function fuzzyScore(query: string, target?: string | null): number {
   const targetLower = tRaw.toLowerCase();
   const queryLower = qRaw.toLowerCase();
 
-  // ২. সরাসরি হুবহু / শুরু / ইনক্লুড
   if (targetLower === queryLower) return 100;
   if (targetLower.startsWith(queryLower)) return 92;
   if (targetLower.includes(queryLower)) return 82;
@@ -152,7 +149,6 @@ export function fuzzyScore(query: string, target?: string | null): number {
   if (tNorm.endsWith(" " + qNorm)) return 90;
   if (qNorm.length >= 4 && tNorm.includes(qNorm)) return 80;
 
-  // ৩. টোকেন ভিত্তিক কঠোর ম্যাচ
   const qTokens = qNorm.split(/\s+/).filter(w => w.length >= 2);
   const tTokens = tNorm.split(/\s+/).filter(w => w.length >= 2);
 
@@ -190,7 +186,6 @@ export function fuzzyScore(query: string, target?: string | null): number {
     }
   }
 
-  // ৪. ফোনেটিক (বাংলিশ ↔ বাংলা) — দৈর্ঘ্য ≥ ৪ হলেই বিবেচনা
   if (qNorm.length >= 3) {
     const qPh = phonetic(qRaw);
     const tPh = phonetic(tRaw);
@@ -334,15 +329,13 @@ export function parseVoterExcel(
 }
 
 export type RelationType =
-  | "আপন ভাই"
-  | "আপন বোন"
   | "বাবা"
   | "মা"
-  | "সম্ভাব্য ভাই"
-  | "সম্ভাব্য বোন"
+  | "নির্বাচিত ভোটার"
+  | "আপন ভাই / বোন"
+  | "সম্ভাব্য ভাই / বোন"
   | "সন্তান"
-  | "স্বামী / স্ত্রী"
-  | "পরিবার";
+  | "স্বামী / স্ত্রী";
 
 export interface FamilyVoter {
   id: string;
@@ -355,6 +348,9 @@ export interface FamilyVoter {
   birth_date?: string | null;
   serial_no?: string;
   area_id?: string | null;
+  occupation?: string | null;
+  slip_given?: boolean;
+  is_starred?: boolean;
 }
 
 export interface FamilyRelation<T = any> {
@@ -376,15 +372,13 @@ export function isSamePersonName(coreA: string, coreB: string): boolean {
 }
 
 const RELATION_PRIORITY: Record<RelationType, number> = {
-  "আপন ভাই": 1,
-  "আপন বোন": 1,
-  "বাবা": 2,
-  "মা": 3,
-  "সম্ভাব্য ভাই": 4,
-  "সম্ভাব্য বোন": 5,
+  "বাবা": 1,
+  "মা": 2,
+  "নির্বাচিত ভোটার": 3,
+  "আপন ভাই / বোন": 4,
+  "স্বামী / স্ত্রী": 5,
   "সন্তান": 6,
-  "স্বামী / স্ত্রী": 7,
-  "পরিবার": 8,
+  "সম্ভাব্য ভাই / বোন": 7,
 };
 
 export function computeFamilyForTarget<T extends FamilyVoter>(
@@ -396,8 +390,10 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
   const aCoreMother = coreName(target.mother_name || "");
   const aBirthYear = extractBirthYear(target.birth_date);
 
-  const relations: FamilyRelation<T>[] = [];
-  const addedIds = new Set<string>();
+  const relations: FamilyRelation<T>[] = [
+    { voter: target, relation: "নির্বাচিত ভোটার", priority: RELATION_PRIORITY["নির্বাচিত ভোটার"] },
+  ];
+  const addedIds = new Set<string>([target.id]);
 
   const pushRel = (member: T, relation: RelationType) => {
     if (member.id === target.id || addedIds.has(member.id)) return;
@@ -405,69 +401,70 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
     relations.push({ voter: member, relation, priority: RELATION_PRIORITY[relation] || 9 });
   };
 
-  for (const b of allVoters) {
-    if (b.id === target.id) continue;
-    if (target.area_id && b.area_id && target.area_id !== b.area_id) continue;
+  const candidates = allVoters.filter(
+    b => b.id !== target.id && (!target.area_id || !b.area_id || target.area_id === b.area_id)
+  );
 
+  // রেফারেন্স অ্যাপের মতো: নাম মিললে সবাইকে বাবা/মা/ভাই-বোন হিসেবে দেখাবে
+  for (const b of candidates) {
     const bCoreName = coreName(b.name);
-    const bCoreFather = coreName(b.father_husband_name || "");
-    const bCoreMother = coreName(b.mother_name || "");
+    const bFather = coreName(b.father_husband_name || "");
+    const bMother = coreName(b.mother_name || "");
     const bBirthYear = extractBirthYear(b.birth_date);
-
-    const fatherMatch = isSamePersonName(aCoreFather, bCoreFather);
-    const motherMatch = isSamePersonName(aCoreMother, bCoreMother);
     const yearDiff =
       aBirthYear !== null && bBirthYear !== null
         ? Math.abs(aBirthYear - bBirthYear)
         : null;
 
-    if (fatherMatch && motherMatch) {
-      pushRel(b, b.gender === "male" ? "আপন ভাই" : "আপন বোন");
-      continue;
-    }
-
-    if (motherMatch && aCoreMother.length >= 3 && (yearDiff === null || yearDiff <= 25)) {
-      pushRel(b, b.gender === "male" ? "সম্ভাব্য ভাই" : "সম্ভাব্য বোন");
-      continue;
-    }
-
-    if (fatherMatch && aCoreFather.length >= 3 && (yearDiff === null || yearDiff <= 20)) {
-      pushRel(b, b.gender === "male" ? "সম্ভাব্য ভাই" : "সম্ভাব্য বোন");
-      continue;
-    }
-
-    if (
-      isSamePersonName(aCoreMother, bCoreName) &&
-      (aBirthYear === null || bBirthYear === null || aBirthYear - bBirthYear >= 2)
-    ) {
-      pushRel(b, "মা");
-      continue;
-    }
-
-    if (isSamePersonName(aCoreFather, bCoreName)) {
-      if (aBirthYear !== null && bBirthYear !== null && aBirthYear - bBirthYear >= 3) {
-        pushRel(b, "বাবা");
-      } else {
+    // ১. বাবা (D কলামে বাবার নামের সাথে অন্য ভোটারের নাম মিল)
+    if (aCoreFather.length >= 3 && isSamePersonName(aCoreFather, bCoreName)) {
+      // মহিলার ক্ষেত্রে স্বামীর নাম হলে স্বামী/স্ত্রী হিসেবে চিহ্নিত
+      if (
+        target.gender === "female" &&
+        b.gender === "male" &&
+        yearDiff !== null &&
+        yearDiff <= 15
+      ) {
         pushRel(b, "স্বামী / স্ত্রী");
+      } else {
+        pushRel(b, "বাবা");
       }
       continue;
     }
 
+    // ২. মা
+    if (aCoreMother.length >= 3 && isSamePersonName(aCoreMother, bCoreName)) {
+      pushRel(b, "মা");
+      continue;
+    }
+
+    // ৩. আপন ভাই / বোন (বাবা ও মা দুজনেই মিল)
     if (
-      (isSamePersonName(aCoreName, bCoreFather) ||
-        isSamePersonName(aCoreName, bCoreMother)) &&
-      (aBirthYear === null || bBirthYear === null || bBirthYear - aBirthYear >= 2)
+      aCoreFather.length >= 3 &&
+      aCoreMother.length >= 3 &&
+      isSamePersonName(aCoreFather, bFather) &&
+      isSamePersonName(aCoreMother, bMother)
+    ) {
+      pushRel(b, "আপন ভাই / বোন");
+      continue;
+    }
+
+    // ৪. সন্তান (টার্গেটের নাম = অন্য ভোটারের বাবা/মা)
+    if (
+      aCoreName.length >= 3 &&
+      (isSamePersonName(aCoreName, bFather) || isSamePersonName(aCoreName, bMother))
     ) {
       pushRel(b, "সন্তান");
       continue;
     }
 
+    // ৫. সম্ভাব্য ভাই / বোন (শুধু বাবা বা শুধু মা মিল + বয়সের পার্থক্য কম)
     if (
-      isSamePersonName(aCoreName, bCoreFather) &&
-      yearDiff !== null &&
-      yearDiff < 3
+      ((aCoreFather.length >= 4 && isSamePersonName(aCoreFather, bFather)) ||
+        (aCoreMother.length >= 4 && isSamePersonName(aCoreMother, bMother))) &&
+      (yearDiff === null || yearDiff <= 25)
     ) {
-      pushRel(b, "স্বামী / স্ত্রী");
+      pushRel(b, "সম্ভাব্য ভাই / বোন");
       continue;
     }
   }
