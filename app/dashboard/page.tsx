@@ -57,33 +57,31 @@ function CustomSelect({
         </svg>
       </button>
       {open && (
-        <div className="fixed inset-0 z-[120] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setOpen(false)}>
-          <div className="w-full max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <p className="font-bold text-sm text-slate-800">{title || "নির্বাচন করুন"}</p>
-              <button type="button" onClick={() => setOpen(false)} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 text-sm">✕</button>
+        <div className="fixed inset-0 z-[120] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4" onClick={() => setOpen(false)}>
+          <div className="w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-white">
+              <p className="font-bold text-xs text-emerald-900">{title || "নির্বাচন করুন"}</p>
+              <button type="button" onClick={() => setOpen(false)} className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-xs">✕</button>
             </div>
-            <div className="p-2 max-h-[65vh] overflow-y-auto space-y-1">
+            <div className="p-1.5 max-h-[60vh] overflow-y-auto space-y-0.5">
               {options.map(opt => {
                 const active = opt.value === value;
                 return (
                   <button key={opt.value} type="button"
                     onClick={() => { onChange(opt.value); setOpen(false); }}
-                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl text-left transition-colors ${
-                      active ? "bg-emerald-50 border border-emerald-300 text-emerald-800" : "hover:bg-slate-50 text-slate-700 border border-transparent"
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition-colors ${
+                      active ? "bg-emerald-600 text-white" : "hover:bg-slate-100 text-slate-700"
                     }`}
                   >
                     <div className="min-w-0">
-                      <p className="text-sm font-bold truncate">{opt.label}</p>
-                      {opt.desc && <p className="text-[11px] text-slate-500 truncate mt-0.5">{opt.desc}</p>}
+                      <p className="text-xs font-bold truncate">{opt.label}</p>
+                      {opt.desc && <p className={`text-[10px] truncate mt-0.5 ${active ? "text-emerald-100" : "text-slate-400"}`}>{opt.desc}</p>}
                     </div>
-                    <span className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${active ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"}`}>
-                      {active && (
-                        <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
-                          <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      )}
-                    </span>
+                    {active && (
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="3">
+                        <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    )}
                   </button>
                 );
               })}
@@ -97,28 +95,33 @@ function CustomSelect({
 
 function getTodayStr() { return new Date().toISOString().split("T")[0]; }
 
-function maskDob(dob: string | null | undefined): string {
+function formatDob(dob: string | null | undefined, showFull: boolean): string {
   if (!dob || dob === "-") return "-";
+  if (showFull) return dob;
   const parts = String(dob).split("/");
   if (parts.length === 3) return `${parts[0]}/••/••••`;
   return "••/••/••••";
 }
 
-function relationStyle(rel: RelationType): { chip: string; label: string } {
+function relationChipStyle(rel: RelationType): string {
   switch (rel) {
-    case "আপন ভাই": return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন ভাই" };
-    case "আপন বোন": return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন বোন" };
-    case "বাবা": return { chip: "bg-blue-600 text-white border-blue-700", label: "বাবা" };
-    case "মা": return { chip: "bg-pink-600 text-white border-pink-700", label: "মা" };
-    case "সম্ভাব্য ভাই": return { chip: "bg-amber-500 text-amber-950 border-amber-600", label: "সম্ভাব্য ভাই" };
-    case "সম্ভাব্য বোন": return { chip: "bg-purple-600 text-white border-purple-700", label: "সম্ভাব্য বোন" };
-    case "সন্তান": return { chip: "bg-teal-600 text-white border-teal-700", label: "সন্তান" };
-    case "স্বামী / স্ত্রী": return { chip: "bg-indigo-600 text-white border-indigo-700", label: "স্বামী / স্ত্রী" };
-    default: return { chip: "bg-slate-500 text-white border-slate-600", label: rel };
+    case "বাবা": return "bg-blue-600 text-white";
+    case "মা": return "bg-purple-600 text-white";
+    case "নির্বাচিত ভোটার": return "bg-emerald-900 text-white";
+    case "আপন ভাই / বোন": return "bg-emerald-600 text-white";
+    case "সম্ভাব্য ভাই / বোন": return "bg-amber-400 text-slate-900";
+    case "সন্তান": return "bg-teal-600 text-white";
+    case "স্বামী / স্ত্রী": return "bg-indigo-600 text-white";
+    default: return "bg-slate-600 text-white";
   }
 }
 
-async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial: boolean): Promise<Blob> {
+async function generateVoterCardBlob(
+  voter: Voter,
+  areaName: string,
+  hideSerial: boolean,
+  dobText: string
+): Promise<Blob> {
   const W = 760, H = 960;
   const canvas = document.createElement("canvas");
   canvas.width = W; canvas.height = H;
@@ -128,36 +131,37 @@ async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial:
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "rgba(16,185,129,0.15)"; ctx.beginPath(); ctx.arc(W - 60, 80, 160, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = "rgba(245,158,11,0.10)"; ctx.beginPath(); ctx.arc(60, H - 100, 150, 0, Math.PI * 2); ctx.fill();
-  const pad = 40, cardX = pad, cardY = 140, cardW = W - pad * 2, cardH = H - cardY - 90;
+  const pad = 40, cardX = pad, cardY = 130, cardW = W - pad * 2, cardH = H - cardY - 80;
   ctx.fillStyle = "rgba(255,255,255,0.06)"; ctx.strokeStyle = "rgba(255,255,255,0.15)"; ctx.lineWidth = 2;
   roundRect(ctx, cardX, cardY, cardW, cardH, 28); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = "#10b981"; roundRect(ctx, 40, 40, 190, 42, 12); ctx.fill();
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px 'Hind Siliguri', sans-serif"; ctx.fillText("বনভেটি ২০২৫", 56, 68);
-  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px 'Hind Siliguri', sans-serif"; ctx.fillText("ভোটার তথ্য কার্ড", 250, 68);
-  ctx.fillStyle = "#059669"; ctx.beginPath(); ctx.arc(W / 2, cardY + 85, 52, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#ffffff"; ctx.font = "bold 44px 'Hind Siliguri', sans-serif"; ctx.textAlign = "center";
-  ctx.fillText((voter.name || "?").trim().charAt(0), W / 2, cardY + 100);
-  ctx.font = "bold 34px 'Hind Siliguri', sans-serif"; ctx.fillText(voter.name || "", W / 2, cardY + 180);
-  ctx.fillStyle = "#6ee7b7"; ctx.font = "600 20px 'Hind Siliguri', sans-serif";
-  ctx.fillText(`${areaName} • ${voter.gender === "male" ? "পুরুষ" : "মহিলা"}${!hideSerial ? ` • ক্রমিক ${toBn(voter.serial_no)}` : ""}`, W / 2, cardY + 215);
+  ctx.fillStyle = "#10b981"; roundRect(ctx, 40, 36, 190, 42, 12); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px 'Hind Siliguri', sans-serif"; ctx.fillText("বনভেটি ২০২৫", 56, 64);
+  ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px 'Hind Siliguri', sans-serif"; ctx.fillText("ভোটার তথ্য কার্ড", 250, 64);
+  ctx.fillStyle = "#059669"; ctx.beginPath(); ctx.arc(W / 2, cardY + 80, 48, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 42px 'Hind Siliguri', sans-serif"; ctx.textAlign = "center";
+  ctx.fillText((voter.name || "?").trim().charAt(0), W / 2, cardY + 95);
+  ctx.font = "bold 32px 'Hind Siliguri', sans-serif"; ctx.fillText(voter.name || "", W / 2, cardY + 170);
+  ctx.fillStyle = "#6ee7b7"; ctx.font = "600 19px 'Hind Siliguri', sans-serif";
+  ctx.fillText(`${areaName} • ${voter.gender === "male" ? "পুরুষ" : "মহিলা"}${!hideSerial ? ` • ক্রমিক ${toBn(voter.serial_no)}` : ""}`, W / 2, cardY + 203);
   const rows: [string, string][] = [
     ["পিতা / স্বামী", voter.father_husband_name || "-"],
     ["মাতা", voter.mother_name || "-"],
     ["পেশা", voter.occupation || "-"],
+    ["জন্ম তারিখ", dobText || "-"],
     ["পাড়া", voter.ward_name || "-"],
     ["ঠিকানা", voter.address_full || "-"],
   ];
-  let y = cardY + 275; ctx.textAlign = "left";
+  let y = cardY + 255; ctx.textAlign = "left";
   for (const [label, val] of rows) {
-    ctx.fillStyle = "rgba(255,255,255,0.06)"; roundRect(ctx, cardX + 28, y - 26, cardW - 56, 62, 14); ctx.fill();
-    ctx.fillStyle = "#94a3b8"; ctx.font = "600 16px 'Hind Siliguri', sans-serif"; ctx.fillText(label, cardX + 46, y - 4);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
+    ctx.fillStyle = "rgba(255,255,255,0.06)"; roundRect(ctx, cardX + 28, y - 24, cardW - 56, 58, 14); ctx.fill();
+    ctx.fillStyle = "#94a3b8"; ctx.font = "600 15px 'Hind Siliguri', sans-serif"; ctx.fillText(label, cardX + 46, y - 3);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 19px 'Hind Siliguri', sans-serif";
     const lines = wrapText(ctx, val, cardW - 100);
     ctx.fillText(lines[0] || "-", cardX + 46, y + 20);
-    y += 74;
+    y += 68;
   }
-  ctx.textAlign = "center"; ctx.fillStyle = "#fbbf24"; ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
-  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি ইউনিয়ন", W / 2, H - 48);
+  ctx.textAlign = "center"; ctx.fillStyle = "#fbbf24"; ctx.font = "bold 21px 'Hind Siliguri', sans-serif";
+  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি ইউনিয়ন", W / 2, H - 44);
   return new Promise(resolve => { canvas.toBlob(blob => { if (blob) resolve(blob); }, "image/png", 0.95); });
 }
 
@@ -199,7 +203,6 @@ export default function DashboardPage() {
   const todayCountRef = useRef(0);
   const cardOpensRef = useRef(0);
 
-  // Modal stack (for proper back navigation)
   const [modalStack, setModalStack] = useState<ModalState[]>([]);
   const currentModal = modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
   const selectedVoter = currentModal?.type === "voter" ? currentModal.voter : null;
@@ -327,7 +330,6 @@ export default function DashboardPage() {
     })();
   }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
 
-  // Polling
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.visibilityState === "visible") {
@@ -458,7 +460,8 @@ export default function DashboardPage() {
   }
 
   async function copyVoterInfo(v: Voter) {
-    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nঠিকানা: ${v.address_full}`;
+    const dobStr = formatDob(v.birth_date, showFullDob);
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nঠিকানা: ${v.address_full}`;
     try { await navigator.clipboard.writeText(text); showToast("কপি হয়েছে ✓"); }
     catch { showPrompt("কপি করুন:", () => {}, text); }
   }
@@ -467,7 +470,8 @@ export default function DashboardPage() {
     try {
       showToast("ছবি তৈরি হচ্ছে...");
       const areaName = areaMap[v.area_id] || "বনভেটি";
-      const blob = await generateVoterCardBlob(v, areaName, isUser);
+      const dobStr = formatDob(v.birth_date, showFullDob);
+      const blob = await generateVoterCardBlob(v, areaName, !showFullDob, dobStr);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = `${(v.name || "voter").replace(/\s+/g, "_")}.png`;
@@ -479,11 +483,12 @@ export default function DashboardPage() {
 
   async function shareVoterInfo(v: Voter) {
     const areaName = areaMap[v.area_id] || "বনভেটি";
-    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
+    const dobStr = formatDob(v.birth_date, showFullDob);
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
     try {
       if (typeof navigator !== "undefined" && (navigator as any).share) {
         try {
-          const blob = await generateVoterCardBlob(v, areaName, isUser);
+          const blob = await generateVoterCardBlob(v, areaName, !showFullDob, dobStr);
           const file = new File([blob], "voter-card.png", { type: "image/png" });
           if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) {
             await (navigator as any).share({ title: v.name, text, files: [file] });
@@ -573,6 +578,38 @@ export default function DashboardPage() {
     finally { setAddingArea(false); }
   }
 
+  function renameArea(area: any) {
+    showPrompt("নতুন এলাকার নাম লিখুন:", async (newName) => {
+      const nm = newName.trim();
+      if (!nm) return;
+      if (areas.some(a => a.name === nm && a.id !== area.id)) {
+        showAlert("এই নামে আরেকটা এলাকা আছে", "warning"); return;
+      }
+      await supabase.from("areas").update({ name: nm }).eq("id", area.id);
+      await loadAdminData();
+      showToast("এলাকার নাম পরিবর্তন হয়েছে");
+    }, area.name, "এলাকা এডিট");
+  }
+
+  function deleteArea(area: any) {
+    const count = allVoters.filter(v => v.area_id === area.id).length;
+    const msg = count > 0
+      ? `"${area.name}" এলাকায় ${toBn(count)} জন ভোটার আছে। এলাকা ও সব ভোটার ডিলিট করবেন?`
+      : `"${area.name}" এলাকা ডিলিট করবেন?`;
+    showConfirm(msg, async () => {
+      try {
+        await supabase.from("voters").delete().eq("area_id", area.id);
+        await supabase.from("manager_areas").delete().eq("area_id", area.id);
+        await supabase.from("areas").delete().eq("id", area.id);
+        if (activeAreaId === area.id) setActiveAreaId("all");
+        await Promise.all([loadAdminData(), loadVoters(true)]);
+        showToast("এলাকা ডিলিট হয়েছে");
+      } catch (err: any) {
+        showAlert("ডিলিট ব্যর্থ: " + err.message, "error");
+      }
+    }, "danger", "এলাকা ডিলিট");
+  }
+
   async function handleRequest(req: any, approve: boolean) {
     await supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id);
     if (approve) await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
@@ -600,6 +637,26 @@ export default function DashboardPage() {
     if (!familyModalVoter) return [];
     return computeFamilyForTarget(familyModalVoter, voters);
   }, [familyModalVoter, voters]);
+
+  const familyGen1 = useMemo(
+    () => familyRelations.filter(r => r.relation === "বাবা" || r.relation === "মা"),
+    [familyRelations]
+  );
+  const familyGen2 = useMemo(
+    () =>
+      familyRelations.filter(
+        r =>
+          r.relation === "নির্বাচিত ভোটার" ||
+          r.relation === "আপন ভাই / বোন" ||
+          r.relation === "সম্ভাব্য ভাই / বোন" ||
+          r.relation === "স্বামী / স্ত্রী"
+      ),
+    [familyRelations]
+  );
+  const familyGen3 = useMemo(
+    () => familyRelations.filter(r => r.relation === "সন্তান"),
+    [familyRelations]
+  );
 
   if (loading) return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /></div>;
 
@@ -630,6 +687,121 @@ export default function DashboardPage() {
     { value: "manager", label: "ম্যানেজার", desc: "এলাকার সব ভোটার" },
     { value: "admin", label: "অ্যাডমিন", desc: "সম্পূর্ণ নিয়ন্ত্রণ" },
   ];
+
+  // ফ্যামিলি মডালের প্রতিটি কার্ড রেন্ডারার (রেফারেন্স স্ক্রিনশটের মতো)
+  const renderFamilyCard = (v: Voter, relation: RelationType) => {
+    const isTarget = relation === "নির্বাচিত ভোটার";
+    const dobStr = formatDob(v.birth_date, showFullDob);
+    const cardBorder = isTarget
+      ? "border-2 border-emerald-600"
+      : v.slip_given && v.is_starred
+      ? "border-2 border-emerald-500 ring-2 ring-amber-400"
+      : v.slip_given
+      ? "border-2 border-emerald-500"
+      : v.is_starred
+      ? "border-2 border-amber-500"
+      : "border border-slate-200";
+
+    return (
+      <div
+        key={`${relation}-${v.id}`}
+        onClick={() => openVoterCard(v)}
+        className={`bg-white ${cardBorder} rounded-2xl p-3 shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.99] space-y-2`}
+      >
+        {/* Top row */}
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {!isUser && (
+              <span className="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full">
+                #{toBn(v.serial_no)}
+              </span>
+            )}
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${relationChipStyle(relation)}`}>
+              {relation}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
+            {!isUser && (
+              <button
+                onClick={() => toggleStar(v)}
+                className={`p-1.5 rounded-lg border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-white border-slate-200 text-slate-400"}`}
+                title="স্টার"
+              >
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={v.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
+                  <path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z" />
+                </svg>
+              </button>
+            )}
+            {!isUser && (
+              <button
+                onClick={() => printVoterSlip(v, "80mm")}
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 text-[10px] font-semibold flex items-center gap-1"
+              >
+                <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2">
+                  <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                প্রিন্ট
+              </button>
+            )}
+            <button
+              onClick={() => copyVoterInfo(v)}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 text-[10px] font-semibold flex items-center gap-1"
+            >
+              <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+              কপি
+            </button>
+          </div>
+        </div>
+
+        {/* Name */}
+        <p className="font-bold text-sm text-slate-900 break-words">{v.name}</p>
+
+        {/* Slip given button */}
+        {!isUser && (
+          <button
+            onClick={e => { e.stopPropagation(); toggleSlipGiven(v); }}
+            className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border flex items-center justify-center gap-1.5 transition-colors ${
+              v.slip_given
+                ? "bg-emerald-50 border-emerald-400 text-emerald-800"
+                : "bg-white border-slate-200 text-slate-700 hover:bg-emerald-50"
+            }`}
+          >
+            <span className={`w-4 h-4 rounded-full border flex items-center justify-center text-[9px] ${v.slip_given ? "bg-emerald-600 border-emerald-600 text-white" : "border-slate-300"}`}>
+              {v.slip_given ? "✓" : ""}
+            </span>
+            {v.slip_given ? "স্লিপ দেওয়া হয়েছে" : "স্লিপ দেওয়া হয়েছে মার্ক করুন"}
+          </button>
+        )}
+
+        {/* Info boxes */}
+        <div className="space-y-1.5 text-[11px]">
+          <div className="bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+            <p className="text-[9px] text-slate-400 font-semibold">পিতা / স্বামী</p>
+            <p className="font-bold text-slate-800 break-words">{v.father_husband_name || "-"}</p>
+          </div>
+          <div className="bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+            <p className="text-[9px] text-slate-400 font-semibold">মাতার নাম</p>
+            <p className="font-bold text-slate-800 break-words">{v.mother_name || "-"}</p>
+          </div>
+          <div className="flex justify-between gap-2 text-[10px] px-1 pt-0.5">
+            <span className="text-slate-600"><strong className="text-slate-400">পেশা:</strong> {v.occupation || "-"}</span>
+            <span className="text-slate-600"><strong className="text-slate-400">জন্ম:</strong> {dobStr}</span>
+          </div>
+          <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+            <span className="text-emerald-700 text-[11px] shrink-0">📍</span>
+            <p className="text-[10px] text-slate-700 break-words">
+              <strong className="text-emerald-800">ঠিকানা:</strong> {v.address_full || "-"}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
@@ -740,6 +912,8 @@ export default function DashboardPage() {
                     else if (v.slip_given) borderCls = "border-2 border-emerald-500";
                     else if (v.is_starred) borderCls = "border-2 border-amber-500";
 
+                    const dobDisplay = formatDob(v.birth_date, showFullDob);
+
                     return (
                       <div key={v.id} onClick={() => openVoterCard(v)} className={`bg-white ${borderCls} hover:shadow-md rounded-xl p-3 shadow-sm space-y-2 cursor-pointer transition-all active:scale-[0.99]`}>
                         <div className="flex items-center justify-between gap-2">
@@ -749,12 +923,12 @@ export default function DashboardPage() {
                           </div>
                           <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
                             {!isUser && (
-                              <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
+                              <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`} title="স্টার">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={v.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z" /></svg>
                               </button>
                             )}
                             {!isUser && (
-                              <button onClick={() => printVoterSlip(v, "80mm")} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
+                              <button onClick={() => printVoterSlip(v, "80mm")} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="প্রিন্ট">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
                               </button>
                             )}
@@ -764,11 +938,11 @@ export default function DashboardPage() {
                             <button onClick={() => saveVoterPicture(v)} className="p-1.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700" title="ছবি সেভ">
                               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" /></svg>
                             </button>
-                            <button onClick={() => copyVoterInfo(v)} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
+                            <button onClick={() => copyVoterInfo(v)} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="কপি">
                               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
                             </button>
                             {isAdmin && (
-                              <button onClick={() => handleDeleteVoter(v)} className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500">
+                              <button onClick={() => handleDeleteVoter(v)} className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500" title="ডিলিট">
                                 <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" /></svg>
                               </button>
                             )}
@@ -790,7 +964,7 @@ export default function DashboardPage() {
                             <span><span className="text-slate-400">পেশা:</span> {v.occupation || "-"}</span>
                             <span>
                               <span className="text-slate-400">জন্ম:</span>{" "}
-                              {showFullDob ? (v.birth_date || "-") : maskDob(v.birth_date)}
+                              {dobDisplay}
                               {!showFullDob && !profile?.dob_request_pending && (
                                 <button onClick={e => { e.stopPropagation(); requestDob(); }} className="ml-1 text-[9px] text-emerald-700 underline">অনুমতি</button>
                               )}
@@ -923,14 +1097,29 @@ export default function DashboardPage() {
         {tab === "users" && isAdmin && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
+
             <form onSubmit={handleAddArea} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
               <p className="text-xs font-bold text-slate-800">নতুন এলাকা যোগ করুন</p>
               <div className="flex gap-2">
                 <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="এলাকার নাম..." className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
                 <button type="submit" disabled={addingArea || !newAreaName.trim()} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0">{addingArea ? "যোগ হচ্ছে..." : "+ যোগ করুন"}</button>
               </div>
-              <p className="text-[10px] text-slate-400">এলাকা যোগ করা যাবে, তবে এডিট বা ডিলিট করা যাবে না।</p>
             </form>
+
+            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
+              <p className="text-xs font-bold text-slate-800">এলাকা ম্যানেজমেন্ট ({toBn(areas.length)})</p>
+              <div className="space-y-1.5">
+                {areas.map(a => (
+                  <div key={a.id} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                    <span className="text-xs font-semibold text-slate-700 truncate">{a.name}</span>
+                    <div className="flex gap-1 shrink-0">
+                      <button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-semibold">এডিট</button>
+                      <button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-1 rounded-md font-semibold">ডিলিট</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             <div className="space-y-3">
               {allUsers.map(u => {
@@ -949,7 +1138,6 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    {/* DOB permission request */}
                     {u.dob_request_pending && (
                       <div className="bg-amber-50 border border-amber-300 rounded-xl p-3">
                         <p className="text-xs font-bold text-amber-900 mb-2">জন্ম তারিখ দেখার অনুমতি চেয়েছে</p>
@@ -1049,7 +1237,7 @@ export default function DashboardPage() {
                 <InfoBox label="পিতা/স্বামী" value={selectedVoter.father_husband_name} />
                 <InfoBox label="মাতা" value={selectedVoter.mother_name} />
                 <InfoBox label="পেশা" value={selectedVoter.occupation} />
-                <InfoBox label="জন্ম তারিখ" value={showFullDob ? selectedVoter.birth_date : maskDob(selectedVoter.birth_date)} />
+                <InfoBox label="জন্ম তারিখ" value={formatDob(selectedVoter.birth_date, showFullDob)} />
                 <InfoBox label="পাড়া" value={selectedVoter.ward_name} />
                 <InfoBox label="এলাকা" value={areaMap[selectedVoter.area_id] || "-"} />
                 <div className="col-span-2"><InfoBox label="ঠিকানা" value={selectedVoter.address_full} /></div>
@@ -1097,53 +1285,78 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* FAMILY TREE MODAL */}
+      {/* FAMILY TREE MODAL — রেফারেন্স স্ক্রিনশট স্টাইল */}
       {familyModalVoter && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeModal}>
-          <div className="w-full max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
-            <div className="sticky top-0 bg-gradient-to-br from-slate-900 to-emerald-950 text-white p-5 rounded-t-3xl z-10">
+          <div className="w-full max-w-2xl bg-slate-100 rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="sticky top-0 bg-gradient-to-br from-emerald-900 to-emerald-950 text-white p-5 z-10">
               <div className="flex justify-between items-start gap-3">
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold break-words">{familyModalVoter.name} — পরিবার</h3>
-                  <p className="text-xs text-emerald-200 mt-1">{areaMap[familyModalVoter.area_id] || "-"} • মোট {toBn(familyRelations.length)} জন</p>
+                  <h3 className="text-base font-bold break-words">
+                    {familyModalVoter.name} এর পরিবার
+                  </h3>
+                  <p className="text-xs text-emerald-200 mt-1 break-words">
+                    ঠিকানা: {familyModalVoter.address_full || areaMap[familyModalVoter.area_id] || "-"}
+                  </p>
                 </div>
                 <button onClick={closeModal} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
               </div>
-              <div className="flex flex-wrap gap-1.5 mt-3 text-[10px] font-semibold">
-                <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-md">● আপন ভাই/বোন</span>
-                <span className="bg-blue-600 text-white px-2 py-0.5 rounded-md">● বাবা</span>
-                <span className="bg-pink-600 text-white px-2 py-0.5 rounded-md">● মা</span>
-                <span className="bg-amber-500 text-amber-950 px-2 py-0.5 rounded-md">● ভাই</span>
-                <span className="bg-purple-600 text-white px-2 py-0.5 rounded-md">● বোন</span>
-                <span className="bg-teal-600 text-white px-2 py-0.5 rounded-md">● সন্তান</span>
-              </div>
             </div>
-            <div className="p-4 space-y-2">
-              {familyRelations.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-8">এই এলাকায় একই পরিবারের অন্য কেউ পাওয়া যায়নি</p>
-              ) : (
-                familyRelations.map(({ voter: fm, relation }) => {
-                  const st = relationStyle(relation);
-                  return (
-                    <button
-                      key={fm.id}
-                      onClick={() => openVoterCard(fm)}
-                      className="w-full text-left bg-white border border-slate-200 rounded-2xl p-3 flex justify-between items-center gap-3 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all active:scale-[0.99]"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-slate-900 break-words">{fm.name}</p>
-                        <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${st.chip}`}>{st.label}</span>
-                          <span className="text-[10px] text-slate-500">
-                            {fm.gender === "male" ? "পুরুষ" : "মহিলা"}
-                            {!isUser && ` • ক্রমিক ${toBn(fm.serial_no)}`}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="text-emerald-600 text-lg font-bold shrink-0">→</span>
-                    </button>
-                  );
-                })
+
+            <div className="p-3 sm:p-4 space-y-6">
+              {/* প্রজন্ম ১ */}
+              {familyGen1.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-3 my-3">
+                    <div className="flex-1 h-px bg-slate-300" />
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full">
+                      প্রজন্ম ১ • পিতা ও মাতা ({toBn(familyGen1.length)} জন)
+                    </span>
+                    <div className="flex-1 h-px bg-slate-300" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {familyGen1.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}
+                  </div>
+                </section>
+              )}
+
+              {/* প্রজন্ম ২ */}
+              {familyGen2.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-3 my-3">
+                    <div className="flex-1 h-px bg-slate-300" />
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full">
+                      প্রজন্ম ২ • মূল ভোটার, ভাই/বোন ও স্বামী/স্ত্রী ({toBn(familyGen2.length)} জন)
+                    </span>
+                    <div className="flex-1 h-px bg-slate-300" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {familyGen2.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}
+                  </div>
+                </section>
+              )}
+
+              {/* প্রজন্ম ৩ */}
+              {familyGen3.length > 0 && (
+                <section>
+                  <div className="flex items-center gap-3 my-3">
+                    <div className="flex-1 h-px bg-slate-300" />
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full">
+                      প্রজন্ম ৩ • সন্তান ({toBn(familyGen3.length)} জন)
+                    </span>
+                    <div className="flex-1 h-px bg-slate-300" />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {familyGen3.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}
+                  </div>
+                </section>
+              )}
+
+              {familyRelations.length === 1 && (
+                <p className="text-xs text-slate-500 text-center py-8">
+                  এই এলাকায় একই পরিবারের অন্য কেউ পাওয়া যায়নি
+                </p>
               )}
             </div>
           </div>
