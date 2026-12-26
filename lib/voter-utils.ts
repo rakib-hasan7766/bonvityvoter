@@ -15,29 +15,54 @@ export function bnToEnDigits(str: string): string {
   return String(str).replace(/[০-৯]/g, m => map[m] || m);
 }
 
+// ===== নাম নরমালাইজ (রেফারেন্স কোড থেকে উন্নত) =====
 export function normalizeBn(text: string, stripTitles = true): string {
-  if (!text) return "";
-  let s = bnToEnDigits(String(text)).trim().toLowerCase();
-  if (stripTitles) {
-    s = s.replace(/(মোঃ|মোছাঃ|মোছা|মোসাঃ|মোহাম্মদ|মো\.|মোছা\.|মিস্টার|মিসেস|মৃতা|মৃত)/g, " ");
-    s = s.replace(/(বিবি|বেগম|খাতুন|আক্তার|আখতার|প্রাং|প্রামাণিক|সরকার|ফকির|আকন্দ|মন্ডল|মণ্ডল|মোল্লা|সেখ|শেখ|মিয়া|মিয়া|সাকিদার|খন্দকার|জায়দার|সরদার|মীর|কাজী|চৌধুরী)/g, " ");
-  }
+  if (!text || text === "-" || text === "অস্পষ্ট") return "";
+  let s = bnToEnDigits(String(text)).toLowerCase().trim();
+
   s = s
-    .replace(/আব্দুল|আবদুল|আব্দুর|আবদুর/g, "আবদুল")
-    .replace(/ইছাহাক|ইসহাক/g, "ইসহাক")
-    .replace(/রইছ|রইস|রইচ/g, "রইস")
-    .replace(/মোখলেছার|মোখলেছুর/g, "মোখলেছুর")
-    .replace(/আমেনা|আমিনা/g, "আমেনা")
-    .replace(/ছালেহা|সালেহা/g, "সালেহা")
-    .replace(/আছমা|আসমা/g, "আসমা")
-    .replace(/[ঈ]/g, "ই").replace(/[ী]/g, "ি")
-    .replace(/[ঊ]/g, "উ").replace(/[ূ]/g, "ু")
-    .replace(/[ষ]/g, "শ").replace(/[ণ]/g, "ন")
-    .replace(/[য]/g, "জ").replace(/[ড়]/g, "র")
-    .replace(/[ঢ়]/g, "ঢ").replace(/[ঁ]/g, "");
+    .replace(/মোছাঃ|মোছা\.|মোছাম্মৎ|মোসাম্মৎ/g, "মোছা")
+    .replace(/মোহাম্মদ|মোহাম্মাদ|মোহাঃ|মোঃ|মো\./g, "মো")
+    .replace(/আব্দুল|আবদুল|আঃ/g, "আবদুল")
+    .replace(/আব্দুর|আবদুর/g, "আবদুর")
+    .replace(/আব্দুস|আবদুস/g, "আবদুস")
+    .replace(/আলহাজ্ব|আলহাজ|হাজী|মৃত/g, "");
+
+  s = s.replace(/[।,.\-:ঃ()\[\]{}"'ঁ=]/g, " ");
+
+  s = s
+    .replace(/ী/g, "ি")
+    .replace(/ঈ/g, "ই")
+    .replace(/ূ/g, "ু")
+    .replace(/ঊ/g, "উ")
+    .replace(/[শষ]/g, "স")
+    .replace(/য/g, "জ")
+    .replace(/ণ/g, "ন")
+    .replace(/[ড়ঢ়]/g, "র")
+    .replace(/ং/g, "ঙ")
+    .replace(/ৎ/g, "ত")
+    .replace(/ক্ষ/g, "খ")
+    .replace(/জ্ঞ/g, "গ")
+    .replace(/্য/g, "")
+    .replace(/্ব/g, "")
+    .replace(/্/g, "");
+
+  if (stripTitles) {
+    s = s.replace(/(বিবি|বেগম|খাতুন|আক্তার|আখতার|নেছা|বেওয়া|প্রাং|প্রামাণিক|সরকার|ফকির|আকন্দ|মন্ডল|মণ্ডল|মোল্লা|সেখ|শেখ|মিয়া|মিয়া|সাকিদার|খন্দকার|জায়দার|সরদার|মীর|কাজী|চৌধুরী|দপ্তরী|খাঁ|শাহ)/g, " ");
+  }
+
   return s.replace(/[^অ-হৎa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
+export function coreName(name: string): string {
+  const norm = normalizeBn(name, true);
+  if (!norm) return "";
+  return norm
+    .replace(/^(মোছা|মো|মিস|মিসেস|শ্রী|শ্রীমতি)\s+/g, "")
+    .trim();
+}
+
+// ===== ফোনেটিক (বাংলিশ সার্চ) =====
 function transliterateChar(ch: string): string {
   const map: Record<string, string> = {
     "ক":"k","খ":"k","গ":"g","ঘ":"g","ঙ":"ng",
@@ -72,6 +97,7 @@ export function consonantSkeleton(text: string): string {
 }
 
 export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
   const m = a.length, n = b.length;
   if (!m) return n;
   if (!n) return m;
@@ -87,6 +113,7 @@ export function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
+// ===== সার্চ ম্যাচিং =====
 export function fuzzyScore(query: string, target?: string | null): number {
   if (!query || !target) return 0;
   const qRaw = String(query).trim();
@@ -95,7 +122,7 @@ export function fuzzyScore(query: string, target?: string | null): number {
 
   const qEn = bnToEnDigits(qRaw);
   const qDigits = qEn.replace(/[^0-9]/g, "");
-  const digitsOnly = /^[0-9\s]+$/.test(qEn.trim()) && qDigits.length > 0;
+  const digitsOnly = /^[0-9\s#]+$/.test(qEn.trim()) && qDigits.length > 0;
   if (digitsOnly) {
     const tDigits = bnToEnDigits(tRaw).replace(/[^0-9]/g, "");
     if (!tDigits) return 0;
@@ -108,6 +135,12 @@ export function fuzzyScore(query: string, target?: string | null): number {
 
   if (qRaw.length < 2) return 0;
 
+  const targetLower = tRaw.toLowerCase();
+  const queryLower = qRaw.toLowerCase();
+  if (targetLower.includes(queryLower)) {
+    return { starts: targetLower.startsWith(queryLower) } && targetLower.startsWith(queryLower) ? 96 : 90;
+  }
+
   const qNorm = normalizeBn(qRaw);
   const tNorm = normalizeBn(tRaw);
   if (!tNorm) return 0;
@@ -118,26 +151,27 @@ export function fuzzyScore(query: string, target?: string | null): number {
     if (tNorm.endsWith(" " + qNorm)) return 93;
     if (qNorm.length >= 3 && tNorm.includes(qNorm)) return 88;
 
-    const qTokens = qNorm.split(/\s+/).filter(Boolean);
-    const tTokens = tNorm.split(/\s+/).filter(Boolean);
+    const qTokens = qNorm.split(/\s+/).filter(w => w.length >= 2);
+    const tTokens = tNorm.split(/\s+/).filter(w => w.length >= 2);
     if (qTokens.length && tTokens.length) {
       let matched = 0, sum = 0;
       for (const qt of qTokens) {
         let best = 0;
         for (const tt of tTokens) {
           if (tt === qt) { best = 100; break; }
-          if (tt.startsWith(qt) && qt.length >= 2) best = Math.max(best, 88);
-          if (qt.startsWith(tt) && tt.length >= 3 && qt.length - tt.length <= 2) best = Math.max(best, 80);
-          if (qt.length >= 4 && tt.length >= 4) {
-            const d = levenshtein(qt, tt);
-            if (d <= 1) best = Math.max(best, 82);
-            else if (qt.length >= 6 && d <= 2) best = Math.max(best, 70);
+          if (tt.includes(qt) || qt.includes(tt)) best = Math.max(best, 82);
+          const maxErr = qt.length <= 3 ? 1 : qt.length <= 6 ? 2 : 3;
+          const d = levenshtein(qt, tt);
+          if (d <= maxErr) {
+            const sim = 1 - d / Math.max(qt.length, tt.length);
+            best = Math.max(best, Math.round(sim * 75));
           }
         }
         if (best > 0) { matched++; sum += best; }
       }
-      if (qTokens.length > 0 && matched === qTokens.length) return Math.round(sum / qTokens.length);
-      if (qTokens.length >= 2 && matched >= Math.ceil(qTokens.length / 2)) return Math.round((sum / qTokens.length) * 0.85);
+      if (qTokens.length > 0 && matched >= Math.ceil(qTokens.length * 0.6)) {
+        return Math.round(sum / qTokens.length);
+      }
     }
   }
 
@@ -147,23 +181,6 @@ export function fuzzyScore(query: string, target?: string | null): number {
     if (tPh === qPh) return 95;
     if (qPh.length >= 3 && tPh.startsWith(qPh)) return 90;
     if (qPh.length >= 4 && tPh.includes(qPh)) return 84;
-    const qT = qPh.split(/\s+/).filter(t => t.length >= 2);
-    const tT = tPh.split(/\s+/).filter(Boolean);
-    if (qT.length && tT.length) {
-      let all = true, total = 0;
-      for (const qt of qT) {
-        let best = 0;
-        for (const tt of tT) {
-          if (tt === qt) { best = 100; break; }
-          if (tt.startsWith(qt) && qt.length >= 3) best = Math.max(best, 92);
-          if (qt.startsWith(tt) && tt.length >= 3) best = Math.max(best, 85);
-          if (qt.length >= 5 && levenshtein(qt, tt) <= 1) best = Math.max(best, 82);
-        }
-        if (!best) { all = false; break; }
-        total += best;
-      }
-      if (all) return Math.round(total / qT.length);
-    }
   }
 
   const qSk = consonantSkeleton(qRaw);
@@ -171,12 +188,8 @@ export function fuzzyScore(query: string, target?: string | null): number {
   if (qSk && tSk) {
     const a = qSk.replace(/\s+/g, "");
     const b = tSk.replace(/\s+/g, "");
-    if (a && b) {
-      if (a === b) return 92;
-      if (a.length >= 3 && (b.startsWith(a) || b.includes(a))) return 86;
-      if (a.length >= 4 && levenshtein(a, b) <= 1) return 78;
-      if (a.length >= 7 && levenshtein(a, b) <= 2) return 70;
-    }
+    if (a === b && a.length >= 3) return 90;
+    if (a.length >= 4 && (b.startsWith(a) || b.includes(a))) return 82;
   }
 
   return 0;
@@ -202,23 +215,7 @@ export function normalizeAddress(addr: string): string {
     .trim();
 }
 
-// ফ্যামিলি ম্যাচিংয়ের জন্য — উপাধি রাখে, শুধু মোঃ/মোছাঃ বাদ দেয়
-export function coreName(name: string): string {
-  if (!name) return "";
-  let s = bnToEnDigits(String(name)).trim().toLowerCase();
-  s = s.replace(/(মোঃ|মোছাঃ|মোছা|মোসাঃ|মোহাম্মদ|মো\.|মোছা\.|মিস্টার|মিসেস|মৃতা|মৃত)/g, " ");
-  s = s
-    .replace(/আব্দুল|আবদুল|আব্দুর|আবদুর/g, "আবদুল")
-    .replace(/ইছাহাক|ইসহাক/g, "ইসহাক")
-    .replace(/রইছ|রইস|রইচ/g, "রইস")
-    .replace(/[ঈ]/g, "ই").replace(/[ী]/g, "ি")
-    .replace(/[ঊ]/g, "উ").replace(/[ূ]/g, "ু")
-    .replace(/[ষ]/g, "শ").replace(/[ণ]/g, "ন")
-    .replace(/[য]/g, "জ").replace(/[ড়]/g, "র")
-    .replace(/[ঢ়]/g, "ঢ").replace(/[ঁ]/g, "");
-  return s.replace(/[^অ-হৎa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
-}
-
+// ===== এক্সেল পার্স =====
 export interface ParsedVoter {
   serial_no: string;
   voter_no: string;
@@ -236,19 +233,17 @@ export interface ParsedVoter {
   upload_id?: string;
 }
 
+export function extractBirthYear(dob?: string | null): number | null {
+  if (!dob) return null;
+  const eng = bnToEnDigits(dob);
+  const match = eng.match(/(19\d{2}|20\d{2})/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
 function calcAgeFromBirth(birth: string): number | null {
-  if (!birth) return null;
-  const en = bnToEnDigits(birth).replace(/[-.]/g, "/");
-  const parts = en.split("/").map(x => parseInt(x, 10));
-  if (parts.length !== 3 || parts.some(isNaN)) return null;
-  let [d, m, y] = parts;
-  if (y < 100) y += 2000;
-  const dob = new Date(y, m - 1, d);
-  if (isNaN(dob.getTime())) return null;
-  const now = new Date();
-  let age = now.getFullYear() - dob.getFullYear();
-  const md = now.getMonth() - dob.getMonth();
-  if (md < 0 || (md === 0 && now.getDate() < dob.getDate())) age--;
+  const y = extractBirthYear(birth);
+  if (!y) return null;
+  const age = new Date().getFullYear() - y;
   return age >= 18 && age <= 120 ? age : null;
 }
 
@@ -315,6 +310,16 @@ export function parseVoterExcel(
   });
 }
 
+// ===== ফ্যামিলি রিলেশন (তোমার VoterSearchDashboard লজিক) =====
+export type RelationType =
+  | "আপন ভাই / বোন"
+  | "সম্ভাব্য বোন / ভাই"
+  | "সম্ভাব্য ভাই / বোন"
+  | "মা"
+  | "বাবা"
+  | "স্বামী / স্ত্রী"
+  | "সন্তান";
+
 export interface FamilyVoter {
   id: string;
   name: string;
@@ -323,144 +328,121 @@ export interface FamilyVoter {
   mother_name?: string | null;
   address_full?: string | null;
   ward_name?: string | null;
-  family_id?: string | null;
   birth_date?: string | null;
-  age?: number | null;
+  serial_no?: string;
   area_id?: string | null;
 }
 
-export function computeFamilies<T extends FamilyVoter>(voters: T[]) {
-  const n = voters.length;
-  const parent = Array.from({ length: n }, (_, i) => i);
-  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
-  const union = (a: number, b: number) => {
-    const ra = find(a), rb = find(b);
-    if (ra !== rb) parent[rb] = ra;
+export interface FamilyRelation<T = any> {
+  voter: T;
+  relation: RelationType;
+}
+
+export function isSamePersonName(coreA: string, coreB: string): boolean {
+  if (!coreA || !coreB || coreA.length < 3 || coreB.length < 3) return false;
+  if (coreA === coreB) return true;
+  const noSpaceA = coreA.replace(/\s+/g, "");
+  const noSpaceB = coreB.replace(/\s+/g, "");
+  if (noSpaceA === noSpaceB) return true;
+  if (Math.abs(noSpaceA.length - noSpaceB.length) <= 1 && noSpaceA.length >= 5) {
+    return levenshtein(noSpaceA, noSpaceB) <= 1;
+  }
+  return false;
+}
+
+export function computeFamilyForTarget<T extends FamilyVoter>(
+  target: T,
+  allVoters: T[]
+): FamilyRelation<T>[] {
+  const aCoreName = coreName(target.name);
+  const aCoreFather = coreName(target.father_husband_name || "");
+  const aCoreMother = coreName(target.mother_name || "");
+  const aBirthYear = extractBirthYear(target.birth_date);
+
+  const relations: FamilyRelation<T>[] = [];
+  const addedIds = new Set<string>();
+
+  const pushRel = (member: T, relation: RelationType) => {
+    if (member.id === target.id || addedIds.has(member.id)) return;
+    addedIds.add(member.id);
+    relations.push({ voter: member, relation });
   };
 
-  const getAge = (v: T): number | null => {
-    if (typeof v.age === "number" && v.age > 0) return v.age;
-    if (!v.birth_date) return null;
-    const en = bnToEnDigits(v.birth_date).replace(/[-.]/g, "/");
-    const parts = en.split("/").map(x => parseInt(x, 10));
-    if (parts.length !== 3 || parts.some(isNaN)) return null;
-    let [d, m, y] = parts;
-    if (y < 100) y += 2000;
-    const dob = new Date(y, m - 1, d);
-    if (isNaN(dob.getTime())) return null;
-    const now = new Date();
-    let a = now.getFullYear() - dob.getFullYear();
-    const md = now.getMonth() - dob.getMonth();
-    if (md < 0 || (md === 0 && now.getDate() < dob.getDate())) a--;
-    return a > 0 && a < 120 ? a : null;
-  };
+  for (const b of allVoters) {
+    if (b.id === target.id) continue;
 
-  const ages = voters.map(getAge);
-  const fKeys = voters.map(v => coreName(v.father_husband_name || ""));
-  const mKeys = voters.map(v => coreName(v.mother_name || ""));
-  const nameKeys = voters.map(v => coreName(v.name || ""));
-  const wards = voters.map(v => (v.ward_name || "").trim());
+    // একই এলাকা না হলে পরিবার নয় (নিরাপত্তা)
+    if (target.area_id && b.area_id && target.area_id !== b.area_id) continue;
 
-  // ১. সহোদর ভাই-বোন: বাবা ও মা দুজনেই হুবহু এক
-  const byParents = new Map<string, number>();
-  for (let i = 0; i < n; i++) {
-    if (fKeys[i].length >= 2 && mKeys[i].length >= 2) {
-      const k = `${fKeys[i]}|${mKeys[i]}`;
-      if (byParents.has(k)) union(i, byParents.get(k)!);
-      else byParents.set(k, i);
+    const bCoreName = coreName(b.name);
+    const bCoreFather = coreName(b.father_husband_name || "");
+    const bCoreMother = coreName(b.mother_name || "");
+    const bBirthYear = extractBirthYear(b.birth_date);
+
+    const fatherMatch = isSamePersonName(aCoreFather, bCoreFather);
+    const motherMatch = isSamePersonName(aCoreMother, bCoreMother);
+    const yearDiff =
+      aBirthYear !== null && bBirthYear !== null
+        ? Math.abs(aBirthYear - bBirthYear)
+        : null;
+
+    // ১. বাবা + মা দুজনেই মিল → আপন ভাই/বোন
+    if (fatherMatch && motherMatch) {
+      pushRel(b, "আপন ভাই / বোন");
+      continue;
+    }
+
+    // ২. শুধু মা মিল + বয়স কাছাকাছি → সম্ভাব্য বোন/ভাই
+    if (motherMatch && aCoreMother.length >= 3 && (yearDiff === null || yearDiff <= 25)) {
+      pushRel(b, "সম্ভাব্য বোন / ভাই");
+      continue;
+    }
+
+    // ৩. শুধু বাবা মিল + বয়স কাছাকাছি → সম্ভাব্য ভাই/বোন
+    if (fatherMatch && aCoreFather.length >= 3 && (yearDiff === null || yearDiff <= 20)) {
+      pushRel(b, "সম্ভাব্য ভাই / বোন");
+      continue;
+    }
+
+    // ৪. টার্গেটের মা = অন্য ভোটারের নাম → মা
+    if (
+      isSamePersonName(aCoreMother, bCoreName) &&
+      (aBirthYear === null || bBirthYear === null || aBirthYear - bBirthYear >= 2)
+    ) {
+      pushRel(b, "মা");
+      continue;
+    }
+
+    // ৫. টার্গেটের বাবা/স্বামী = অন্য ভোটারের নাম → বাবা বা স্বামী/স্ত্রী
+    if (isSamePersonName(aCoreFather, bCoreName)) {
+      if (aBirthYear !== null && bBirthYear !== null && aBirthYear - bBirthYear >= 3) {
+        pushRel(b, "বাবা");
+      } else {
+        pushRel(b, "স্বামী / স্ত্রী");
+      }
+      continue;
+    }
+
+    // ৬. টার্গেটের নাম = অন্য ভোটারের বাবা/মা → সন্তান
+    if (
+      (isSamePersonName(aCoreName, bCoreFather) ||
+        isSamePersonName(aCoreName, bCoreMother)) &&
+      (aBirthYear === null || bBirthYear === null || bBirthYear - aBirthYear >= 2)
+    ) {
+      pushRel(b, "সন্তান");
+      continue;
+    }
+
+    // ৭. স্বামী/স্ত্রী (বয়স প্রায় একই + একজনের D কলামে অন্যজনের নাম)
+    if (
+      isSamePersonName(aCoreName, bCoreFather) &&
+      yearDiff !== null &&
+      yearDiff < 3
+    ) {
+      pushRel(b, "স্বামী / স্ত্রী");
+      continue;
     }
   }
 
-  const byName = new Map<string, number[]>();
-  for (let i = 0; i < n; i++) {
-    const nk = nameKeys[i];
-    if (nk.length >= 4) {
-      if (!byName.has(nk)) byName.set(nk, []);
-      byName.get(nk)!.push(i);
-    }
-  }
-
-  const sameWard = (i: number, j: number) => {
-    const wi = wards[i], wj = wards[j];
-    if (!wi || wi === "সাধারণ" || !wj || wj === "সাধারণ") return true;
-    return wi === wj;
-  };
-
-  // ২. সন্তান → বাবা / মা ম্যাচিং
-  for (let i = 0; i < n; i++) {
-    const childAge = ages[i];
-    const fk = fKeys[i];
-    if (fk.length >= 4 && byName.has(fk)) {
-      const candidates = byName.get(fk)!;
-      let best = -1;
-      for (const j of candidates) {
-        if (j === i) continue;
-        if (voters[j].gender !== "male") continue;
-        if (!sameWard(i, j)) continue;
-        if (childAge != null && ages[j] != null && ages[j]! < childAge + 12) continue;
-        if (best === -1 || (ages[j] != null && ages[best] != null && ages[j]! < ages[best]!)) best = j;
-      }
-      if (best !== -1) union(i, best);
-      else {
-        const eligible = candidates.filter(j =>
-          j !== i && sameWard(i, j) && (childAge == null || ages[j] == null || ages[j]! >= childAge + 12)
-        );
-        if (eligible.length === 1) union(i, eligible[0]);
-      }
-    }
-
-    const mk = mKeys[i];
-    if (mk.length >= 4 && byName.has(mk)) {
-      const candidates = byName.get(mk)!;
-      let best = -1;
-      for (const j of candidates) {
-        if (j === i) continue;
-        if (voters[j].gender !== "female") continue;
-        if (!sameWard(i, j)) continue;
-        if (childAge != null && ages[j] != null && ages[j]! < childAge + 12) continue;
-        if (best === -1 || (ages[j] != null && ages[best] != null && ages[j]! < ages[best]!)) best = j;
-      }
-      if (best !== -1) union(i, best);
-    }
-
-    // বিবাহিত মহিলার D কলামে স্বামীর নাম থাকলে স্বামীর সাথে লিংক
-    if (voters[i].gender === "female" && fk.length >= 4 && byName.has(fk)) {
-      const candidates = byName.get(fk)!;
-      for (const j of candidates) {
-        if (j === i || voters[j].gender !== "male") continue;
-        if (!sameWard(i, j)) continue;
-        if (childAge != null && ages[j] != null) {
-          const diff = ages[j]! - childAge;
-          if (diff >= -2 && diff <= 15) union(i, j);
-        }
-      }
-    }
-  }
-
-  // ৩. সন্তানের মাধ্যমে বাবা ↔ মা লিংক
-  for (let i = 0; i < n; i++) {
-    const fk = fKeys[i], mk = mKeys[i];
-    if (fk.length >= 4 && mk.length >= 4 && byName.has(fk) && byName.has(mk)) {
-      const fathers = byName.get(fk)!.filter(j => j !== i && voters[j].gender === "male" && sameWard(i, j));
-      const mothers = byName.get(mk)!.filter(j => j !== i && voters[j].gender === "female" && sameWard(i, j));
-      if (fathers.length === 1 && mothers.length === 1) {
-        union(fathers[0], mothers[0]);
-      }
-    }
-  }
-
-  const groupOf = new Map<string, string>();
-  const groupMembers = new Map<string, T[]>();
-  const rootId = new Map<number, string>();
-
-  voters.forEach((v, i) => {
-    const r = find(i);
-    if (!rootId.has(r)) rootId.set(r, `fam_${r}`);
-    const gid = rootId.get(r)!;
-    groupOf.set(v.id, gid);
-    if (!groupMembers.has(gid)) groupMembers.set(gid, []);
-    groupMembers.get(gid)!.push(v);
-  });
-
-  return { groupOf, groupMembers };
+  return relations;
 }
