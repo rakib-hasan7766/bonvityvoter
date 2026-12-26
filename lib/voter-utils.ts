@@ -25,7 +25,7 @@ export function normalizeBn(text: string, stripTitles = true): string {
     .replace(/আব্দুল|আবদুল|আঃ/g, "আবদুল")
     .replace(/আব্দুর|আবদুর/g, "আবদুর")
     .replace(/আব্দুস|আবদুস/g, "আবদুস")
-    .replace(/আলহাজ্ব|আলহাজ|হাজী|মৃত/g, "");
+    .replace(/আলহাজ্ব|আলহাজ|হাজী|মৃতা|মৃত/g, "");
 
   s = s.replace(/[।,.\-:ঃ()\[\]{}"'ঁ=]/g, " ");
 
@@ -50,7 +50,8 @@ export function normalizeBn(text: string, stripTitles = true): string {
     s = s.replace(/(বিবি|বেগম|খাতুন|আক্তার|আখতার|নেছা|বেওয়া|প্রাং|প্রামাণিক|সরকার|ফকির|আকন্দ|মন্ডল|মণ্ডল|মোল্লা|সেখ|শেখ|মিয়া|মিয়া|সাকিদার|খন্দকার|জায়দার|সরদার|মীর|কাজী|চৌধুরী|দপ্তরী|খাঁ|শাহ)/g, " ");
   }
 
-  return s.replace(/[^অ-হৎa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  // ✅ সব বাংলা অক্ষর ও কার (মাত্রা) অক্ষুণ্ণ রাখে
+  return s.replace(/[^\u0980-\u09FFa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function coreName(name: string): string {
@@ -385,85 +386,150 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
   target: T,
   allVoters: T[]
 ): FamilyRelation<T>[] {
-  const aCoreName = coreName(target.name);
-  const aCoreFather = coreName(target.father_husband_name || "");
-  const aCoreMother = coreName(target.mother_name || "");
-  const aBirthYear = extractBirthYear(target.birth_date);
+  const aName = coreName(target.name);
+  const aFather = coreName(target.father_husband_name || "");
+  const aMother = coreName(target.mother_name || "");
+  const aYear = extractBirthYear(target.birth_date);
+  const aWard = (target.ward_name || "").trim();
+  const aAddr = normalizeAddress(target.address_full || "");
+
+  // নাম মেলানোর কঠোর নিয়ম: হুবহু, অথবা এক-অক্ষরের বানান ভুল (দুই নামই >=৫ অক্ষরের হলে)
+  const strictSame = (a: string, b: string): boolean => {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    const x = a.replace(/\s+/g, "");
+    const y = b.replace(/\s+/g, "");
+    if (x === y) return true;
+    if (x.length < 5 || y.length < 5) return false;
+    if (Math.abs(x.length - y.length) > 1) return false;
+    return levenshtein(x, y) <= 1;
+  };
+
+  const sameArea = (b: T) => !target.area_id || !b.area_id || target.area_id === b.area_id;
+
+  const sameWard = (b: T) => {
+    const bw = (b.ward_name || "").trim();
+    if (!aWard || aWard === "সাধারণ" || !bw || bw === "সাধারণ") return true;
+    return aWard === bw;
+  };
+
+  const sameAddrExact = (b: T) => {
+    const ba = normalizeAddress(b.address_full || "");
+    return !!aAddr && !!ba && aAddr === ba;
+  };
+
+  const candidates = allVoters.filter(b => b.id !== target.id && sameArea(b));
 
   const relations: FamilyRelation<T>[] = [
     { voter: target, relation: "নির্বাচিত ভোটার", priority: RELATION_PRIORITY["নির্বাচিত ভোটার"] },
   ];
-  const addedIds = new Set<string>([target.id]);
+  const added = new Set<string>([target.id]);
 
-  const pushRel = (member: T, relation: RelationType) => {
-    if (member.id === target.id || addedIds.has(member.id)) return;
-    addedIds.add(member.id);
-    relations.push({ voter: member, relation, priority: RELATION_PRIORITY[relation] || 9 });
+  const pushRel = (b: T, relation: RelationType) => {
+    if (added.has(b.id)) return;
+    added.add(b.id);
+    relations.push({ voter: b, relation, priority: RELATION_PRIORITY[relation] || 9 });
   };
 
-  const candidates = allVoters.filter(
-    b => b.id !== target.id && (!target.area_id || !b.area_id || target.area_id === b.area_id)
-  );
-
+  // ১) আপন ভাই / বোন — বাবা ও মা দুজনেই মেলে
+  const siblings: T[] = [];
   for (const b of candidates) {
-    const bCoreName = coreName(b.name);
     const bFather = coreName(b.father_husband_name || "");
     const bMother = coreName(b.mother_name || "");
-    const bBirthYear = extractBirthYear(b.birth_date);
-    const yearDiff =
-      aBirthYear !== null && bBirthYear !== null
-        ? Math.abs(aBirthYear - bBirthYear)
-        : null;
+    if (strictSame(aFather, bFather) && strictSame(aMother, bMother)) {
+      siblings.push(b);
+    }
+  }
+  siblings.sort((x, y) => String(x.serial_no || "").localeCompare(String(y.serial_no || "")));
+  siblings.forEach(b => pushRel(b, "আপন ভাই / বোন"));
 
-    // ১. বাবা বা স্বামী
-    if (aCoreFather.length >= 3 && isSamePersonName(aCoreFather, bCoreName)) {
-      if (
-        target.gender === "female" &&
-        b.gender === "male" &&
-        yearDiff !== null &&
-        yearDiff <= 15
-      ) {
-        pushRel(b, "স্বামী / স্ত্রী");
-      } else {
-        pushRel(b, "বাবা");
+  // ২) বাবা — শুধু সবচেয়ে উপযুক্ত একজন
+  if (aFather.length >= 3) {
+    let best: { b: T; score: number } | null = null;
+    for (const b of candidates) {
+      if (added.has(b.id) || b.gender !== "male") continue;
+      if (!strictSame(aFather, coreName(b.name))) continue;
+      if (!sameWard(b) && !sameAddrExact(b)) continue;
+      const bYear = extractBirthYear(b.birth_date);
+      let score = sameAddrExact(b) ? 90 : 60;
+      if (aYear && bYear) {
+        const diff = aYear - bYear;
+        if (diff < 15 || diff > 55) continue;
+        score += Math.max(0, 50 - Math.abs(diff - 28));
       }
-      continue;
+      if (!best || score > best.score) best = { b, score };
     }
+    if (best) pushRel(best.b, "বাবা");
+  }
 
-    // ২. মা
-    if (aCoreMother.length >= 3 && isSamePersonName(aCoreMother, bCoreName)) {
-      pushRel(b, "মা");
-      continue;
+  // ৩) মা — শুধু সবচেয়ে উপযুক্ত একজন
+  if (aMother.length >= 3) {
+    let best: { b: T; score: number } | null = null;
+    for (const b of candidates) {
+      if (added.has(b.id) || b.gender !== "female") continue;
+      if (!strictSame(aMother, coreName(b.name))) continue;
+      if (!sameWard(b) && !sameAddrExact(b)) continue;
+      const bYear = extractBirthYear(b.birth_date);
+      let score = sameAddrExact(b) ? 90 : 60;
+      if (aYear && bYear) {
+        const diff = aYear - bYear;
+        if (diff < 15 || diff > 48) continue;
+        score += Math.max(0, 50 - Math.abs(diff - 25));
+      }
+      if (!best || score > best.score) best = { b, score };
     }
+    if (best) pushRel(best.b, "মা");
+  }
 
-    // ৩. আপন ভাই / বোন
-    if (
-      aCoreFather.length >= 3 &&
-      aCoreMother.length >= 3 &&
-      isSamePersonName(aCoreFather, bFather) &&
-      isSamePersonName(aCoreMother, bMother)
-    ) {
-      pushRel(b, "আপন ভাই / বোন");
-      continue;
+  // ৪) স্বামী / স্ত্রী — D কলামের নাম অন্য ভোটারের নামের সাথে মিল + বয়স কাছাকাছি
+  if (aFather.length >= 3) {
+    let best: { b: T; score: number } | null = null;
+    for (const b of candidates) {
+      if (added.has(b.id) || b.gender === target.gender) continue;
+      if (!strictSame(aFather, coreName(b.name))) continue;
+      const bYear = extractBirthYear(b.birth_date);
+      if (aYear && bYear && Math.abs(aYear - bYear) > 12) continue;
+      let score = 70;
+      if (aYear && bYear) score = 100 - Math.abs(aYear - bYear);
+      if (sameAddrExact(b)) score += 20;
+      if (!best || score > best.score) best = { b, score };
     }
+    if (best) pushRel(best.b, "স্বামী / স্ত্রী");
+  }
 
-    // ৪. সন্তান
-    if (
-      aCoreName.length >= 3 &&
-      (isSamePersonName(aCoreName, bFather) || isSamePersonName(aCoreName, bMother))
-    ) {
+  // ৫) সন্তান — টার্গেটের নাম = অন্য ভোটারের বাবা/মায়ের নাম
+  if (aName.length >= 3) {
+    for (const b of candidates) {
+      if (added.has(b.id)) continue;
+      const bFather = coreName(b.father_husband_name || "");
+      const bMother = coreName(b.mother_name || "");
+      if (!strictSame(aName, bFather) && !strictSame(aName, bMother)) continue;
+      if (!sameWard(b) && !sameAddrExact(b)) continue;
+      const bYear = extractBirthYear(b.birth_date);
+      if (aYear && bYear && aYear - bYear < 15) continue;
       pushRel(b, "সন্তান");
-      continue;
+    }
+  }
+
+  // ৬) সম্ভাব্য ভাই / বোন — শুধু বাবা মিললেই নয়; মা-ও কাছাকাছি অথবা ঠিকানা হুবহু এক হতে হবে
+  for (const b of candidates) {
+    if (added.has(b.id)) continue;
+    const bFather = coreName(b.father_husband_name || "");
+    if (aFather.length < 4 || !strictSame(aFather, bFather)) continue;
+    const bYear = extractBirthYear(b.birth_date);
+    const ydiff = aYear && bYear ? Math.abs(aYear - bYear) : null;
+    if (ydiff !== null && ydiff > 20) continue;
+
+    const bMother = coreName(b.mother_name || "");
+    let motherClose = false;
+    if (aMother.length >= 3 && bMother.length >= 3) {
+      const x = aMother.replace(/\s+/g, "");
+      const y = bMother.replace(/\s+/g, "");
+      motherClose = Math.abs(x.length - y.length) <= 1 && levenshtein(x, y) <= 1;
     }
 
-    // ৫. সম্ভাব্য ভাই / বোন
-    if (
-      ((aCoreFather.length >= 4 && isSamePersonName(aCoreFather, bFather)) ||
-        (aCoreMother.length >= 4 && isSamePersonName(aCoreMother, bMother))) &&
-      (yearDiff === null || yearDiff <= 25)
-    ) {
+    if (motherClose || sameAddrExact(b)) {
       pushRel(b, "সম্ভাব্য ভাই / বোন");
-      continue;
     }
   }
 
