@@ -2,11 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
-body { font-family: 'Hind Siliguri', sans-serif; background: #F8FAFC; color: #0F172A; }
+* { -webkit-font-smoothing: antialiased; }
+body { font-family: 'Hind Siliguri', sans-serif; background: #0B1220; color: #F8FAFC; }
 h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
+
+.glass {
+  background: rgba(11,18,32,0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+}
+
 .grad-text {
   background: linear-gradient(135deg,#059669 0%,#34D399 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
+
+/* Reveal */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s cubic-bezier(.16,1,.3,1), transform .8s cubic-bezier(.16,1,.3,1); }
+.reveal.in { opacity: 1; transform: translateY(0); }
+
+/* Orbs */
+@keyframes float { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(30px,-30px) scale(1.08)} }
+.orb { animation: float 8s ease-in-out infinite; }
+.orb-2 { animation-delay: 2s; animation-duration: 10s; }
+.orb-3 { animation-delay: 4s; animation-duration: 12s; }
+
+/* Rise */
+@keyframes rise { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+.rise { opacity:0; animation: rise .9s cubic-bezier(.16,1,.3,1) forwards; }
+.d1 { animation-delay:.15s } .d2 { animation-delay:.3s } .d3 { animation-delay:.45s } .d4 { animation-delay:.6s }
+
+/* Lift */
+.lift { transition: transform .35s cubic-bezier(.16,1,.3,1), box-shadow .35s cubic-bezier(.16,1,.3,1); }
+.lift:hover { transform: translateY(-6px); box-shadow: 0 20px 40px -12px rgba(5,150,105,.3); }
+
+/* Shimmer */
+@keyframes shimmer { 0%{background-position:-200% 0} 100%{background-position:200% 0} }
+.shimmer { background-image: linear-gradient(110deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.35) 50%, rgba(255,255,255,0) 60%); background-size: 200% 100%; animation: shimmer 3s infinite; }
+
+/* Cartoon SVG animations */
+@keyframes bounce-car { 0%,100%{transform:translateX(0)} 50%{transform:translateX(8px)} }
+@keyframes pulse-cross { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+@keyframes float-book { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-6px) rotate(2deg)} }
+@keyframes ripple { 0%{transform:scale(.6);opacity:.7} 100%{transform:scale(1.6);opacity:0} }
+@keyframes drop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+@keyframes shield-glow { 0%,100%{filter:drop-shadow(0 0 0 rgba(5,150,105,0))} 50%{filter:drop-shadow(0 0 12px rgba(5,150,105,.6))} }
+@keyframes spin-ball { 0%{transform:rotate(0)} 100%{transform:rotate(360deg)} }
+@keyframes dash-move { 0%{stroke-dashoffset:0} 100%{stroke-dashoffset:-24} }
+
+.anim-car { animation: bounce-car 1.6s ease-in-out infinite; }
+.anim-cross { animation: pulse-cross 1.5s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-book { animation: float-book 2.5s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-ripple { animation: ripple 2s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-drop { animation: drop 2s ease-in-out infinite; }
+.anim-shield { animation: shield-glow 2s ease-in-out infinite; }
+.anim-ball { animation: spin-ball 3s linear infinite; transform-origin: center; transform-box: fill-box; }
+.anim-dash { animation: dash-move 1s linear infinite; }
