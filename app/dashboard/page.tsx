@@ -110,6 +110,7 @@ function relationChipStyle(rel: RelationType): string {
     case "নির্বাচিত ভোটার": return "bg-emerald-900 text-white";
     case "আপন ভাই / বোন": return "bg-emerald-600 text-white";
     case "সম্ভাব্য ভাই / বোন": return "bg-amber-400 text-slate-900";
+    case "সম্ভাব্য বোন / ভাই": return "bg-amber-400 text-slate-900";
     case "সন্তান": return "bg-teal-600 text-white";
     case "স্বামী / স্ত্রী": return "bg-indigo-600 text-white";
     default: return "bg-slate-600 text-white";
@@ -269,8 +270,23 @@ export default function DashboardPage() {
       if (data.length < PAGE) break;
       from += PAGE;
     }
-    if (all.length > 0) { setAllVoters(all); try { localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all)); } catch {} }
-    else { try { const c = localStorage.getItem("bonbheti_voters_cache"); if (c) setAllVoters(JSON.parse(c)); } catch {} }
+    if (all.length > 0) {
+      setAllVoters(all);
+      try {
+        const serialized = JSON.stringify(all);
+        // localStorage সীমা ~5MB; ৪MB ছাড়ালে ক্যাশ স্কিপ করো
+        if (serialized.length < 4_000_000) {
+          localStorage.setItem("bonbheti_voters_cache", serialized);
+        } else {
+          try { localStorage.removeItem("bonbheti_voters_cache"); } catch {}
+        }
+      } catch {
+        // quota exceeded / private mode — নিরাপদে ক্যাশ মুছে ফেলো
+        try { localStorage.removeItem("bonbheti_voters_cache"); } catch {}
+      }
+    } else {
+      try { const c = localStorage.getItem("bonbheti_voters_cache"); if (c) setAllVoters(JSON.parse(c)); } catch {}
+    }
     if (!silent) setLoading(false);
   }, []);
 
@@ -327,6 +343,7 @@ export default function DashboardPage() {
     })();
   }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
 
+  // Polling — ১০s → ৩০s (ডাটা ও ব্যাটারি সেভ)
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.visibilityState === "visible") {
@@ -334,17 +351,22 @@ export default function DashboardPage() {
         if (isAdmin || isManager) await loadVoters(true);
         await loadProfile();
       }
-    }, 10000);
+    }, 30000);
     return () => clearInterval(timer);
   }, [isAdmin, isManager, loadVoters, loadUploads, loadProfile]);
 
+  // recordActivity — upsert (race-safe)
   async function recordActivity(field: "search_count" | "card_open_count") {
     if (!profile?.id) return;
     const today = getTodayStr();
-    const { data: existing } = await supabase.from("user_daily_activity").select("id").eq("user_id", profile.id).eq("activity_date", today).single();
     const currentVal = field === "search_count" ? todayCountRef.current : cardOpensRef.current;
-    if (existing) await supabase.from("user_daily_activity").update({ [field]: currentVal }).eq("id", existing.id);
-    else await supabase.from("user_daily_activity").insert({ user_id: profile.id, activity_date: today, [field]: 1 });
+    const { error } = await supabase
+      .from("user_daily_activity")
+      .upsert(
+        { user_id: profile.id, activity_date: today, [field]: currentVal },
+        { onConflict: "user_id,activity_date" }
+      );
+    if (error) console.error("recordActivity failed:", error.message);
   }
 
   const performSearch = useCallback(async (explicitQ?: string) => {
@@ -426,7 +448,7 @@ export default function DashboardPage() {
   }
 
   async function toggleSlipGiven(v: Voter) {
-    if (isUser) { showAlert("আপনার রোলে এই কাজ করা যাবে না", "warning"); return; }
+    if (isUser) { showAlert("আপনার রোলে এই কাজ করা যাবে না", "warning", "অনুমতি নেই"); return; }
     const newVal = !v.slip_given; const now = new Date().toISOString();
     setAllVoters(prev => prev.map(x => x.id === v.id ? { ...x, slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null } : x));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, slip_given: newVal } } : r)));
@@ -435,24 +457,30 @@ export default function DashboardPage() {
   }
 
   async function toggleStar(v: Voter) {
+    if (isUser) { showAlert("আপনার রোলে স্টার দেওয়া যাবে না", "warning", "অনুমতি নেই"); return; }
     const newVal = !v.is_starred;
     setAllVoters(prev => prev.map(x => (x.id === v.id ? { ...x, is_starred: newVal } : x)));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, is_starred: newVal } } : r)));
-    await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
+    const { error } = await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
+    if (error) { showAlert("স্টার আপডেট ব্যর্থ: " + error.message, "error"); loadVoters(true); }
   }
 
   function handleDeleteVoter(v: Voter) {
     if (isAdmin) {
       showConfirm("এই ভোটার ডিলিট করবেন?", async () => {
-        await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id);
+        const { error } = await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id);
+        if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; }
         closeModal(); loadVoters(true); showToast("ভোটার ডিলিট হয়েছে");
       }, "danger", "ডিলিট নিশ্চিত করুন");
     } else if (isManager) {
       showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => {
         if (!reason.trim()) return;
-        await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, reason: reason.trim() });
+        const { error } = await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, reason: reason.trim() });
+        if (error) { showAlert("রিকোয়েস্ট পাঠানো যায়নি: " + error.message, "error"); return; }
         showAlert("ডিলিট রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে।", "success", "সফল");
       }, "যেমন: একই ভোটার দুইবার আছে", "ডিলিট রিকোয়েস্ট");
+    } else {
+      showAlert("আপনার এই কাজের অনুমতি নেই", "warning", "অনুমতি নেই");
     }
   }
 
@@ -500,29 +528,60 @@ export default function DashboardPage() {
     }
   }
 
+  // ✅ handleFileUpload — chunk error ধরা + rollback
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file || !uploadAreaId) return;
     setUploading(true); setUploadMsg("ফাইল পড়া হচ্ছে...");
     try {
-      const { data: upData, error: upErr } = await supabase.from("uploads").insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id }).select("id").single();
+      const { data: upData, error: upErr } = await supabase
+        .from("uploads")
+        .insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id })
+        .select("id").single();
       if (upErr) throw upErr;
       const uploadId = upData.id;
+
       const parsed = await parseVoterExcel(file, uploadAreaId, uploadGender, uploadId);
-      if (!parsed.length) { await supabase.from("uploads").delete().eq("id", uploadId); setUploadMsg("কোনো সক্রিয় ভোটার পাওয়া যায়নি।"); setUploading(false); return; }
-      setUploadMsg(`${parsed.length} জন পাওয়া গেছে — সেভ হচ্ছে...`);
-      for (let i = 0; i < parsed.length; i += 100) {
-        const chunk = parsed.slice(i, i + 100);
-        await supabase.from("voters").upsert(chunk, { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
+      if (!parsed.length) {
+        await supabase.from("uploads").delete().eq("id", uploadId);
+        setUploadMsg("কোনো সক্রিয় ভোটার পাওয়া যায়নি।");
+        return;
       }
+
+      const totalChunks = Math.ceil(parsed.length / 100);
+      setUploadMsg(`${parsed.length} জন পাওয়া গেছে — ${totalChunks} ধাপে সেভ হচ্ছে...`);
+
+      for (let i = 0; i < parsed.length; i += 100) {
+        const chunkNum = Math.floor(i / 100) + 1;
+        const chunk = parsed.slice(i, i + 100);
+
+        const { error: chunkErr } = await supabase
+          .from("voters")
+          .upsert(chunk, { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
+
+        if (chunkErr) {
+          // ❌ rollback — আগের ধাপে ঢুকে যাওয়া ভোটার + upload রো মুছে ফেলো
+          setUploadMsg(`ধাপ ${chunkNum}/${totalChunks} ব্যর্থ: ${chunkErr.message} — রোলব্যাক হচ্ছে...`);
+          await supabase.from("voters").delete().eq("upload_id", uploadId);
+          await supabase.from("uploads").delete().eq("id", uploadId);
+          throw new Error(`ধাপ ${chunkNum}-এ সমস্যা: ${chunkErr.message}`);
+        }
+
+        setUploadMsg(`${chunkNum}/${totalChunks} ধাপ সম্পন্ন (${Math.min(i + 100, parsed.length)}/${parsed.length})`);
+      }
+
       const { count } = await supabase.from("voters").select("*", { count: "exact", head: true }).eq("upload_id", uploadId);
       await supabase.from("uploads").update({ row_count: count || 0 }).eq("id", uploadId);
-      setUploadMsg(`সফল — ${count || 0} জন ভোটার আপলোড হয়েছে।`);
+      setUploadMsg(`✅ সফল — ${count || 0} জন ভোটার আপলোড হয়েছে।`);
       await Promise.all([loadVoters(true), loadUploads()]);
-    } catch (err: any) { setUploadMsg("সমস্যা: " + (err?.message || "আপলোড ব্যর্থ")); }
-    finally { setUploading(false); e.target.value = ""; }
+    } catch (err: any) {
+      setUploadMsg("❌ আপলোড ব্যর্থ: " + (err?.message || "অজানা সমস্যা"));
+    } finally {
+      setUploading(false); e.target.value = "";
+    }
   }
 
   function deleteUpload(u: UploadRow) {
+    if (!isAdmin) { showAlert("শুধু অ্যাডমিন আপলোড ডিলিট করতে পারবে", "warning", "অনুমতি নেই"); return; }
     showConfirm(`"${u.filename}" এর সব ভোটারসহ ডিলিট করবেন?`, async () => {
       setDeletingUploadId(u.id);
       try {
@@ -536,17 +595,21 @@ export default function DashboardPage() {
   }
 
   async function updateUserRole(userId: string, newRole: string) {
-    await supabase.from("users").update({ role: newRole }).eq("id", userId);
+    if (!isAdmin) return;
+    const { error } = await supabase.from("users").update({ role: newRole }).eq("id", userId);
+    if (error) { showAlert("রোল আপডেট ব্যর্থ: " + error.message, "error"); return; }
     await loadAdminData(); showToast("রোল আপডেট হয়েছে");
   }
 
   async function updateUserLimit(userId: string, field: "daily_card_limit" | "daily_search_limit", value: number) {
-    if (isNaN(value) || value < 0) return;
-    await supabase.from("users").update({ [field]: value }).eq("id", userId);
+    if (!isAdmin || isNaN(value) || value < 0) return;
+    const { error } = await supabase.from("users").update({ [field]: value }).eq("id", userId);
+    if (error) { showAlert("লিমিট আপডেট ব্যর্থ: " + error.message, "error"); return; }
     await loadAdminData();
   }
 
   function resetUserActivity(userId: string, userName: string) {
+    if (!isAdmin) return;
     showConfirm(`"${userName}" এর আজকের সার্চ ও কার্ড লিমিট রিসেট করবেন?`, async () => {
       await supabase.from("user_daily_activity").delete().eq("user_id", userId).eq("activity_date", getTodayStr());
       await loadAdminData(); showToast("লিমিট রিসেট হয়েছে");
@@ -554,6 +617,7 @@ export default function DashboardPage() {
   }
 
   async function toggleManagerArea(managerId: string, areaId: string) {
+    if (!isAdmin) return;
     const exists = managerAreas.find(m => m.manager_id === managerId && m.area_id === areaId);
     if (exists) await supabase.from("manager_areas").delete().eq("id", exists.id);
     else await supabase.from("manager_areas").insert({ manager_id: managerId, area_id: areaId });
@@ -562,6 +626,7 @@ export default function DashboardPage() {
 
   async function handleAddArea(e: React.FormEvent) {
     e.preventDefault();
+    if (!isAdmin) { showAlert("শুধু অ্যাডমিন এলাকা যোগ করতে পারবে", "warning", "অনুমতি নেই"); return; }
     const name = newAreaName.trim(); if (!name) return;
     if (areas.some(a => a.name === name)) { showAlert("এই নামে এলাকা আগেই আছে", "warning"); return; }
     setAddingArea(true);
@@ -575,20 +640,31 @@ export default function DashboardPage() {
     finally { setAddingArea(false); }
   }
 
+  // ✅ renameArea — isAdmin guard
   function renameArea(area: any) {
+    if (!isAdmin) {
+      showAlert("শুধু অ্যাডমিন এলাকার নাম পরিবর্তন করতে পারবে", "warning", "অনুমতি নেই");
+      return;
+    }
     showPrompt("নতুন এলাকার নাম লিখুন:", async (newName) => {
       const nm = newName.trim();
       if (!nm) return;
       if (areas.some(a => a.name === nm && a.id !== area.id)) {
         showAlert("এই নামে আরেকটা এলাকা আছে", "warning"); return;
       }
-      await supabase.from("areas").update({ name: nm }).eq("id", area.id);
+      const { error } = await supabase.from("areas").update({ name: nm }).eq("id", area.id);
+      if (error) { showAlert("এলাকা এডিট ব্যর্থ: " + error.message, "error"); return; }
       await loadAdminData();
       showToast("এলাকার নাম পরিবর্তন হয়েছে");
     }, area.name, "এলাকা এডিট");
   }
 
+  // ✅ deleteArea — isAdmin guard
   function deleteArea(area: any) {
+    if (!isAdmin) {
+      showAlert("শুধু অ্যাডমিন এলাকা ডিলিট করতে পারবে", "warning", "অনুমতি নেই");
+      return;
+    }
     const count = allVoters.filter(v => v.area_id === area.id).length;
     const msg = count > 0
       ? `"${area.name}" এলাকায় ${toBn(count)} জন ভোটার আছে। এলাকা ও সব ভোটার ডিলিট করবেন?`
@@ -597,7 +673,8 @@ export default function DashboardPage() {
       try {
         await supabase.from("voters").delete().eq("area_id", area.id);
         await supabase.from("manager_areas").delete().eq("area_id", area.id);
-        await supabase.from("areas").delete().eq("id", area.id);
+        const { error } = await supabase.from("areas").delete().eq("id", area.id);
+        if (error) throw error;
         if (activeAreaId === area.id) setActiveAreaId("all");
         await Promise.all([loadAdminData(), loadVoters(true)]);
         showToast("এলাকা ডিলিট হয়েছে");
@@ -608,6 +685,7 @@ export default function DashboardPage() {
   }
 
   async function handleRequest(req: any, approve: boolean) {
+    if (!isAdmin) return;
     await supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id);
     if (approve) await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
     await Promise.all([loadAdminData(), loadVoters(true)]);
@@ -646,6 +724,7 @@ export default function DashboardPage() {
           r.relation === "নির্বাচিত ভোটার" ||
           r.relation === "আপন ভাই / বোন" ||
           r.relation === "সম্ভাব্য ভাই / বোন" ||
+          r.relation === "সম্ভাব্য বোন / ভাই" ||
           r.relation === "স্বামী / স্ত্রী"
       ),
     [familyRelations]
