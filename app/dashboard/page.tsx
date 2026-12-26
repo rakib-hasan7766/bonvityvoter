@@ -3,7 +3,13 @@
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { parseVoterExcel, fuzzyScore, toBn, computeFamilies } from "@/lib/voter-utils";
+import {
+  parseVoterExcel,
+  fuzzyScore,
+  toBn,
+  computeFamilyForTarget,
+  FamilyRelation,
+} from "@/lib/voter-utils";
 import { printVoterSlip } from "@/lib/print-slip";
 
 interface Voter {
@@ -40,25 +46,29 @@ interface UploadRow {
 export default function DashboardPage() {
   const [profile, setProfile] = useState<any>(null);
   const [areas, setAreas] = useState<any[]>([]);
-  const [voters, setVoters] = useState<Voter[]>([]);
+  const [allVoters, setAllVoters] = useState<Voter[]>([]);
   const [loading, setLoading] = useState(true);
 
   const profileRef = useRef<any>(null);
   const myAreaIdsRef = useRef<string[]>([]);
 
+  // কোনো এলাকা সিলেক্ট করা আছে কিনা — "all" বা area_id
+  const [activeAreaId, setActiveAreaId] = useState<string>("all");
+
   const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests">("search");
 
+  // Search
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
   const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
-  const [areaFilter, setAreaFilter] = useState<string>("all");
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState<{ voter: Voter; score: number }[]>([]);
   const [todayCount, setTodayCount] = useState(0);
 
   const [selectedVoter, setSelectedVoter] = useState<Voter | null>(null);
-  const [familyModalId, setFamilyModalId] = useState<string | null>(null);
+  const [familyModalVoter, setFamilyModalVoter] = useState<Voter | null>(null);
 
+  // Admin upload
   const [uploadAreaId, setUploadAreaId] = useState("");
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
   const [uploading, setUploading] = useState(false);
@@ -66,10 +76,15 @@ export default function DashboardPage() {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
 
+  // Admin users/areas/requests
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [managerAreas, setManagerAreas] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
+
+  // নতুন এলাকা যোগ
+  const [newAreaName, setNewAreaName] = useState("");
+  const [addingArea, setAddingArea] = useState(false);
 
   const role = profile?.role || "user";
   const isAdmin = role === "admin";
@@ -82,26 +97,27 @@ export default function DashboardPage() {
     return m;
   }, [areas]);
 
-  const familyData = useMemo(() => computeFamilies(voters), [voters]);
+  const visibleAreas = useMemo(() => {
+    if (isAdmin) return areas;
+    return areas.filter(a => myAreaIds.includes(a.id));
+  }, [areas, isAdmin, myAreaIds]);
 
-  const familyCountOf = useCallback(
-    (voterId: string) => {
-      const gid = familyData.groupOf.get(voterId);
-      return gid ? familyData.groupMembers.get(gid)?.length || 1 : 1;
-    },
-    [familyData]
-  );
+  // ===== সিলেক্ট করা এলাকা অনুযায়ী ফিল্টার করা ভোটার =====
+  const voters = useMemo(() => {
+    if (activeAreaId === "all") return allVoters;
+    return allVoters.filter(v => v.area_id === activeAreaId);
+  }, [allVoters, activeAreaId]);
 
-  const familyMembersOf = useCallback(
-    (voterId: string) => {
-      const gid = familyData.groupOf.get(voterId);
-      if (!gid) return [];
-      return (familyData.groupMembers.get(gid) || []).filter(m => m.id !== voterId);
-    },
-    [familyData]
-  );
+  // ম্যানেজার হলে ডিফল্ট তার প্রথম এলাকা সিলেক্ট
+  useEffect(() => {
+    if (!isManager) return;
+    if (visibleAreas.length === 0) return;
+    if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) {
+      setActiveAreaId(visibleAreas[0].id);
+    }
+  }, [isManager, visibleAreas, activeAreaId]);
 
-  // ===== Paginated Load (fix 1000 row limit + manager area filter) =====
+  // ===== Paginated Load =====
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
 
@@ -109,7 +125,7 @@ export default function DashboardPage() {
       profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
 
     if (onlyAreas && onlyAreas.length === 0) {
-      setVoters([]);
+      setAllVoters([]);
       if (!silent) setLoading(false);
       return;
     }
@@ -119,7 +135,7 @@ export default function DashboardPage() {
     let all: Voter[] = [];
 
     while (true) {
-      let query = supabase
+      let q = supabase
         .from("voters")
         .select(
           "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id"
@@ -127,11 +143,9 @@ export default function DashboardPage() {
         .eq("is_deleted", false)
         .order("serial_no", { ascending: true });
 
-      if (onlyAreas) {
-        query = query.in("area_id", onlyAreas);
-      }
+      if (onlyAreas) q = q.in("area_id", onlyAreas);
 
-      const { data, error } = await query.range(from, from + PAGE - 1);
+      const { data, error } = await q.range(from, from + PAGE - 1);
 
       if (error || !data || data.length === 0) break;
       all = [...all, ...(data as Voter[])];
@@ -140,14 +154,14 @@ export default function DashboardPage() {
     }
 
     if (all.length > 0) {
-      setVoters(all);
+      setAllVoters(all);
       try {
         localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all));
       } catch {}
     } else {
       try {
         const cached = localStorage.getItem("bonbheti_voters_cache");
-        if (cached) setVoters(JSON.parse(cached));
+        if (cached) setAllVoters(JSON.parse(cached));
       } catch {}
     }
     if (!silent) setLoading(false);
@@ -173,14 +187,16 @@ export default function DashboardPage() {
   }, []);
 
   const loadAdminData = useCallback(async () => {
-    const [{ data: u }, { data: ma }, { data: rq }] = await Promise.all([
+    const [{ data: u }, { data: ma }, { data: rq }, { data: ar }] = await Promise.all([
       supabase.from("users").select("*").order("created_at", { ascending: false }),
       supabase.from("manager_areas").select("*"),
       supabase.from("delete_requests").select("*").order("created_at", { ascending: false }),
+      supabase.from("areas").select("*").order("name"),
     ]);
     setAllUsers(u || []);
     setManagerAreas(ma || []);
     setRequests(rq || []);
+    setAreas(ar || []);
   }, []);
 
   useEffect(() => {
@@ -204,6 +220,7 @@ export default function DashboardPage() {
         const ids = (ma || []).map((x: any) => x.area_id);
         myAreaIdsRef.current = ids;
         setMyAreaIds(ids);
+        if (ids[0]) setActiveAreaId(ids[0]);
       }
 
       await Promise.all([
@@ -215,7 +232,7 @@ export default function DashboardPage() {
     })();
   }, [loadVoters, loadSearchCount, loadUploads, loadAdminData]);
 
-  // Polling every 10s
+  // Polling
   useEffect(() => {
     if (!canSearch) return;
     const timer = setInterval(async () => {
@@ -226,17 +243,6 @@ export default function DashboardPage() {
     }, 10000);
     return () => clearInterval(timer);
   }, [canSearch, isAdmin, loadVoters, loadUploads]);
-
-  const visibleAreas = useMemo(() => {
-    if (isAdmin) return areas;
-    return areas.filter(a => myAreaIds.includes(a.id));
-  }, [areas, isAdmin, myAreaIds]);
-
-  useEffect(() => {
-    if (areaFilter !== "all" && !visibleAreas.some(a => a.id === areaFilter)) {
-      setAreaFilter("all");
-    }
-  }, [visibleAreas, areaFilter]);
 
   async function runSearch(e?: React.FormEvent) {
     if (e) e.preventDefault();
@@ -250,8 +256,8 @@ export default function DashboardPage() {
       return;
     }
 
+    // voters ইতিমধ্যেই activeAreaId দিয়ে ফিল্টার করা
     let pool = voters;
-    if (areaFilter !== "all") pool = pool.filter(v => v.area_id === areaFilter);
     if (genderFilter !== "all") pool = pool.filter(v => v.gender === genderFilter);
 
     const scored = pool
@@ -278,7 +284,7 @@ export default function DashboardPage() {
         }
         return { voter: v, score };
       })
-      .filter(x => x.score >= 55)
+      .filter(x => x.score >= 50)
       .sort((a, b) => b.score - a.score);
 
     const maxResults = isAdmin ? 50 : 10;
@@ -300,7 +306,7 @@ export default function DashboardPage() {
   async function toggleSlipGiven(v: Voter) {
     const newVal = !v.slip_given;
     const now = new Date().toISOString();
-    setVoters(prev =>
+    setAllVoters(prev =>
       prev.map(x =>
         x.id === v.id
           ? { ...x, slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null }
@@ -309,6 +315,7 @@ export default function DashboardPage() {
     );
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, slip_given: newVal } } : r)));
     setSelectedVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
+    setFamilyModalVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
 
     const { error } = await supabase
       .from("voters")
@@ -326,9 +333,10 @@ export default function DashboardPage() {
 
   async function toggleStar(v: Voter) {
     const newVal = !v.is_starred;
-    setVoters(prev => prev.map(x => (x.id === v.id ? { ...x, is_starred: newVal } : x)));
+    setAllVoters(prev => prev.map(x => (x.id === v.id ? { ...x, is_starred: newVal } : x)));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, is_starred: newVal } } : r)));
     setSelectedVoter(prev => (prev && prev.id === v.id ? { ...prev, is_starred: newVal } : prev));
+    setFamilyModalVoter(prev => (prev && prev.id === v.id ? { ...prev, is_starred: newVal } : prev));
     await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
   }
 
@@ -439,6 +447,34 @@ export default function DashboardPage() {
     await loadAdminData();
   }
 
+  // নতুন এলাকা যোগ
+  async function handleAddArea(e: React.FormEvent) {
+    e.preventDefault();
+    const name = newAreaName.trim();
+    if (!name) return;
+    if (areas.some(a => a.name === name)) {
+      alert("এই নামে এলাকা আগেই আছে");
+      return;
+    }
+    setAddingArea(true);
+    try {
+      const { data, error } = await supabase
+        .from("areas")
+        .insert({ name, union_name: "বনভেটি", district: "বগুড়া" })
+        .select("id")
+        .single();
+      if (error) throw error;
+      setNewAreaName("");
+      await loadAdminData();
+      if (data?.id) setUploadAreaId(data.id);
+      alert("নতুন এলাকা যোগ হয়েছে: " + name);
+    } catch (err: any) {
+      alert("সমস্যা: " + (err?.message || "এলাকা যোগ ব্যর্থ"));
+    } finally {
+      setAddingArea(false);
+    }
+  }
+
   async function handleRequest(req: any, approve: boolean) {
     await supabase
       .from("delete_requests")
@@ -454,26 +490,35 @@ export default function DashboardPage() {
     await Promise.all([loadAdminData(), loadVoters(true)]);
   }
 
+  // ===== পরিসংখ্যান (শুধু সিলেক্ট করা এলাকার) =====
   const stats = useMemo(() => {
     const total = voters.length;
     const male = voters.filter(v => v.gender === "male").length;
     const female = total - male;
     const given = voters.filter(v => v.slip_given).length;
     const remaining = total - given;
-    const familySet = new Set(Array.from(familyData.groupOf.values()));
+
     const areaStats = visibleAreas.map(a => {
-      const list = voters.filter(v => v.area_id === a.id);
+      const list = allVoters.filter(v => v.area_id === a.id);
       const g = list.filter(v => v.slip_given).length;
       return { id: a.id, name: a.name, total: list.length, given: g, remaining: list.length - g };
     });
+
     const userGivenMap: Record<string, number> = {};
     voters.forEach(v => {
       if (v.slip_given && v.slip_given_by) {
         userGivenMap[v.slip_given_by] = (userGivenMap[v.slip_given_by] || 0) + 1;
       }
     });
-    return { total, male, female, given, remaining, familyCount: familySet.size, areaStats, userGivenMap };
-  }, [voters, visibleAreas, familyData]);
+
+    return { total, male, female, given, remaining, areaStats, userGivenMap };
+  }, [voters, allVoters, visibleAreas]);
+
+  // ফ্যামিলি রিলেশন (মডালের জন্য) — শুধু active area voters থেকে
+  const familyRelations: FamilyRelation<Voter>[] = useMemo(() => {
+    if (!familyModalVoter) return [];
+    return computeFamilyForTarget(familyModalVoter, voters);
+  }, [familyModalVoter, voters]);
 
   if (loading) {
     return (
@@ -493,8 +538,7 @@ export default function DashboardPage() {
   }
 
   const pendingCount = requests.filter(r => r.status === "pending").length;
-  const selectedFamilyMembers = selectedVoter ? familyMembersOf(selectedVoter.id) : [];
-  const familyModalMembers = familyModalId ? familyData.groupMembers.get(familyModalId) || [] : [];
+  const activeAreaName = activeAreaId === "all" ? "সব এলাকা" : (areaMap[activeAreaId] || "এলাকা");
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
@@ -520,8 +564,38 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {/* ===== এলাকা সুইচার বার (গ্লোবাল ফিল্টার) ===== */}
       {canSearch && (
-        <div className="bg-white border-b border-slate-200 sticky top-14 z-30">
+        <div className="bg-emerald-950 text-white sticky top-14 z-30 border-b border-emerald-800">
+          <div className="max-w-5xl mx-auto px-3 py-2 flex items-center gap-2 overflow-x-auto">
+            <span className="text-[11px] text-emerald-300 font-semibold shrink-0">এলাকা:</span>
+            {isAdmin && (
+              <button
+                onClick={() => setActiveAreaId("all")}
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeAreaId === "all" ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"
+                }`}
+              >
+                সব এলাকা
+              </button>
+            )}
+            {visibleAreas.map(a => (
+              <button
+                key={a.id}
+                onClick={() => setActiveAreaId(a.id)}
+                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  activeAreaId === a.id ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"
+                }`}
+              >
+                {a.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {canSearch && (
+        <div className="bg-white border-b border-slate-200 sticky top-[6.1rem] z-20">
           <div className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto">
             {[
               { k: "search", label: "ভোটার সার্চ" },
@@ -549,13 +623,16 @@ export default function DashboardPage() {
       )}
 
       <main className="max-w-5xl mx-auto px-3 py-4">
+        {/* ================= SEARCH ================= */}
         {tab === "search" && canSearch && (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2 flex-wrap">
               <div>
-                <h1 className="text-base font-bold text-slate-900">ভোটার অনুসন্ধান</h1>
+                <h1 className="text-base font-bold text-slate-900">
+                  ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span>
+                </h1>
                 <p className="text-[11px] text-slate-500">
-                  মোট {toBn(voters.length)} জন • বাংলা বা বাংলিশে লিখুন
+                  এই এলাকায় মোট {toBn(voters.length)} জন ভোটার • বাংলা বা বাংলিশে লিখুন
                 </p>
               </div>
               {isManager && (
@@ -594,7 +671,7 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
                 <select
                   value={searchField}
                   onChange={e => setSearchField(e.target.value as any)}
@@ -606,17 +683,6 @@ export default function DashboardPage() {
                   <option value="mother">মাতার নাম</option>
                   <option value="address">ঠিকানা</option>
                   <option value="serial">ক্রমিক নং</option>
-                </select>
-
-                <select
-                  value={areaFilter}
-                  onChange={e => setAreaFilter(e.target.value)}
-                  className="bg-slate-50 border border-slate-300 rounded-md px-2 py-1.5 text-slate-700"
-                >
-                  <option value="all">{isManager ? "আমার সব এলাকা" : "সব এলাকা"}</option>
-                  {visibleAreas.map(a => (
-                    <option key={a.id} value={a.id}>{a.name}</option>
-                  ))}
                 </select>
 
                 <select
@@ -648,12 +714,12 @@ export default function DashboardPage() {
                 </p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {results.map(({ voter: v, score }) => {
-                    const famCount = familyCountOf(v.id);
-                    const members = familyMembersOf(v.id);
                     const badge =
                       score >= 95 ? { text: "হুবহু মিল", cls: "bg-emerald-100 text-emerald-700 border-emerald-300" }
                       : score >= 80 ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-700 border-sky-300" }
                       : { text: "কাছাকাছি মিল", cls: "bg-amber-100 text-amber-700 border-amber-300" };
+
+                    const relCount = computeFamilyForTarget(v, voters).length;
 
                     return (
                       <div key={v.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
@@ -743,14 +809,11 @@ export default function DashboardPage() {
                         <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg p-2 flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-[11px] font-semibold text-emerald-800">
-                              পরিবারের সদস্য ({toBn(famCount)} জন)
-                            </p>
-                            <p className="text-[10px] text-emerald-700 truncate">
-                              {members.slice(0, 3).map(m => m.name).join(", ") || "অন্য কেউ নেই"}
+                              পরিবারের সদস্য ({toBn(relCount)} জন)
                             </p>
                           </div>
                           <button
-                            onClick={() => setFamilyModalId(familyData.groupOf.get(v.id) || null)}
+                            onClick={() => setFamilyModalVoter(v)}
                             className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded shrink-0 font-semibold"
                           >
                             ফ্যামিলি ট্রি
@@ -765,15 +828,21 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ================= STATS ================= */}
         {tab === "stats" && canSearch && (
           <div className="space-y-5">
-            <h1 className="text-base font-bold text-slate-900">পরিসংখ্যান ও অগ্রগতি</h1>
+            <div className="flex items-baseline justify-between">
+              <h1 className="text-base font-bold text-slate-900">পরিসংখ্যান ও অগ্রগতি</h1>
+              <span className="text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md font-semibold">
+                {activeAreaName}
+              </span>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <StatCard label="মোট ভোটার" value={toBn(stats.total)} color="emerald" />
               <StatCard label="পুরুষ / মহিলা" value={`${toBn(stats.male)} / ${toBn(stats.female)}`} color="sky" />
               <StatCard label="স্লিপ দেওয়া হয়েছে" value={`${toBn(stats.given)} (${stats.total ? Math.round((stats.given / stats.total) * 100) : 0}%)`} color="amber" />
-              <StatCard label="মোট পরিবার" value={toBn(stats.familyCount)} color="violet" />
+              <StatCard label="স্লিপ বাকি" value={toBn(stats.remaining)} color="violet" />
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
@@ -796,10 +865,11 @@ export default function DashboardPage() {
                 <div className="space-y-3">
                   {stats.areaStats.map(a => {
                     const pct = a.total ? Math.round((a.given / a.total) * 100) : 0;
+                    const isActive = a.id === activeAreaId;
                     return (
                       <div key={a.id}>
                         <div className="flex justify-between text-xs mb-1">
-                          <span className="font-medium text-slate-800">{a.name}</span>
+                          <span className={`font-medium ${isActive ? "text-emerald-700" : "text-slate-800"}`}>{a.name}</span>
                           <span className="text-slate-500">
                             {toBn(a.given)}/{toBn(a.total)} ({pct}%)
                           </span>
@@ -816,7 +886,7 @@ export default function DashboardPage() {
 
             {isAdmin && (
               <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                <h2 className="text-sm font-bold text-slate-900 mb-3">কার কতজন স্লিপ দিয়েছে</h2>
+                <h2 className="text-sm font-bold text-slate-900 mb-3">কার কতজন স্লিপ দিয়েছে ({activeAreaName})</h2>
                 {Object.keys(stats.userGivenMap).length === 0 ? (
                   <p className="text-xs text-slate-500">এখনো কেউ স্লিপ মার্ক করেনি</p>
                 ) : (
@@ -839,6 +909,7 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ================= UPLOAD ================= */}
         {tab === "upload" && isAdmin && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">এক্সেল আপলোড</h1>
@@ -915,9 +986,31 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ================= USERS & AREAS ================= */}
         {tab === "users" && isAdmin && (
-          <div className="space-y-4">
+          <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
+
+            {/* নতুন এলাকা যোগ করার ফর্ম */}
+            <form onSubmit={handleAddArea} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
+              <p className="text-xs font-bold text-slate-800">নতুন এলাকা যোগ করুন</p>
+              <div className="flex gap-2">
+                <input
+                  value={newAreaName}
+                  onChange={e => setNewAreaName(e.target.value)}
+                  placeholder="এলাকার নাম (যেমন: বনভেটি, দেশমা, চকবোয়াল...)"
+                  className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
+                />
+                <button
+                  type="submit"
+                  disabled={addingArea || !newAreaName.trim()}
+                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0"
+                >
+                  {addingArea ? "যোগ হচ্ছে..." : "+ যোগ করুন"}
+                </button>
+              </div>
+            </form>
+
             <div className="space-y-2">
               {allUsers.map(u => {
                 const assigned = managerAreas.filter(m => m.manager_id === u.id).map(m => areaMap[m.area_id]).filter(Boolean);
@@ -970,6 +1063,7 @@ export default function DashboardPage() {
           </div>
         )}
 
+        {/* ================= REQUESTS ================= */}
         {tab === "requests" && isAdmin && (
           <div className="space-y-4">
             <h1 className="text-base font-bold text-slate-900">ডিলিট রিকোয়েস্ট</h1>
@@ -1015,6 +1109,7 @@ export default function DashboardPage() {
         )}
       </main>
 
+      {/* ================= VOTER DETAIL MODAL ================= */}
       {selectedVoter && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
           <div className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -1067,32 +1162,12 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="border-t border-slate-200 pt-3">
-                <p className="text-xs text-slate-500 mb-2">
-                  পরিবারের সদস্য ({toBn(selectedFamilyMembers.length)} জন)
-                </p>
-                {selectedFamilyMembers.length === 0 ? (
-                  <p className="text-xs text-slate-400">একই পরিবারের অন্য কেউ পাওয়া যায়নি</p>
-                ) : (
-                  <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                    {selectedFamilyMembers.map(fm => (
-                      <button
-                        key={fm.id}
-                        onClick={() => setSelectedVoter(voters.find(x => x.id === fm.id) || null)}
-                        className="w-full text-left bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-lg p-2 flex justify-between items-center text-xs"
-                      >
-                        <div className="min-w-0">
-                          <p className="font-semibold text-slate-800 truncate">{fm.name}</p>
-                          <p className="text-[10px] text-slate-500">
-                            {fm.gender === "male" ? "পুরুষ" : "মহিলা"} • ক্রমিক {toBn((fm as any).serial_no || "")}
-                          </p>
-                        </div>
-                        <span className="text-emerald-600 shrink-0">→</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <button
+                onClick={() => { setFamilyModalVoter(selectedVoter); setSelectedVoter(null); }}
+                className="w-full bg-emerald-50 border border-emerald-200 text-emerald-800 py-2 rounded-lg text-xs font-semibold"
+              >
+                পরিবার দেখুন
+              </button>
 
               {isManager && (
                 <button
@@ -1107,38 +1182,52 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {familyModalId && (
+      {/* ================= FAMILY TREE MODAL (রিলেশনসহ) ================= */}
+      {familyModalVoter && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
           <div className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[85vh] overflow-y-auto">
             <div className="sticky top-0 bg-white border-b border-slate-200 p-4 flex justify-between items-center">
-              <h3 className="text-sm font-bold text-slate-900">
-                পরিবারের সদস্য ({toBn(familyModalMembers.length)} জন)
-              </h3>
-              <button onClick={() => setFamilyModalId(null)} className="p-1.5 text-slate-400 bg-slate-100 rounded-lg">✕</button>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {familyModalVoter.name} — পরিবার
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {areaMap[familyModalVoter.area_id] || "-"} • মোট {toBn(familyRelations.length)} জন
+                </p>
+              </div>
+              <button onClick={() => setFamilyModalVoter(null)} className="p-1.5 text-slate-400 bg-slate-100 rounded-lg">✕</button>
             </div>
             <div className="p-4 space-y-2">
-              {familyModalMembers.map(fm => (
-                <div key={fm.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex justify-between items-center gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-800 break-words">{fm.name}</p>
-                    <p className="text-[10px] text-slate-500">
-                      {fm.gender === "male" ? "পুরুষ" : "মহিলা"} • ক্রমিক {toBn((fm as any).serial_no || "")}
-                    </p>
+              {familyRelations.length === 0 ? (
+                <p className="text-xs text-slate-500 text-center py-6">
+                  এই এলাকায় একই পরিবারের অন্য কেউ পাওয়া যায়নি
+                </p>
+              ) : (
+                familyRelations.map(({ voter: fm, relation }) => (
+                  <div key={fm.id} className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 flex justify-between items-center gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-800 break-words">{fm.name}</p>
+                      <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                        <span className="text-[10px] bg-emerald-100 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded font-semibold">
+                          {relation}
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          {fm.gender === "male" ? "পুরুষ" : "মহিলা"} • ক্রমিক {toBn(fm.serial_no)}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setFamilyModalVoter(null);
+                        setSelectedVoter(fm);
+                      }}
+                      className="text-[11px] bg-emerald-600 text-white px-2.5 py-1 rounded shrink-0"
+                    >
+                      দেখুন
+                    </button>
                   </div>
-                  <button
-                    onClick={() => {
-                      const full = voters.find(x => x.id === fm.id);
-                      if (full) {
-                        setFamilyModalId(null);
-                        setSelectedVoter(full);
-                      }
-                    }}
-                    className="text-[11px] bg-emerald-600 text-white px-2.5 py-1 rounded shrink-0"
-                  >
-                    দেখুন
-                  </button>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </div>
