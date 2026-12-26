@@ -3,25 +3,14 @@ import * as XLSX from "xlsx";
 const BN_DIGITS = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
 
 export function toBn(num: string | number): string {
-  return String(num)
-    .split("")
-    .map((d) => (/\d/.test(d) ? BN_DIGITS[+d] : d))
-    .join("");
+  return String(num).split("").map((d) => (/\d/.test(d) ? BN_DIGITS[+d] : d)).join("");
 }
 
 export function bnToEnDigits(str: string): string {
   if (!str) return "";
   const map: Record<string, string> = {
-    "০": "0",
-    "১": "1",
-    "২": "2",
-    "৩": "3",
-    "৪": "4",
-    "৫": "5",
-    "৬": "6",
-    "৭": "7",
-    "৮": "8",
-    "৯": "9",
+    "০": "0", "১": "1", "২": "2", "৩": "3", "৪": "4",
+    "৫": "5", "৬": "6", "৭": "7", "৮": "8", "৯": "9",
   };
   return String(str).replace(/[০-৯]/g, (m) => map[m] || m);
 }
@@ -64,10 +53,7 @@ export function normalizeBn(text: string, stripTitles = true): string {
     );
   }
 
-  return s
-    .replace(/[^\u0980-\u09FFa-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return s.replace(/[^\u0980-\u09FFa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function coreName(name: string): string {
@@ -78,64 +64,18 @@ export function coreName(name: string): string {
 
 function transliterateChar(ch: string): string {
   const map: Record<string, string> = {
-    ক: "k",
-    খ: "k",
-    গ: "g",
-    ঘ: "g",
-    ঙ: "ng",
-    চ: "c",
-    ছ: "c",
-    জ: "j",
-    ঝ: "j",
-    ঞ: "n",
-    ট: "t",
-    ঠ: "t",
-    ড: "d",
-    ঢ: "d",
-    ণ: "n",
-    ত: "t",
-    থ: "t",
-    দ: "d",
-    ধ: "d",
-    ন: "n",
-    প: "p",
-    ফ: "f",
-    ব: "b",
-    ভ: "v",
-    ম: "m",
-    য: "j",
-    র: "r",
-    ল: "l",
-    শ: "s",
-    ষ: "s",
-    স: "s",
-    হ: "h",
-    অ: "o",
-    আ: "a",
-    ই: "i",
-    ঈ: "i",
-    উ: "u",
-    ঊ: "u",
-    এ: "e",
-    ঐ: "oi",
-    ও: "o",
-    ঔ: "ou",
-    া: "a",
-    ি: "i",
-    ী: "i",
-    ু: "u",
-    ূ: "u",
-    ে: "e",
-    ৈ: "oi",
-    ো: "o",
-    ৌ: "ou",
-    ং: "ng",
-    ঃ: "",
-    ্: "",
-    ড়: "r",
-    ঢ়: "r",
-    য়: "y",
-    ৎ: "t",
+    ক: "k", খ: "k", গ: "g", ঘ: "g", ঙ: "ng",
+    চ: "c", ছ: "c", জ: "j", ঝ: "j", ঞ: "n",
+    ট: "t", ঠ: "t", ড: "d", ঢ: "d", ণ: "n",
+    ত: "t", থ: "t", দ: "d", ধ: "d", ন: "n",
+    প: "p", ফ: "f", ব: "b", ভ: "v", ম: "m",
+    য: "j", র: "r", ল: "l", শ: "s", ষ: "s", স: "s", হ: "h",
+    অ: "o", আ: "a", ই: "i", ঈ: "i", উ: "u", ঊ: "u",
+    এ: "e", ঐ: "oi", ও: "o", ঔ: "ou",
+    া: "a", ি: "i", ী: "i", ু: "u", ূ: "u",
+    ে: "e", ৈ: "oi", ো: "o", ৌ: "ou",
+    ং: "ng", ঃ: "", ্: "",
+    ড়: "r", ঢ়: "r", য়: "y", ৎ: "t",
   };
   return map[ch] ?? (/[a-z0-9]/.test(ch) ? ch : " ");
 }
@@ -145,8 +85,7 @@ export function phonetic(text: string): string {
   const s = normalizeBn(text, false);
   let out = "";
   for (const ch of s) out += transliterateChar(ch);
-  out = out
-    .toLowerCase()
+  out = out.toLowerCase()
     .replace(/z/g, "j")
     .replace(/x/g, "ks")
     .replace(/q/g, "k")
@@ -162,18 +101,12 @@ export function phonetic(text: string): string {
 
 export function consonantSkeleton(text: string): string {
   const ph = phonetic(text);
-  return ph
-    .split(/\s+/)
-    .map((w) => w.replace(/[aeiou]/g, ""))
-    .filter(Boolean)
-    .join(" ")
-    .trim();
+  return ph.split(/\s+/).map((w) => w.replace(/[aeiou]/g, "")).filter(Boolean).join(" ").trim();
 }
 
 export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
-  const m = a.length,
-    n = b.length;
+  const m = a.length, n = b.length;
   if (!m) return n;
   if (!n) return m;
   const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
@@ -243,10 +176,7 @@ export function fuzzyScore(query: string, target?: string | null): number {
     for (const qt of qTokens) {
       let best = 0;
       for (const tt of tTokens) {
-        if (tt === qt) {
-          best = 100;
-          break;
-        }
+        if (tt === qt) { best = 100; break; }
         if (qt.length >= 3 && tt.startsWith(qt)) best = Math.max(best, 86);
         if (qt.length >= 3 && qt.startsWith(tt) && qt.length - tt.length <= 2) {
           best = Math.max(best, 78);
@@ -266,10 +196,7 @@ export function fuzzyScore(query: string, target?: string | null): number {
     }
 
     if (exactTokenMatches === qTokens.length) return 95;
-    if (
-      exactTokenMatches >= Math.ceil(qTokens.length * 0.6) &&
-      fuzzyTokenMatches === qTokens.length
-    ) {
+    if (exactTokenMatches >= Math.ceil(qTokens.length * 0.6) && fuzzyTokenMatches === qTokens.length) {
       return Math.min(86, Math.round(sum / qTokens.length));
     }
     if (fuzzyTokenMatches === qTokens.length && qTokens.every((t) => t.length >= 4)) {
@@ -286,22 +213,15 @@ export function fuzzyScore(query: string, target?: string | null): number {
       const qT = qPh.split(/\s+/).filter((t) => t.length >= 3);
       const tT = tPh.split(/\s+/).filter(Boolean);
       if (qT.length && tT.length) {
-        let all = true,
-          total = 0;
+        let all = true, total = 0;
         for (const qt of qT) {
           let best = 0;
           for (const tt of tT) {
-            if (tt === qt) {
-              best = 100;
-              break;
-            }
+            if (tt === qt) { best = 100; break; }
             if (tt.startsWith(qt) && qt.length >= 4) best = Math.max(best, 85);
             if (qt.length >= 5 && levenshtein(qt, tt) <= 1) best = Math.max(best, 74);
           }
-          if (!best) {
-            all = false;
-            break;
-          }
+          if (!best) { all = false; break; }
           total += best;
         }
         if (all) return Math.min(80, Math.round(total / qT.length));
@@ -384,9 +304,7 @@ export function parseVoterExcel(
           if (!r || r.length < 2) continue;
           const serialRaw = String(r[0] ?? "").trim();
           const nameRaw = String(r[1] ?? "").trim();
-          if (!nameRaw || nameRaw.includes("ভোটারের নাম") || nameRaw.includes("কর্তন")) {
-            continue;
-          }
+          if (!nameRaw || nameRaw.includes("ভোটারের নাম") || nameRaw.includes("কর্তন")) continue;
           if (!serialRaw && !nameRaw) continue;
 
           const serial = bnToEnDigits(serialRaw).replace(/[^0-9]/g, "").padStart(3, "0");
@@ -472,11 +390,8 @@ export function isSamePersonName(coreA: string, coreB: string): boolean {
   return false;
 }
 
-function firstNameToken(name: string): string {
-  const parts = name.split(/\s+/).filter(Boolean);
-  return parts[0] || "";
-}
-
+// ✅ কঠোর কাছাকাছি ম্যাচ — শুধু পুরো নামের Levenshtein ≤ maxDist
+// প্রথম-নাম-মিল বা যেকোনো শব্দ-মিল এখানে আর কাজ করবে না
 function isSameOrCloseParent(coreA: string, coreB: string, maxDist = 2): boolean {
   if (!coreA || !coreB) return false;
   if (isSamePersonName(coreA, coreB)) return true;
@@ -491,22 +406,7 @@ function isSameOrCloseParent(coreA: string, coreB: string, maxDist = 2): boolean
   ) {
     return true;
   }
-
-  const firstA = firstNameToken(coreA);
-  const firstB = firstNameToken(coreB);
-  if (firstA.length >= 3 && firstB.length >= 3) {
-    if (firstA === firstB) return true;
-    if (
-      Math.min(firstA.length, firstB.length) >= 4 &&
-      levenshtein(firstA, firstB) <= 1
-    ) {
-      return true;
-    }
-  }
-
-  const aTokens = coreA.split(/\s+/).filter((t) => t.length >= 3);
-  const bTokens = coreB.split(/\s+/).filter((t) => t.length >= 3);
-  return aTokens.some((t) => bTokens.includes(t));
+  return false;
 }
 
 const RELATION_PRIORITY: Record<RelationType, number> = {
@@ -533,22 +433,14 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
     !target.area_id || !b.area_id || target.area_id === b.area_id;
 
   const relations: FamilyRelation<T>[] = [
-    {
-      voter: target,
-      relation: "নির্বাচিত ভোটার",
-      priority: RELATION_PRIORITY["নির্বাচিত ভোটার"],
-    },
+    { voter: target, relation: "নির্বাচিত ভোটার", priority: RELATION_PRIORITY["নির্বাচিত ভোটার"] },
   ];
   const addedIds = new Set<string>([target.id]);
 
   const pushRel = (member: T, relation: RelationType) => {
     if (addedIds.has(member.id)) return;
     addedIds.add(member.id);
-    relations.push({
-      voter: member,
-      relation,
-      priority: RELATION_PRIORITY[relation] || 9,
-    });
+    relations.push({ voter: member, relation, priority: RELATION_PRIORITY[relation] || 9 });
   };
 
   for (let j = 0; j < allVoters.length; j++) {
@@ -569,16 +461,19 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
         ? Math.abs(aBirthYear - bBirthYear)
         : null;
 
+    // ✅ "আপন ভাই / বোন" — বাবা ও মা দুজনেই মিলতে হবে (হুবহু বা সামান্য বানান ভুলসহ)
     if ((fatherMatch || fatherClose) && (motherMatch || motherClose)) {
       pushRel(b, "আপন ভাই / বোন");
       continue;
     }
 
+    // ✅ শুধু মা মিললে → সম্ভাব্য বোন / ভাই (আপন নয়)
     if (motherMatch && aCoreMother.length >= 3 && (yearDiff === null || yearDiff <= 25)) {
       pushRel(b, "সম্ভাব্য বোন / ভাই");
       continue;
     }
 
+    // ✅ শুধু বাবা মিললে → সম্ভাব্য ভাই / বোন (আপন নয়)
     if (fatherMatch && aCoreFather.length >= 3 && (yearDiff === null || yearDiff <= 20)) {
       pushRel(b, "সম্ভাব্য ভাই / বোন");
       continue;
@@ -602,19 +497,14 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
     }
 
     if (
-      (isSamePersonName(aCoreName, bCoreFather) ||
-        isSamePersonName(aCoreName, bCoreMother)) &&
+      (isSamePersonName(aCoreName, bCoreFather) || isSamePersonName(aCoreName, bCoreMother)) &&
       (aBirthYear === null || bBirthYear === null || bBirthYear - aBirthYear >= 2)
     ) {
       pushRel(b, "সন্তান");
       continue;
     }
 
-    if (
-      isSamePersonName(aCoreName, bCoreFather) &&
-      yearDiff !== null &&
-      yearDiff < 3
-    ) {
+    if (isSamePersonName(aCoreName, bCoreFather) && yearDiff !== null && yearDiff < 3) {
       pushRel(b, "স্বামী / স্ত্রী");
       continue;
     }
