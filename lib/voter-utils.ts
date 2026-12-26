@@ -109,12 +109,14 @@ export function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
+// ===== সঠিক ও কঠোর ম্যাচ স্কোরিং =====
 export function fuzzyScore(query: string, target?: string | null): number {
   if (!query || !target) return 0;
   const qRaw = String(query).trim();
   const tRaw = String(target).trim();
   if (!qRaw || !tRaw) return 0;
 
+  // ১. শুধু সংখ্যা হলে ক্রমিক নং ম্যাচ
   const qEn = bnToEnDigits(qRaw);
   const qDigits = qEn.replace(/[^0-9]/g, "");
   const digitsOnly = /^[0-9\s#]+$/.test(qEn.trim()) && qDigits.length > 0;
@@ -126,7 +128,8 @@ export function fuzzyScore(query: string, target?: string | null): number {
     if (!isNaN(numQ) && !isNaN(numT) && numQ === numT) return 100;
     const qPad = qDigits.padStart(3, "0");
     const tPad = tDigits.padStart(3, "0");
-    if (tPad.startsWith(qPad) || tPad.endsWith(qPad)) return 88;
+    if (tPad === qPad) return 100;
+    if (tPad.startsWith(qPad) || tPad.endsWith(qPad)) return 75;
     return 0;
   }
 
@@ -134,59 +137,83 @@ export function fuzzyScore(query: string, target?: string | null): number {
 
   const targetLower = tRaw.toLowerCase();
   const queryLower = qRaw.toLowerCase();
-  if (targetLower.includes(queryLower)) {
-    return targetLower.startsWith(queryLower) ? 96 : 90;
-  }
+
+  // ২. সরাসরি হুবহু / শুরু / ইনক্লুড
+  if (targetLower === queryLower) return 100;
+  if (targetLower.startsWith(queryLower)) return 92;
+  if (targetLower.includes(queryLower)) return 82;
 
   const qNorm = normalizeBn(qRaw);
   const tNorm = normalizeBn(tRaw);
-  if (!tNorm) return 0;
+  if (!tNorm || !qNorm) return 0;
 
-  if (qNorm) {
-    if (tNorm === qNorm) return 100;
-    if (tNorm.startsWith(qNorm + " ")) return 96;
-    if (tNorm.endsWith(" " + qNorm)) return 93;
-    if (qNorm.length >= 3 && tNorm.includes(qNorm)) return 88;
+  if (tNorm === qNorm) return 100;
+  if (tNorm.startsWith(qNorm + " ") || tNorm === qNorm) return 94;
+  if (tNorm.endsWith(" " + qNorm)) return 90;
+  if (qNorm.length >= 4 && tNorm.includes(qNorm)) return 80;
 
-    const qTokens = qNorm.split(/\s+/).filter(w => w.length >= 2);
-    const tTokens = tNorm.split(/\s+/).filter(w => w.length >= 2);
-    if (qTokens.length && tTokens.length) {
-      let matched = 0, sum = 0;
-      for (const qt of qTokens) {
-        let best = 0;
-        for (const tt of tTokens) {
-          if (tt === qt) { best = 100; break; }
-          if (tt.includes(qt) || qt.includes(tt)) best = Math.max(best, 82);
-          const maxErr = qt.length <= 3 ? 1 : qt.length <= 6 ? 2 : 3;
+  // ৩. টোকেন ভিত্তিক কঠোর ম্যাচ
+  const qTokens = qNorm.split(/\s+/).filter(w => w.length >= 2);
+  const tTokens = tNorm.split(/\s+/).filter(w => w.length >= 2);
+
+  if (qTokens.length && tTokens.length) {
+    let exactTokenMatches = 0;
+    let fuzzyTokenMatches = 0;
+    let sum = 0;
+
+    for (const qt of qTokens) {
+      let best = 0;
+      for (const tt of tTokens) {
+        if (tt === qt) { best = 100; break; }
+        if (qt.length >= 3 && tt.startsWith(qt)) best = Math.max(best, 86);
+        if (qt.length >= 3 && qt.startsWith(tt) && qt.length - tt.length <= 2) best = Math.max(best, 78);
+        const maxErr = qt.length <= 3 ? 0 : qt.length <= 5 ? 1 : 2;
+        if (maxErr > 0) {
           const d = levenshtein(qt, tt);
           if (d <= maxErr) {
             const sim = 1 - d / Math.max(qt.length, tt.length);
-            best = Math.max(best, Math.round(sim * 75));
+            best = Math.max(best, Math.round(sim * 72));
           }
         }
-        if (best > 0) { matched++; sum += best; }
       }
-      if (qTokens.length > 0 && matched >= Math.ceil(qTokens.length * 0.6)) {
-        return Math.round(sum / qTokens.length);
-      }
+      if (best >= 90) exactTokenMatches++;
+      if (best >= 60) fuzzyTokenMatches++;
+      if (best > 0) sum += best;
+    }
+
+    if (exactTokenMatches === qTokens.length) return 95;
+    if (exactTokenMatches >= Math.ceil(qTokens.length * 0.6) && fuzzyTokenMatches === qTokens.length) {
+      return Math.min(86, Math.round(sum / qTokens.length));
+    }
+    if (fuzzyTokenMatches === qTokens.length && qTokens.every(t => t.length >= 4)) {
+      return Math.min(68, Math.round(sum / qTokens.length));
     }
   }
 
-  const qPh = phonetic(qRaw);
-  const tPh = phonetic(tRaw);
-  if (qPh && tPh) {
-    if (tPh === qPh) return 95;
-    if (qPh.length >= 3 && tPh.startsWith(qPh)) return 90;
-    if (qPh.length >= 4 && tPh.includes(qPh)) return 84;
-  }
-
-  const qSk = consonantSkeleton(qRaw);
-  const tSk = consonantSkeleton(tRaw);
-  if (qSk && tSk) {
-    const a = qSk.replace(/\s+/g, "");
-    const b = tSk.replace(/\s+/g, "");
-    if (a === b && a.length >= 3) return 90;
-    if (a.length >= 4 && (b.startsWith(a) || b.includes(a))) return 82;
+  // ৪. ফোনেটিক (বাংলিশ ↔ বাংলা) — দৈর্ঘ্য ≥ ৪ হলেই বিবেচনা
+  if (qNorm.length >= 3) {
+    const qPh = phonetic(qRaw);
+    const tPh = phonetic(tRaw);
+    if (qPh && tPh && qPh.length >= 3) {
+      if (tPh === qPh) return 88;
+      if (tPh.startsWith(qPh) && qPh.length >= 4) return 80;
+      const qT = qPh.split(/\s+/).filter(t => t.length >= 3);
+      const tT = tPh.split(/\s+/).filter(Boolean);
+      if (qT.length && tT.length) {
+        let all = true, total = 0;
+        for (const qt of qT) {
+          let best = 0;
+          for (const tt of tT) {
+            if (tt === qt) { best = 100; break; }
+            if (tt.startsWith(qt) && qt.length >= 4) best = Math.max(best, 85);
+            if (qt.length >= 5 && levenshtein(qt, tt) <= 1) best = Math.max(best, 74);
+          }
+          if (!best) { all = false; break; }
+          total += best;
+        }
+        if (all) return Math.min(80, Math.round(total / qT.length));
+      }
+    }
   }
 
   return 0;
