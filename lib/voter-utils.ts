@@ -121,9 +121,11 @@ export function fuzzyScore(query: string, target?: string | null): number {
   if (digitsOnly) {
     const tDigits = bnToEnDigits(tRaw).replace(/[^0-9]/g, "");
     if (!tDigits) return 0;
+    const numQ = parseInt(qDigits, 10);
+    const numT = parseInt(tDigits, 10);
+    if (!isNaN(numQ) && !isNaN(numT) && numQ === numT) return 100;
     const qPad = qDigits.padStart(3, "0");
     const tPad = tDigits.padStart(3, "0");
-    if (qPad === tPad) return 100;
     if (tPad.startsWith(qPad) || tPad.endsWith(qPad)) return 88;
     return 0;
   }
@@ -304,7 +306,6 @@ export function parseVoterExcel(
   });
 }
 
-// ===== ফ্যামিলি রিলেশন (আলাদা লেবেল + প্রায়োরিটি) =====
 export type RelationType =
   | "আপন ভাই"
   | "আপন বোন"
@@ -393,25 +394,21 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
         ? Math.abs(aBirthYear - bBirthYear)
         : null;
 
-    // ১. বাবা + মা দুজনেই মিল → আপন ভাই / বোন
     if (fatherMatch && motherMatch) {
       pushRel(b, b.gender === "male" ? "আপন ভাই" : "আপন বোন");
       continue;
     }
 
-    // ২. শুধু মা মিল + বয়স কাছাকাছি → সম্ভাব্য ভাই / বোন
     if (motherMatch && aCoreMother.length >= 3 && (yearDiff === null || yearDiff <= 25)) {
       pushRel(b, b.gender === "male" ? "সম্ভাব্য ভাই" : "সম্ভাব্য বোন");
       continue;
     }
 
-    // ৩. শুধু বাবা মিল + বয়স কাছাকাছি → সম্ভাব্য ভাই / বোন
     if (fatherMatch && aCoreFather.length >= 3 && (yearDiff === null || yearDiff <= 20)) {
       pushRel(b, b.gender === "male" ? "সম্ভাব্য ভাই" : "সম্ভাব্য বোন");
       continue;
     }
 
-    // ৪. মা
     if (
       isSamePersonName(aCoreMother, bCoreName) &&
       (aBirthYear === null || bBirthYear === null || aBirthYear - bBirthYear >= 2)
@@ -420,7 +417,6 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
       continue;
     }
 
-    // ৫. বাবা / স্বামী-স্ত্রী
     if (isSamePersonName(aCoreFather, bCoreName)) {
       if (aBirthYear !== null && bBirthYear !== null && aBirthYear - bBirthYear >= 3) {
         pushRel(b, "বাবা");
@@ -430,7 +426,6 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
       continue;
     }
 
-    // ৬. সন্তান
     if (
       (isSamePersonName(aCoreName, bCoreFather) ||
         isSamePersonName(aCoreName, bCoreMother)) &&
@@ -440,7 +435,6 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
       continue;
     }
 
-    // ৭. স্বামী / স্ত্রী
     if (
       isSamePersonName(aCoreName, bCoreFather) &&
       yearDiff !== null &&
