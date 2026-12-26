@@ -132,7 +132,7 @@ export default function DashboardPage() {
     setDialog({ type: "confirm", message, variant, onOk, title });
   }
   function showPrompt(message: string, onOk: (val: string) => void, placeholder?: string, title?: string) {
-    setDialog({ type: "prompt", message, onOk, placeholder, title });
+    setDialog({ type: "prompt", message, onOk: (val) => onOk(val || ""), placeholder, title });
   }
   function showToast(msg: string) {
     setToast(msg);
@@ -163,7 +163,6 @@ export default function DashboardPage() {
     }
   }, [isManager, visibleAreas, activeAreaId]);
 
-  // ===== Load data =====
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
     const onlyAreas = profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
@@ -270,7 +269,6 @@ export default function DashboardPage() {
     })();
   }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
 
-  // Polling
   useEffect(() => {
     if (!isAdmin && !isManager) return;
     const timer = setInterval(async () => {
@@ -282,7 +280,6 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [isAdmin, isManager, loadVoters, loadUploads]);
 
-  // ===== Server-side activity tracking =====
   async function recordActivity(field: "search_count" | "card_open_count") {
     if (!profile?.id) return;
     const today = getTodayStr();
@@ -292,9 +289,8 @@ export default function DashboardPage() {
       .eq("user_id", profile.id)
       .eq("activity_date", today)
       .single();
+    const currentVal = field === "search_count" ? todayCountRef.current : cardOpensRef.current;
     if (existing) {
-      await supabase.rpc ? null : null; // noop
-      const currentVal = field === "search_count" ? todayCountRef.current : cardOpensRef.current;
       await supabase.from("user_daily_activity").update({ [field]: currentVal }).eq("id", existing.id);
     } else {
       await supabase.from("user_daily_activity").insert({
@@ -305,7 +301,6 @@ export default function DashboardPage() {
     }
   }
 
-  // ===== Search (auto + manual) =====
   const performSearch = useCallback(async (explicitQ?: string) => {
     const q = (explicitQ ?? query).trim();
     if (q.length < 2) { setSearched(false); setResults([]); return; }
@@ -355,7 +350,6 @@ export default function DashboardPage() {
     }
   }, [query, searchField, genderFilter, voters, isUser, dailySearchLimit, profile]);
 
-  // Auto-search (debounced)
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -668,7 +662,6 @@ export default function DashboardPage() {
                       : score >= 80 ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-700 border-sky-300" }
                       : { text: "কাছাকাছি মিল", cls: "bg-amber-100 text-amber-700 border-amber-300" };
 
-                    // Border mark (serial given, star, both)
                     let borderCls = "border border-slate-200";
                     if (v.slip_given && v.is_starred) {
                       borderCls = "border-2 border-emerald-500 ring-2 ring-amber-400";
@@ -936,7 +929,6 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* VOTER DETAIL MODAL */}
       {selectedVoter && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setSelectedVoter(null)}>
           <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
@@ -981,7 +973,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* FAMILY TREE MODAL */}
       {familyModalVoter && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setFamilyModalVoter(null)}>
           <div className="w-full max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
@@ -1030,10 +1021,8 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* DIALOG MODAL */}
       {dialog && <DialogModal dialog={dialog} onClose={() => setDialog(null)} />}
 
-      {/* TOAST */}
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm font-semibold">{toast}</div>
       )}
