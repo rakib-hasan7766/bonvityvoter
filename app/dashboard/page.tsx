@@ -23,6 +23,16 @@ interface UploadRow {
   row_count: number; uploaded_by: string; uploaded_at: string;
 }
 
+interface DeleteRequestRow {
+  id: string;
+  voter_id: string;
+  requested_by: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  request_type?: "delete" | "dob_view" | string;
+  created_at?: string;
+}
+
 interface DialogState {
   type: "alert" | "confirm" | "prompt";
   variant?: "info" | "success" | "warning" | "error" | "danger";
@@ -95,9 +105,9 @@ function CustomSelect({
 
 function getTodayStr() { return new Date().toISOString().split("T")[0]; }
 
-function formatDob(dob: string | null | undefined, showFull: boolean): string {
+function formatDob(dob: string | null | undefined, canSeeFull: boolean): string {
   if (!dob || dob === "-") return "-";
-  if (showFull) return dob;
+  if (canSeeFull) return dob;
   const parts = String(dob).split("/");
   if (parts.length === 3) return `${parts[0]}/••/••••`;
   return "••/••/••••";
@@ -201,6 +211,10 @@ export default function DashboardPage() {
   const todayCountRef = useRef(0);
   const cardOpensRef = useRef(0);
 
+  // নরমাল ইউজারের জন্য নির্দিষ্ট ভোটারের DOB রিকোয়েস্ট ও অনুমোদন
+  const [pendingDobVoterIds, setPendingDobVoterIds] = useState<string[]>([]);
+  const [approvedDobVoterIds, setApprovedDobVoterIds] = useState<string[]>([]);
+
   const [modalStack, setModalStack] = useState<ModalState[]>([]);
   const currentModal = modalStack.length > 0 ? modalStack[modalStack.length - 1] : null;
   const selectedVoter = currentModal?.type === "voter" ? currentModal.voter : null;
@@ -215,7 +229,7 @@ export default function DashboardPage() {
 
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [managerAreas, setManagerAreas] = useState<any[]>([]);
-  const [requests, setRequests] = useState<any[]>([]);
+  const [requests, setRequests] = useState<DeleteRequestRow[]>([]);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
@@ -228,7 +242,12 @@ export default function DashboardPage() {
   const isAdmin = role === "admin";
   const isManager = role === "manager";
   const isUser = role === "user";
-  const showFullDob = isAdmin || isManager || profile?.can_view_dob === true;
+  const hasGlobalDob = isAdmin || isManager || profile?.can_view_dob === true;
+
+  const canViewVoterDob = useCallback(
+    (voterId: string) => hasGlobalDob || approvedDobVoterIds.includes(voterId),
+    [hasGlobalDob, approvedDobVoterIds]
+  );
 
   const dailySearchLimit = profile?.daily_search_limit ?? 5;
   const dailyCardLimit = profile?.daily_card_limit ?? 20;
@@ -245,6 +264,8 @@ export default function DashboardPage() {
   function showToast(msg: string) { setToast(msg); setTimeout(() => setToast(null), 2500); }
 
   const areaMap = useMemo(() => { const m: Record<string, string> = {}; areas.forEach(a => (m[a.id] = a.name)); return m; }, [areas]);
+  const voterMap = useMemo(() => { const m: Record<string, Voter> = {}; allVoters.forEach(v => (m[v.id] = v)); return m; }, [allVoters]);
+  const userMap = useMemo(() => { const m: Record<string, any> = {}; allUsers.forEach(u => (m[u.id] = u)); return m; }, [allUsers]);
   const visibleAreas = useMemo(() => { if (isManager) return areas.filter(a => myAreaIds.includes(a.id)); return areas; }, [areas, isManager, myAreaIds]);
   const voters = useMemo(() => { if (activeAreaId === "all") return allVoters; return allVoters.filter(v => v.area_id === activeAreaId); }, [allVoters, activeAreaId]);
 
@@ -253,6 +274,24 @@ export default function DashboardPage() {
     if (visibleAreas.length === 0) return;
     if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) setActiveAreaId(visibleAreas[0].id);
   }, [isManager, visibleAreas, activeAreaId]);
+
+  const loadUserDobRequests = useCallback(async (userId: string) => {
+    const { data, error } = await supabase
+      .from("delete_requests")
+      .select("voter_id,status,request_type")
+      .eq("requested_by", userId)
+      .eq("request_type", "dob_view");
+    if (error || !data) return;
+    const pending: string[] = [];
+    const approved: string[] = [];
+    data.forEach((row: any) => {
+      if (!row.voter_id) return;
+      if (row.status === "approved") approved.push(row.voter_id);
+      else if (row.status === "pending") pending.push(row.voter_id);
+    });
+    setPendingDobVoterIds(Array.from(new Set(pending)));
+    setApprovedDobVoterIds(Array.from(new Set(approved)));
+  }, []);
 
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -274,18 +313,22 @@ export default function DashboardPage() {
       setAllVoters(all);
       try {
         const serialized = JSON.stringify(all);
-        // localStorage সীমা ~5MB; ৪MB ছাড়ালে ক্যাশ স্কিপ করো
         if (serialized.length < 4_000_000) {
           localStorage.setItem("bonbheti_voters_cache", serialized);
         } else {
           try { localStorage.removeItem("bonbheti_voters_cache"); } catch {}
         }
       } catch {
-        // quota exceeded / private mode — নিরাপদে ক্যাশ মুছে ফেলো
         try { localStorage.removeItem("bonbheti_voters_cache"); } catch {}
       }
     } else {
-      try { const c = localStorage.getItem("bonbheti_voters_cache"); if (c) setAllVoters(JSON.parse(c)); } catch {}
+      try {
+        const c = localStorage.getItem("bonbheti_voters_cache");
+        if (c) {
+          const parsed = JSON.parse(c);
+          if (Array.isArray(parsed)) setAllVoters(parsed);
+        }
+      } catch {}
     }
     if (!silent) setLoading(false);
   }, []);
@@ -311,7 +354,7 @@ export default function DashboardPage() {
       supabase.from("areas").select("*").order("name"),
       supabase.from("user_daily_activity").select("*").eq("activity_date", today),
     ]);
-    setAllUsers(u || []); setManagerAreas(ma || []); setRequests(rq || []); setAreas(ar || []);
+    setAllUsers(u || []); setManagerAreas(ma || []); setRequests((rq as DeleteRequestRow[]) || []); setAreas(ar || []);
     const actMap: Record<string, { search_count: number; card_open_count: number }> = {};
     (act || []).forEach((a: any) => { actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count }; });
     setUserActivities(actMap);
@@ -338,24 +381,28 @@ export default function DashboardPage() {
         myAreaIdsRef.current = ids; setMyAreaIds(ids);
         if (ids[0]) setActiveAreaId(ids[0]);
       }
-      await Promise.all([loadVoters(), loadUserActivity(session.user.id), loadUploads()]);
+      await Promise.all([
+        loadVoters(),
+        loadUserActivity(session.user.id),
+        loadUploads(),
+        loadUserDobRequests(session.user.id),
+      ]);
       if (p?.role === "admin") await loadAdminData();
     })();
-  }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
+  }, [loadVoters, loadUserActivity, loadUploads, loadUserDobRequests, loadAdminData]);
 
-  // Polling — ১০s → ৩০s (ডাটা ও ব্যাটারি সেভ)
   useEffect(() => {
     const timer = setInterval(async () => {
       if (document.visibilityState === "visible") {
         if (isAdmin) await loadUploads();
         if (isAdmin || isManager) await loadVoters(true);
+        if (profileRef.current?.id) await loadUserDobRequests(profileRef.current.id);
         await loadProfile();
       }
     }, 30000);
     return () => clearInterval(timer);
-  }, [isAdmin, isManager, loadVoters, loadUploads, loadProfile]);
+  }, [isAdmin, isManager, loadVoters, loadUploads, loadUserDobRequests, loadProfile]);
 
-  // recordActivity — upsert (race-safe)
   async function recordActivity(field: "search_count" | "card_open_count") {
     if (!profile?.id) return;
     const today = getTodayStr();
@@ -430,20 +477,38 @@ export default function DashboardPage() {
 
   function openFamilyFromVoter(v: Voter) { pushModal({ type: "family", voter: v }); }
 
-  async function requestDob() {
-    if (!profile?.id || profile.dob_request_pending || profile?.can_view_dob) return;
-    await supabase.from("users").update({ dob_request_pending: true }).eq("id", profile.id);
-    setProfile((prev: any) => ({ ...prev, dob_request_pending: true }));
-    profileRef.current = { ...profileRef.current, dob_request_pending: true };
-    showToast("অনুমতির জন্য অনুরোধ পাঠানো হয়েছে");
+  // নির্দিষ্ট ভোটারের জন্ম তারিখ দেখার জন্য অ্যাডমিনের কাছে রিকোয়েস্ট পাঠানো
+  async function requestDobForVoter(v: Voter) {
+    if (!profile?.id || hasGlobalDob) return;
+    if (approvedDobVoterIds.includes(v.id)) return;
+    if (pendingDobVoterIds.includes(v.id)) {
+      showToast("এই ভোটারের জন্ম তারিখের রিকোয়েস্ট ইতিমধ্যে অপেক্ষমাণ");
+      return;
+    }
+    const { error } = await supabase.from("delete_requests").insert({
+      voter_id: v.id,
+      requested_by: profile.id,
+      request_type: "dob_view",
+      reason: `জন্ম তারিখ দেখার অনুমতি: ${v.name} (ক্রমিক ${toBn(v.serial_no)})`,
+    });
+    if (error) {
+      showAlert("অনুমতির রিকোয়েস্ট পাঠানো যায়নি: " + error.message, "error");
+      return;
+    }
+    setPendingDobVoterIds(prev => (prev.includes(v.id) ? prev : [...prev, v.id]));
+    showAlert("জন্ম তারিখ দেখার রিকোয়েস্ট অ্যাডমিনের নতুন রিকোয়েস্ট ট্যাবে পাঠানো হয়েছে।", "success", "রিকোয়েস্ট পাঠানো হয়েছে");
   }
 
   async function approveDob(userId: string) {
-    await supabase.from("users").update({ can_view_dob: true, dob_request_pending: false }).eq("id", userId);
+    if (!isAdmin) return;
+    const { error } = await supabase.from("users").update({ can_view_dob: true, dob_request_pending: false }).eq("id", userId);
+    if (error) { showAlert("অনুমোদন ব্যর্থ: " + error.message, "error"); return; }
     await loadAdminData(); showToast("জন্ম তারিখ দেখার অনুমতি দেওয়া হয়েছে");
   }
   async function rejectDob(userId: string) {
-    await supabase.from("users").update({ dob_request_pending: false }).eq("id", userId);
+    if (!isAdmin) return;
+    const { error } = await supabase.from("users").update({ dob_request_pending: false }).eq("id", userId);
+    if (error) { showAlert("প্রত্যাখ্যান ব্যর্থ: " + error.message, "error"); return; }
     await loadAdminData(); showToast("অনুরোধ প্রত্যাখ্যান করা হয়েছে");
   }
 
@@ -475,7 +540,7 @@ export default function DashboardPage() {
     } else if (isManager) {
       showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => {
         if (!reason.trim()) return;
-        const { error } = await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, reason: reason.trim() });
+        const { error } = await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, request_type: "delete", reason: reason.trim() });
         if (error) { showAlert("রিকোয়েস্ট পাঠানো যায়নি: " + error.message, "error"); return; }
         showAlert("ডিলিট রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে।", "success", "সফল");
       }, "যেমন: একই ভোটার দুইবার আছে", "ডিলিট রিকোয়েস্ট");
@@ -485,7 +550,7 @@ export default function DashboardPage() {
   }
 
   async function copyVoterInfo(v: Voter) {
-    const dobStr = formatDob(v.birth_date, showFullDob);
+    const dobStr = formatDob(v.birth_date, canViewVoterDob(v.id));
     const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nঠিকানা: ${v.address_full}`;
     try { await navigator.clipboard.writeText(text); showToast("কপি হয়েছে ✓"); }
     catch { showPrompt("কপি করুন:", () => {}, text); }
@@ -495,8 +560,9 @@ export default function DashboardPage() {
     try {
       showToast("ছবি তৈরি হচ্ছে...");
       const areaName = areaMap[v.area_id] || "বনভেটি";
-      const dobStr = formatDob(v.birth_date, showFullDob);
-      const blob = await generateVoterCardBlob(v, areaName, !showFullDob, dobStr);
+      const canSee = canViewVoterDob(v.id);
+      const dobStr = formatDob(v.birth_date, canSee);
+      const blob = await generateVoterCardBlob(v, areaName, !canSee, dobStr);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = `${(v.name || "voter").replace(/\s+/g, "_")}.png`;
@@ -508,12 +574,13 @@ export default function DashboardPage() {
 
   async function shareVoterInfo(v: Voter) {
     const areaName = areaMap[v.area_id] || "বনভেটি";
-    const dobStr = formatDob(v.birth_date, showFullDob);
+    const canSee = canViewVoterDob(v.id);
+    const dobStr = formatDob(v.birth_date, canSee);
     const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
     try {
       if (typeof navigator !== "undefined" && (navigator as any).share) {
         try {
-          const blob = await generateVoterCardBlob(v, areaName, !showFullDob, dobStr);
+          const blob = await generateVoterCardBlob(v, areaName, !canSee, dobStr);
           const file = new File([blob], "voter-card.png", { type: "image/png" });
           if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) {
             await (navigator as any).share({ title: v.name, text, files: [file] });
@@ -528,7 +595,6 @@ export default function DashboardPage() {
     }
   }
 
-  // ✅ handleFileUpload — chunk error ধরা + rollback
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file || !uploadAreaId) return;
     setUploading(true); setUploadMsg("ফাইল পড়া হচ্ছে...");
@@ -559,7 +625,6 @@ export default function DashboardPage() {
           .upsert(chunk, { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
 
         if (chunkErr) {
-          // ❌ rollback — আগের ধাপে ঢুকে যাওয়া ভোটার + upload রো মুছে ফেলো
           setUploadMsg(`ধাপ ${chunkNum}/${totalChunks} ব্যর্থ: ${chunkErr.message} — রোলব্যাক হচ্ছে...`);
           await supabase.from("voters").delete().eq("upload_id", uploadId);
           await supabase.from("uploads").delete().eq("id", uploadId);
@@ -640,7 +705,6 @@ export default function DashboardPage() {
     finally { setAddingArea(false); }
   }
 
-  // ✅ renameArea — isAdmin guard
   function renameArea(area: any) {
     if (!isAdmin) {
       showAlert("শুধু অ্যাডমিন এলাকার নাম পরিবর্তন করতে পারবে", "warning", "অনুমতি নেই");
@@ -659,7 +723,6 @@ export default function DashboardPage() {
     }, area.name, "এলাকা এডিট");
   }
 
-  // ✅ deleteArea — isAdmin guard
   function deleteArea(area: any) {
     if (!isAdmin) {
       showAlert("শুধু অ্যাডমিন এলাকা ডিলিট করতে পারবে", "warning", "অনুমতি নেই");
@@ -684,12 +747,26 @@ export default function DashboardPage() {
     }, "danger", "এলাকা ডিলিট");
   }
 
-  async function handleRequest(req: any, approve: boolean) {
+  async function handleRequest(req: DeleteRequestRow, approve: boolean) {
     if (!isAdmin) return;
-    await supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id);
-    if (approve) await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
+    const { error } = await supabase
+      .from("delete_requests")
+      .update({
+        status: approve ? "approved" : "rejected",
+        reviewed_by: profile?.id,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", req.id);
+    if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); return; }
+    if (approve && req.request_type !== "dob_view") {
+      await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
+    }
     await Promise.all([loadAdminData(), loadVoters(true)]);
-    showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
+    showToast(
+      req.request_type === "dob_view"
+        ? (approve ? "জন্ম তারিখের অনুমতি দেওয়া হয়েছে" : "জন্ম তারিখের রিকোয়েস্ট প্রত্যাখ্যাত")
+        : (approve ? "অনুমোদিত" : "প্রত্যাখ্যাত")
+    );
   }
 
   const stats = useMemo(() => {
@@ -766,7 +843,7 @@ export default function DashboardPage() {
 
   const renderFamilyCard = (v: Voter, relation: RelationType) => {
     const isTarget = relation === "নির্বাচিত ভোটার";
-    const dobStr = formatDob(v.birth_date, showFullDob);
+    const dobStr = formatDob(v.birth_date, canViewVoterDob(v.id));
     const cardBorder = isTarget
       ? "border-2 border-emerald-600"
       : v.slip_given && v.is_starred
@@ -911,7 +988,7 @@ export default function DashboardPage() {
             ...(isAdmin ? [
               { k: "upload", label: "এক্সেল আপলোড" },
               { k: "users", label: "ইউজার ও এলাকা" },
-              { k: "requests", label: `ডিলিট রিকোয়েস্ট${pendingCount ? ` (${toBn(pendingCount)})` : ""}` },
+              { k: "requests", label: `নতুন রিকোয়েস্ট${pendingCount ? ` (${toBn(pendingCount)})` : ""}` },
             ] : []),
           ].map(t => (
             <button key={t.k} onClick={() => setTab(t.k as any)} className={`px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
@@ -983,7 +1060,9 @@ export default function DashboardPage() {
                     else if (v.slip_given) borderCls = "border-2 border-emerald-500";
                     else if (v.is_starred) borderCls = "border-2 border-amber-500";
 
-                    const dobDisplay = formatDob(v.birth_date, showFullDob);
+                    const canSeeDob = canViewVoterDob(v.id);
+                    const dobDisplay = formatDob(v.birth_date, canSeeDob);
+                    const isDobPending = pendingDobVoterIds.includes(v.id);
 
                     return (
                       <div key={v.id} onClick={() => openVoterCard(v)} className={`bg-white ${borderCls} hover:shadow-md rounded-xl p-3 shadow-sm space-y-2 cursor-pointer transition-all active:scale-[0.99]`}>
@@ -1036,10 +1115,10 @@ export default function DashboardPage() {
                             <span>
                               <span className="text-slate-400">জন্ম:</span>{" "}
                               {dobDisplay}
-                              {!showFullDob && !profile?.dob_request_pending && (
-                                <button onClick={e => { e.stopPropagation(); requestDob(); }} className="ml-1 text-[9px] text-emerald-700 underline">অনুমতি</button>
+                              {!canSeeDob && !isDobPending && (
+                                <button onClick={e => { e.stopPropagation(); requestDobForVoter(v); }} className="ml-1 text-[9px] text-emerald-700 underline">অনুমতি</button>
                               )}
-                              {!showFullDob && profile?.dob_request_pending && (
+                              {!canSeeDob && isDobPending && (
                                 <span className="ml-1 text-[9px] text-amber-600">(অপেক্ষমাণ)</span>
                               )}
                             </span>
@@ -1266,25 +1345,42 @@ export default function DashboardPage() {
 
         {tab === "requests" && isAdmin && (
           <div className="space-y-4">
-            <h1 className="text-base font-bold text-slate-900">ডিলিট রিকোয়েস্ট</h1>
+            <h1 className="text-base font-bold text-slate-900">নতুন রিকোয়েস্ট</h1>
             <div className="space-y-2">
-              {requests.map(req => (
-                <div key={req.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-                  <div className="flex justify-between items-start gap-2">
-                    <div className="min-w-0">
-                      <p className="text-[11px] text-slate-500">ভোটার আইডি: {req.voter_id.slice(0, 8)}...</p>
-                      <p className="text-sm text-slate-800 mt-1 break-words">{req.reason}</p>
+              {requests.map(req => {
+                const isDobReq = req.request_type === "dob_view";
+                const v = voterMap[req.voter_id];
+                const requester = userMap[req.requested_by];
+                return (
+                  <div key={req.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+                    <div className="flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${isDobReq ? "bg-sky-100 text-sky-800" : "bg-rose-100 text-rose-800"}`}>
+                            {isDobReq ? "জন্ম তারিখ অনুমতি" : "ডিলিট রিকোয়েস্ট"}
+                          </span>
+                          <p className="text-[11px] text-slate-500">
+                            ভোটার: {v ? `${v.name} (#${toBn(v.serial_no)})` : `${req.voter_id.slice(0, 8)}...`}
+                          </p>
+                        </div>
+                        {requester && (
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            ইউজার: {requester.name || requester.email}
+                          </p>
+                        )}
+                        <p className="text-sm text-slate-800 mt-1 break-words">{req.reason}</p>
+                      </div>
+                      <span className={`text-[10px] px-2 py-0.5 rounded border shrink-0 ${req.status === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : req.status === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}`}>{req.status === "pending" ? "অপেক্ষমাণ" : req.status === "approved" ? "অনুমোদিত" : "প্রত্যাখ্যাত"}</span>
                     </div>
-                    <span className={`text-[10px] px-2 py-0.5 rounded border shrink-0 ${req.status === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : req.status === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}`}>{req.status === "pending" ? "অপেক্ষমাণ" : req.status === "approved" ? "অনুমোদিত" : "প্রত্যাখ্যাত"}</span>
+                    {req.status === "pending" && (
+                      <div className="flex gap-2 mt-3">
+                        <button onClick={() => handleRequest(req, true)} className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold">অনুমোদন</button>
+                        <button onClick={() => handleRequest(req, false)} className="flex-1 bg-slate-100 text-slate-700 border border-slate-300 py-2 rounded-lg text-xs font-semibold">প্রত্যাখ্যান</button>
+                      </div>
+                    )}
                   </div>
-                  {req.status === "pending" && (
-                    <div className="flex gap-2 mt-3">
-                      <button onClick={() => handleRequest(req, true)} className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold">অনুমোদন</button>
-                      <button onClick={() => handleRequest(req, false)} className="flex-1 bg-slate-100 text-slate-700 border border-slate-300 py-2 rounded-lg text-xs font-semibold">প্রত্যাখ্যান</button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1307,20 +1403,20 @@ export default function DashboardPage() {
                 <InfoBox label="পিতা/স্বামী" value={selectedVoter.father_husband_name} />
                 <InfoBox label="মাতা" value={selectedVoter.mother_name} />
                 <InfoBox label="পেশা" value={selectedVoter.occupation} />
-                <InfoBox label="জন্ম তারিখ" value={formatDob(selectedVoter.birth_date, showFullDob)} />
+                <InfoBox label="জন্ম তারিখ" value={formatDob(selectedVoter.birth_date, canViewVoterDob(selectedVoter.id))} />
                 <InfoBox label="পাড়া" value={selectedVoter.ward_name} />
                 <InfoBox label="এলাকা" value={areaMap[selectedVoter.area_id] || "-"} />
                 <div className="col-span-2"><InfoBox label="ঠিকানা" value={selectedVoter.address_full} /></div>
               </div>
 
-              {!showFullDob && !profile?.dob_request_pending && (
-                <button onClick={requestDob} className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold">
-                  সম্পূর্ণ জন্ম তারিখ দেখার অনুমতি চান
+              {!canViewVoterDob(selectedVoter.id) && !pendingDobVoterIds.includes(selectedVoter.id) && (
+                <button onClick={() => requestDobForVoter(selectedVoter)} className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold">
+                  এই ভোটারের জন্ম তারিখ দেখার অনুমতি চান
                 </button>
               )}
-              {!showFullDob && profile?.dob_request_pending && (
+              {!canViewVoterDob(selectedVoter.id) && pendingDobVoterIds.includes(selectedVoter.id) && (
                 <div className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold text-center">
-                  অনুমতির জন্য অপেক্ষা করছেন
+                  অনুমতির জন্য অপেক্ষা করছেন (নতুন রিকোয়েস্টে পাঠানো হয়েছে)
                 </div>
               )}
 
