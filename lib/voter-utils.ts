@@ -15,7 +15,7 @@ export function bnToEnDigits(str: string): string {
   return String(str).replace(/[০-৯]/g, m => map[m] || m);
 }
 
-// ===== নাম নরমালাইজ (রেফারেন্স কোড থেকে উন্নত) =====
+// ===== নাম নরমালাইজ =====
 export function normalizeBn(text: string, stripTitles = true): string {
   if (!text || text === "-" || text === "অস্পষ্ট") return "";
   let s = bnToEnDigits(String(text)).toLowerCase().trim();
@@ -138,7 +138,7 @@ export function fuzzyScore(query: string, target?: string | null): number {
   const targetLower = tRaw.toLowerCase();
   const queryLower = qRaw.toLowerCase();
   if (targetLower.includes(queryLower)) {
-    return { starts: targetLower.startsWith(queryLower) } && targetLower.startsWith(queryLower) ? 96 : 90;
+    return targetLower.startsWith(queryLower) ? 96 : 90;
   }
 
   const qNorm = normalizeBn(qRaw);
@@ -310,7 +310,7 @@ export function parseVoterExcel(
   });
 }
 
-// ===== ফ্যামিলি রিলেশন (তোমার VoterSearchDashboard লজিক) =====
+// ===== ফ্যামিলি রিলেশন =====
 export type RelationType =
   | "আপন ভাই / বোন"
   | "সম্ভাব্য বোন / ভাই"
@@ -370,8 +370,6 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
 
   for (const b of allVoters) {
     if (b.id === target.id) continue;
-
-    // একই এলাকা না হলে পরিবার নয় (নিরাপত্তা)
     if (target.area_id && b.area_id && target.area_id !== b.area_id) continue;
 
     const bCoreName = coreName(b.name);
@@ -433,7 +431,7 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
       continue;
     }
 
-    // ৭. স্বামী/স্ত্রী (বয়স প্রায় একই + একজনের D কলামে অন্যজনের নাম)
+    // ৭. স্বামী/স্ত্রী
     if (
       isSamePersonName(aCoreName, bCoreFather) &&
       yearDiff !== null &&
