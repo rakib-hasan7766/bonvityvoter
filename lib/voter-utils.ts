@@ -64,18 +64,18 @@ export function coreName(name: string): string {
 
 function transliterateChar(ch: string): string {
   const map: Record<string, string> = {
-    ক: "k", খ: "k", গ: "g", ঘ: "g", ঙ: "ng",
-    চ: "c", ছ: "c", জ: "j", ঝ: "j", ঞ: "n",
-    ট: "t", ঠ: "t", ড: "d", ঢ: "d", ণ: "n",
-    ত: "t", থ: "t", দ: "d", ধ: "d", ন: "n",
-    প: "p", ফ: "f", ব: "b", ভ: "v", ম: "m",
-    য: "j", র: "r", ল: "l", শ: "s", ষ: "s", স: "s", হ: "h",
-    অ: "o", আ: "a", ই: "i", ঈ: "i", উ: "u", ঊ: "u",
-    এ: "e", ঐ: "oi", ও: "o", ঔ: "ou",
-    া: "a", ি: "i", ী: "i", ু: "u", ূ: "u",
-    ে: "e", ৈ: "oi", ো: "o", ৌ: "ou",
-    ং: "ng", ঃ: "", ্: "",
-    ড়: "r", ঢ়: "r", য়: "y", ৎ: "t",
+    "ক": "k", "খ": "k", "গ": "g", "ঘ": "g", "ঙ": "ng",
+    "চ": "c", "ছ": "c", "জ": "j", "ঝ": "j", "ঞ": "n",
+    "ট": "t", "ঠ": "t", "ড": "d", "ঢ": "d", "ণ": "n",
+    "ত": "t", "থ": "t", "দ": "d", "ধ": "d", "ন": "n",
+    "প": "p", "ফ": "f", "ব": "b", "ভ": "v", "ম": "m",
+    "য": "j", "র": "r", "ল": "l", "শ": "s", "ষ": "s", "স": "s", "হ": "h",
+    "অ": "o", "আ": "a", "ই": "i", "ঈ": "i", "উ": "u", "ঊ": "u",
+    "এ": "e", "ঐ": "oi", "ও": "o", "ঔ": "ou",
+    "া": "a", "ি": "i", "ী": "i", "ু": "u", "ূ": "u",
+    "ে": "e", "ৈ": "oi", "ো": "o", "ৌ": "ou",
+    "ং": "ng", "ঃ": "", "্": "",
+    "ড়": "r", "ঢ়": "r", "য়": "y", "ৎ": "t",
   };
   return map[ch] ?? (/[a-z0-9]/.test(ch) ? ch : " ");
 }
@@ -390,8 +390,6 @@ export function isSamePersonName(coreA: string, coreB: string): boolean {
   return false;
 }
 
-// ✅ কঠোর কাছাকাছি ম্যাচ — শুধু পুরো নামের Levenshtein ≤ maxDist
-// প্রথম-নাম-মিল বা যেকোনো শব্দ-মিল এখানে আর কাজ করবে না
 function isSameOrCloseParent(coreA: string, coreB: string, maxDist = 2): boolean {
   if (!coreA || !coreB) return false;
   if (isSamePersonName(coreA, coreB)) return true;
@@ -410,12 +408,12 @@ function isSameOrCloseParent(coreA: string, coreB: string, maxDist = 2): boolean
 }
 
 const RELATION_PRIORITY: Record<RelationType, number> = {
-  বাবা: 1,
-  মা: 2,
+  "বাবা": 1,
+  "মা": 2,
   "নির্বাচিত ভোটার": 3,
   "আপন ভাই / বোন": 4,
   "স্বামী / স্ত্রী": 5,
-  সন্তান: 6,
+  "সন্তান": 6,
   "সম্ভাব্য বোন / ভাই": 7,
   "সম্ভাব্য ভাই / বোন": 8,
 };
@@ -461,19 +459,19 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
         ? Math.abs(aBirthYear - bBirthYear)
         : null;
 
-    // ✅ "আপন ভাই / বোন" — বাবা ও মা দুজনেই মিলতে হবে (হুবহু বা সামান্য বানান ভুলসহ)
+    // ✅ "আপন ভাই / বোন" — বাবা ও মা দুজনেই মিলতে হবে
     if ((fatherMatch || fatherClose) && (motherMatch || motherClose)) {
       pushRel(b, "আপন ভাই / বোন");
       continue;
     }
 
-    // ✅ শুধু মা মিললে → সম্ভাব্য বোন / ভাই (আপন নয়)
+    // ✅ শুধু মা মিললে → সম্ভাব্য বোন / ভাই
     if (motherMatch && aCoreMother.length >= 3 && (yearDiff === null || yearDiff <= 25)) {
       pushRel(b, "সম্ভাব্য বোন / ভাই");
       continue;
     }
 
-    // ✅ শুধু বাবা মিললে → সম্ভাব্য ভাই / বোন (আপন নয়)
+    // ✅ শুধু বাবা মিললে → সম্ভাব্য ভাই / বোন
     if (fatherMatch && aCoreFather.length >= 3 && (yearDiff === null || yearDiff <= 20)) {
       pushRel(b, "সম্ভাব্য ভাই / বোন");
       continue;
