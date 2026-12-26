@@ -44,36 +44,276 @@ interface UploadRow {
   uploaded_at: string;
 }
 
-// রঙিন রিলেশন ব্যাজ
-function relationStyle(rel: RelationType): { chip: string; label: string; ring: string } {
+interface DialogState {
+  type: "alert" | "confirm" | "prompt";
+  variant?: "info" | "success" | "warning" | "error" | "danger";
+  title?: string;
+  message: string;
+  defaultValue?: string;
+  placeholder?: string;
+  onOk?: (val?: string) => void;
+  onCancel?: () => void;
+}
+
+interface SelectOption {
+  value: string;
+  label: string;
+  desc?: string;
+}
+
+/* ================= CUSTOM SELECT (কোনো নেটিভ <select> নেই) ================= */
+function CustomSelect({
+  value,
+  onChange,
+  options,
+  title,
+  className = "",
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  options: SelectOption[];
+  title?: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = options.find(o => o.value === value) || options[0];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={`w-full flex items-center justify-between gap-2 bg-slate-50 border border-slate-300 hover:border-emerald-500 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors text-left ${className}`}
+      >
+        <span className="truncate">{current?.label || "নির্বাচন করুন"}</span>
+        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => setOpen(false)}
+        >
+          <div
+            className="w-full max-w-sm bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="bg-gradient-to-br from-emerald-800 to-emerald-950 text-white px-5 py-4 flex items-center justify-between">
+              <p className="font-bold text-sm">{title || "নির্বাচন করুন"}</p>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-sm"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="p-2 max-h-[65vh] overflow-y-auto space-y-1">
+              {options.map(opt => {
+                const active = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-left transition-colors ${
+                      active
+                        ? "bg-emerald-50 border border-emerald-300 text-emerald-800"
+                        : "hover:bg-slate-50 text-slate-700 border border-transparent"
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold truncate">{opt.label}</p>
+                      {opt.desc && <p className="text-[11px] text-slate-500 truncate mt-0.5">{opt.desc}</p>}
+                    </div>
+                    <span
+                      className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                        active ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"
+                      }`}
+                    >
+                      {active && (
+                        <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="3">
+                          <path d="m5 13 4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function getTodayStr() {
+  return new Date().toISOString().split("T")[0];
+}
+
+function relationStyle(rel: RelationType): { chip: string; label: string } {
   switch (rel) {
-    case "আপন ভাই":
-      return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন ভাই", ring: "ring-emerald-300" };
-    case "আপন বোন":
-      return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন বোন", ring: "ring-emerald-300" };
-    case "বাবা":
-      return { chip: "bg-blue-600 text-white border-blue-700", label: "বাবা", ring: "ring-blue-300" };
-    case "মা":
-      return { chip: "bg-pink-600 text-white border-pink-700", label: "মা", ring: "ring-pink-300" };
-    case "সম্ভাব্য ভাই":
-      return { chip: "bg-amber-500 text-amber-950 border-amber-600", label: "সম্ভাব্য ভাই", ring: "ring-amber-300" };
-    case "সম্ভাব্য বোন":
-      return { chip: "bg-purple-600 text-white border-purple-700", label: "সম্ভাব্য বোন", ring: "ring-purple-300" };
-    case "সন্তান":
-      return { chip: "bg-teal-600 text-white border-teal-700", label: "সন্তান", ring: "ring-teal-300" };
-    case "স্বামী / স্ত্রী":
-      return { chip: "bg-indigo-600 text-white border-indigo-700", label: "স্বামী / স্ত্রী", ring: "ring-indigo-300" };
-    default:
-      return { chip: "bg-slate-500 text-white border-slate-600", label: rel, ring: "ring-slate-300" };
+    case "আপন ভাই": return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন ভাই" };
+    case "আপন বোন": return { chip: "bg-emerald-600 text-white border-emerald-700", label: "আপন বোন" };
+    case "বাবা": return { chip: "bg-blue-600 text-white border-blue-700", label: "বাবা" };
+    case "মা": return { chip: "bg-pink-600 text-white border-pink-700", label: "মা" };
+    case "সম্ভাব্য ভাই": return { chip: "bg-amber-500 text-amber-950 border-amber-600", label: "সম্ভাব্য ভাই" };
+    case "সম্ভাব্য বোন": return { chip: "bg-purple-600 text-white border-purple-700", label: "সম্ভাব্য বোন" };
+    case "সন্তান": return { chip: "bg-teal-600 text-white border-teal-700", label: "সন্তান" };
+    case "স্বামী / স্ত্রী": return { chip: "bg-indigo-600 text-white border-indigo-700", label: "স্বামী / স্ত্রী" };
+    default: return { chip: "bg-slate-500 text-white border-slate-600", label: rel };
   }
 }
 
-const USER_DAILY_SEARCH_LIMIT = 5;
-const USER_DAILY_CARD_LIMIT = 5;
+/* ================= ভোটার কার্ডের ছবি তৈরি ও সেভ ================= */
+async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial: boolean): Promise<Blob> {
+  const W = 760;
+  const H = 960;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d")!;
 
-function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  // Background gradient
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#064e3b");
+  bg.addColorStop(0.5, "#0f172a");
+  bg.addColorStop(1, "#022c22");
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Decorative circles
+  ctx.fillStyle = "rgba(16,185,129,0.15)";
+  ctx.beginPath();
+  ctx.arc(W - 60, 80, 160, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(245,158,11,0.10)";
+  ctx.beginPath();
+  ctx.arc(60, H - 100, 150, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Inner card
+  const pad = 40;
+  const cardX = pad;
+  const cardY = 140;
+  const cardW = W - pad * 2;
+  const cardH = H - cardY - 90;
+
+  ctx.fillStyle = "rgba(255,255,255,0.06)";
+  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  ctx.lineWidth = 2;
+  roundRect(ctx, cardX, cardY, cardW, cardH, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top badge / branding
+  ctx.fillStyle = "#10b981";
+  roundRect(ctx, 40, 40, 190, 42, 12);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
+  ctx.fillText("বনভেটি ২০২৫", 56, 68);
+
+  ctx.fillStyle = "#fbbf24";
+  ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
+  ctx.fillText("ভোটার তথ্য কার্ড", 250, 68);
+
+  // Avatar circle
+  ctx.fillStyle = "#059669";
+  ctx.beginPath();
+  ctx.arc(W / 2, cardY + 85, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 44px 'Hind Siliguri', sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText((voter.name || "?").trim().charAt(0), W / 2, cardY + 100);
+
+  // Name
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 34px 'Hind Siliguri', sans-serif";
+  ctx.fillText(voter.name || "", W / 2, cardY + 180);
+
+  // Subtitle
+  ctx.fillStyle = "#6ee7b7";
+  ctx.font = "600 20px 'Hind Siliguri', sans-serif";
+  const sub = `${areaName} • ${voter.gender === "male" ? "পুরুষ" : "মহিলা"}${!hideSerial ? ` • ক্রমিক ${toBn(voter.serial_no)}` : ""}`;
+  ctx.fillText(sub, W / 2, cardY + 215);
+
+  // Info rows
+  const rows: [string, string][] = [
+    ["পিতা / স্বামী", voter.father_husband_name || "-"],
+    ["মাতা", voter.mother_name || "-"],
+    ["পেশা", voter.occupation || "-"],
+    ["জন্ম তারিখ", voter.birth_date || "-"],
+    ["পাড়া", voter.ward_name || "-"],
+    ["ঠিকানা", voter.address_full || "-"],
+  ];
+
+  let y = cardY + 275;
+  ctx.textAlign = "left";
+  for (const [label, val] of rows) {
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    roundRect(ctx, cardX + 28, y - 26, cardW - 56, 62, 14);
+    ctx.fill();
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "600 16px 'Hind Siliguri', sans-serif";
+    ctx.fillText(label, cardX + 46, y - 4);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
+    const maxW = cardW - 100;
+    const lines = wrapText(ctx, val, maxW);
+    ctx.fillText(lines[0] || "-", cardX + 46, y + 20);
+
+    y += 74;
+  }
+
+  // Footer
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#fbbf24";
+  ctx.font = "bold 22px 'Hind Siliguri', sans-serif";
+  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি ইউনিয়ন", W / 2, H - 48);
+
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (blob) resolve(blob);
+    }, "image/png", 0.95);
+  });
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const words = String(text).split(" ");
+  const lines: string[] = [];
+  let current = "";
+  for (const w of words) {
+    const test = current ? current + " " + w : w;
+    if (ctx.measureText(test).width > maxWidth && current) {
+      lines.push(current);
+      current = w;
+    } else {
+      current = test;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
 }
 
 export default function DashboardPage() {
@@ -88,7 +328,6 @@ export default function DashboardPage() {
   const [activeAreaId, setActiveAreaId] = useState<string>("all");
   const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests">("search");
 
-  // Search
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
   const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
@@ -96,11 +335,12 @@ export default function DashboardPage() {
   const [results, setResults] = useState<{ voter: Voter; score: number }[]>([]);
   const [todayCount, setTodayCount] = useState(0);
   const [cardOpens, setCardOpens] = useState(0);
+  const todayCountRef = useRef(0);
+  const cardOpensRef = useRef(0);
 
   const [selectedVoter, setSelectedVoter] = useState<Voter | null>(null);
   const [familyModalVoter, setFamilyModalVoter] = useState<Voter | null>(null);
 
-  // Upload
   const [uploadAreaId, setUploadAreaId] = useState("");
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
   const [uploading, setUploading] = useState(false);
@@ -108,21 +348,38 @@ export default function DashboardPage() {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
 
-  // Admin
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [managerAreas, setManagerAreas] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
+  const [userActivities, setUserActivities] = useState<Record<string, { search_count: number; card_open_count: number }>>({});
+
+  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
   const role = profile?.role || "user";
   const isAdmin = role === "admin";
   const isManager = role === "manager";
   const isUser = role === "user";
 
-  // সব লগইন করা ইউজারই সার্চ করতে পারবে (limits অনুযায়ী)
-  const canSearch = true;
+  const dailySearchLimit = profile?.daily_search_limit ?? 5;
+  const dailyCardLimit = profile?.daily_card_limit ?? 20;
+
+  function showAlert(message: string, variant: DialogState["variant"] = "info", title?: string) {
+    setDialog({ type: "alert", message, variant, title });
+  }
+  function showConfirm(message: string, onOk: () => void, variant: DialogState["variant"] = "warning", title?: string) {
+    setDialog({ type: "confirm", message, variant, onOk, title });
+  }
+  function showPrompt(message: string, onOk: (val: string) => void, placeholder?: string, title?: string) {
+    setDialog({ type: "prompt", message, onOk: (val) => onOk(val || ""), placeholder, title });
+  }
+  function showToast(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(null), 2500);
+  }
 
   const areaMap = useMemo(() => {
     const m: Record<string, string> = {};
@@ -132,7 +389,7 @@ export default function DashboardPage() {
 
   const visibleAreas = useMemo(() => {
     if (isManager) return areas.filter(a => myAreaIds.includes(a.id));
-    return areas; // Admin ও Normal user সব এলাকা দেখবে
+    return areas;
   }, [areas, isManager, myAreaIds]);
 
   const voters = useMemo(() => {
@@ -140,7 +397,6 @@ export default function DashboardPage() {
     return allVoters.filter(v => v.area_id === activeAreaId);
   }, [allVoters, activeAreaId]);
 
-  // ম্যানেজার হলে ডিফল্ট তার প্রথম এলাকা
   useEffect(() => {
     if (!isManager) return;
     if (visibleAreas.length === 0) return;
@@ -149,42 +405,30 @@ export default function DashboardPage() {
     }
   }, [isManager, visibleAreas, activeAreaId]);
 
-  // ===== Paginated Load =====
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
-
-    const onlyAreas =
-      profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
-
+    const onlyAreas = profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
     if (onlyAreas && onlyAreas.length === 0) {
       setAllVoters([]);
       if (!silent) setLoading(false);
       return;
     }
-
     const PAGE = 1000;
     let from = 0;
     let all: Voter[] = [];
-
     while (true) {
       let q = supabase
         .from("voters")
-        .select(
-          "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id"
-        )
+        .select("id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id")
         .eq("is_deleted", false)
         .order("serial_no", { ascending: true });
-
       if (onlyAreas) q = q.in("area_id", onlyAreas);
-
       const { data, error } = await q.range(from, from + PAGE - 1);
-
       if (error || !data || data.length === 0) break;
       all = [...all, ...(data as Voter[])];
       if (data.length < PAGE) break;
       from += PAGE;
     }
-
     if (all.length > 0) {
       setAllVoters(all);
       try { localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all)); } catch {}
@@ -197,21 +441,20 @@ export default function DashboardPage() {
     if (!silent) setLoading(false);
   }, []);
 
-  const loadSearchCount = useCallback(async (userId: string) => {
-    const start = new Date(); start.setHours(0, 0, 0, 0);
-    const { count } = await supabase
-      .from("search_logs")
-      .select("*", { count: "exact", head: true })
+  const loadUserActivity = useCallback(async (userId: string) => {
+    const today = getTodayStr();
+    const { data } = await supabase
+      .from("user_daily_activity")
+      .select("search_count,card_open_count")
       .eq("user_id", userId)
-      .gte("created_at", start.toISOString());
-    setTodayCount(count || 0);
-  }, []);
-
-  const loadCardOpenCount = useCallback((userId: string) => {
-    try {
-      const raw = localStorage.getItem(`bonbheti_card_opens_${userId}_${todayKey()}`);
-      setCardOpens(raw ? parseInt(raw, 10) || 0 : 0);
-    } catch { setCardOpens(0); }
+      .eq("activity_date", today)
+      .single();
+    const s = data?.search_count || 0;
+    const c = data?.card_open_count || 0;
+    todayCountRef.current = s;
+    cardOpensRef.current = c;
+    setTodayCount(s);
+    setCardOpens(c);
   }, []);
 
   const loadUploads = useCallback(async () => {
@@ -220,23 +463,29 @@ export default function DashboardPage() {
   }, []);
 
   const loadAdminData = useCallback(async () => {
-    const [{ data: u }, { data: ma }, { data: rq }, { data: ar }] = await Promise.all([
+    const today = getTodayStr();
+    const [{ data: u }, { data: ma }, { data: rq }, { data: ar }, { data: act }] = await Promise.all([
       supabase.from("users").select("*").order("created_at", { ascending: false }),
       supabase.from("manager_areas").select("*"),
       supabase.from("delete_requests").select("*").order("created_at", { ascending: false }),
       supabase.from("areas").select("*").order("name"),
+      supabase.from("user_daily_activity").select("*").eq("activity_date", today),
     ]);
     setAllUsers(u || []);
     setManagerAreas(ma || []);
     setRequests(rq || []);
     setAreas(ar || []);
+    const actMap: Record<string, { search_count: number; card_open_count: number }> = {};
+    (act || []).forEach((a: any) => {
+      actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count };
+    });
+    setUserActivities(actMap);
   }, []);
 
   useEffect(() => {
     (async () => {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session?.user) { setLoading(false); return; }
-
       const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
       profileRef.current = p;
       setProfile(p);
@@ -246,10 +495,7 @@ export default function DashboardPage() {
       if (areaList?.[0]) setUploadAreaId(areaList[0].id);
 
       if (p?.role === "manager") {
-        const { data: ma } = await supabase
-          .from("manager_areas")
-          .select("area_id")
-          .eq("manager_id", session.user.id);
+        const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", session.user.id);
         const ids = (ma || []).map((x: any) => x.area_id);
         myAreaIdsRef.current = ids;
         setMyAreaIds(ids);
@@ -258,15 +504,13 @@ export default function DashboardPage() {
 
       await Promise.all([
         loadVoters(),
-        loadSearchCount(session.user.id),
+        loadUserActivity(session.user.id),
         loadUploads(),
       ]);
-      loadCardOpenCount(session.user.id);
       if (p?.role === "admin") await loadAdminData();
     })();
-  }, [loadVoters, loadSearchCount, loadUploads, loadAdminData, loadCardOpenCount]);
+  }, [loadVoters, loadUserActivity, loadUploads, loadAdminData]);
 
-  // Polling every 10s
   useEffect(() => {
     if (!isAdmin && !isManager) return;
     const timer = setInterval(async () => {
@@ -278,14 +522,37 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [isAdmin, isManager, loadVoters, loadUploads]);
 
-  async function runSearch(e?: React.FormEvent) {
-    if (e) e.preventDefault();
-    const q = query.trim();
-    if (q.length < 2) { alert("অন্তত ২ অক্ষরের নাম লিখুন"); return; }
+  async function recordActivity(field: "search_count" | "card_open_count") {
+    if (!profile?.id) return;
+    const today = getTodayStr();
+    const { data: existing } = await supabase
+      .from("user_daily_activity")
+      .select("id")
+      .eq("user_id", profile.id)
+      .eq("activity_date", today)
+      .single();
+    const currentVal = field === "search_count" ? todayCountRef.current : cardOpensRef.current;
+    if (existing) {
+      await supabase.from("user_daily_activity").update({ [field]: currentVal }).eq("id", existing.id);
+    } else {
+      await supabase.from("user_daily_activity").insert({
+        user_id: profile.id,
+        activity_date: today,
+        [field]: 1,
+      });
+    }
+  }
 
-    // Normal user: দিনে ৫টি সার্চ
-    if (isUser && todayCount >= USER_DAILY_SEARCH_LIMIT) {
-      alert("আজকের ৫টি সার্চের লিমিট শেষ! রাত ১২টায় রিসেট হবে।");
+  const performSearch = useCallback(async (explicitQ?: string) => {
+    const q = (explicitQ ?? query).trim();
+    if (q.length < 1) {
+      setSearched(false);
+      setResults([]);
+      return;
+    }
+
+    if (isUser && todayCountRef.current >= dailySearchLimit) {
+      showAlert(`আজকের ${dailySearchLimit}টি সার্চের লিমিট শেষ! রাত ১২টায় রিসেট হবে।`, "warning", "সার্চ লিমিট শেষ");
       return;
     }
 
@@ -296,13 +563,20 @@ export default function DashboardPage() {
       .map(v => {
         let score = 0;
         if (searchField === "all") {
+          // কোনো অতিরিক্ত গুণক ছাড়া সঠিক স্কোর
+          const sName = fuzzyScore(q, v.name);
+          const sFather = fuzzyScore(q, v.father_husband_name);
+          const sMother = fuzzyScore(q, v.mother_name);
+          const sSerial = fuzzyScore(q, v.serial_no);
+          const sAddr = q.length >= 3 ? fuzzyScore(q, v.address_full) : 0;
+          const sWard = q.length >= 3 ? fuzzyScore(q, v.ward_name) : 0;
           score = Math.max(
-            fuzzyScore(q, v.name) * 1.05,
-            fuzzyScore(q, v.father_husband_name) * 0.98,
-            fuzzyScore(q, v.mother_name) * 0.95,
-            fuzzyScore(q, v.serial_no),
-            fuzzyScore(q, v.address_full) * 0.85,
-            fuzzyScore(q, v.ward_name) * 0.8
+            sName,
+            sFather >= 75 ? sFather - 4 : sFather,
+            sMother >= 75 ? sMother - 5 : sMother,
+            sSerial,
+            sAddr >= 80 ? sAddr - 6 : sAddr,
+            sWard >= 80 ? sWard - 10 : sWard
           );
         } else {
           const map: Record<string, string | null | undefined> = {
@@ -316,66 +590,58 @@ export default function DashboardPage() {
         }
         return { voter: v, score };
       })
-      .filter(x => x.score >= 50)
+      .filter(x => x.score >= 55)
       .sort((a, b) => b.score - a.score);
 
-    const maxResults = isUser ? 5 : isAdmin ? 50 : 50;
+    const maxResults = isUser ? 20 : 100;
     const finalList = scored.slice(0, maxResults);
 
     setResults(finalList);
     setSearched(true);
 
-    if (profile?.id) {
-      await supabase.from("search_logs").insert({
-        user_id: profile.id, query: q, result_count: finalList.length,
-      });
-      if (isUser) setTodayCount(c => c + 1);
+    if (isUser && profile?.id) {
+      todayCountRef.current = todayCountRef.current + 1;
+      setTodayCount(todayCountRef.current);
+      await recordActivity("search_count");
     }
-  }
+  }, [query, searchField, genderFilter, voters, isUser, dailySearchLimit, profile]);
 
-  // ===== কার্ড ওপেন (Normal user-এর ৫ কার্ড লিমিটসহ) =====
+  // Auto-search শুধু Admin ও Manager-এর জন্য; Normal User বাটনে ক্লিক করলেই সার্চ হবে
+  useEffect(() => {
+    if (isUser) return;
+    const q = query.trim();
+    if (q.length < 2) {
+      setSearched(false);
+      setResults([]);
+      return;
+    }
+    const timer = setTimeout(() => { performSearch(q); }, 600);
+    return () => clearTimeout(timer);
+  }, [isUser, query, searchField, genderFilter, activeAreaId, voters.length]);
+
   function openVoterCard(v: Voter) {
     if (isUser) {
-      if (cardOpens >= USER_DAILY_CARD_LIMIT) {
-        alert("আজকের ৫টি কার্ড দেখার লিমিট শেষ! রাত ১২টায় রিসেট হবে।");
+      if (cardOpensRef.current >= dailyCardLimit) {
+        showAlert(`আজকের ${dailyCardLimit}টি কার্ড দেখার লিমিট শেষ! রাত ১২টায় রিসেট হবে।`, "warning", "কার্ড লিমিট শেষ");
         return;
       }
-      const next = cardOpens + 1;
-      setCardOpens(next);
-      try {
-        localStorage.setItem(`bonbheti_card_opens_${profile?.id}_${todayKey()}`, String(next));
-      } catch {}
-      supabase.from("search_logs").insert({
-        user_id: profile?.id, query: "__CARD_OPEN__", result_count: 1,
-      });
+      cardOpensRef.current = cardOpensRef.current + 1;
+      setCardOpens(cardOpensRef.current);
+      recordActivity("card_open_count");
     }
     setSelectedVoter(v);
   }
 
   async function toggleSlipGiven(v: Voter) {
-    if (isUser) { alert("আপনার রোলে এই কাজ করা যাবে না"); return; }
+    if (isUser) { showAlert("আপনার রোলে এই কাজ করা যাবে না", "warning"); return; }
     const newVal = !v.slip_given;
     const now = new Date().toISOString();
-    setAllVoters(prev =>
-      prev.map(x =>
-        x.id === v.id
-          ? { ...x, slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null }
-          : x
-      )
-    );
+    setAllVoters(prev => prev.map(x => x.id === v.id ? { ...x, slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null } : x));
     setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: { ...r.voter, slip_given: newVal } } : r)));
     setSelectedVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
     setFamilyModalVoter(prev => (prev && prev.id === v.id ? { ...prev, slip_given: newVal } : prev));
-
-    const { error } = await supabase
-      .from("voters")
-      .update({
-        slip_given: newVal,
-        slip_given_at: newVal ? now : null,
-        slip_given_by: newVal ? profile?.id : null,
-      })
-      .eq("id", v.id);
-    if (error) { alert("আপডেট ব্যর্থ: " + error.message); loadVoters(true); }
+    const { error } = await supabase.from("voters").update({ slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null }).eq("id", v.id);
+    if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); loadVoters(true); }
   }
 
   async function toggleStar(v: Voter) {
@@ -387,24 +653,78 @@ export default function DashboardPage() {
     await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
   }
 
-  async function handleDeleteVoter(v: Voter) {
-    if (!confirm("এই ভোটার ডিলিট করবেন?")) return;
+  function handleDeleteVoter(v: Voter) {
     if (isAdmin) {
-      await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id);
-      setSelectedVoter(null);
-      loadVoters(true);
+      showConfirm("এই ভোটার ডিলিট করবেন?", async () => {
+        await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id);
+        setSelectedVoter(null);
+        loadVoters(true);
+        showToast("ভোটার ডিলিট হয়েছে");
+      }, "danger", "ডিলিট নিশ্চিত করুন");
     } else if (isManager) {
-      const reason = prompt("ডিলিট করার কারণ লিখুন:");
-      if (!reason) return;
-      await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, reason });
-      alert("ডিলিট রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে।");
+      showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => {
+        if (!reason.trim()) return;
+        await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, reason: reason.trim() });
+        showAlert("ডিলিট রিকোয়েস্ট অ্যাডমিনের কাছে পাঠানো হয়েছে।", "success", "সফল");
+      }, "যেমন: একই ভোটার দুইবার আছে", "ডিলিট রিকোয়েস্ট");
     }
   }
 
   async function copyVoterInfo(v: Voter) {
     const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${v.birth_date}\nঠিকানা: ${v.address_full}`;
-    try { await navigator.clipboard.writeText(text); alert("কপি হয়েছে"); }
-    catch { prompt("কপি করুন:", text); }
+    try { await navigator.clipboard.writeText(text); showToast("কপি হয়েছে ✓"); }
+    catch { showPrompt("কপি করুন:", () => {}, text); }
+  }
+
+  async function saveVoterPicture(v: Voter) {
+    try {
+      showToast("ছবি তৈরি হচ্ছে...");
+      const areaName = areaMap[v.area_id] || "বনভেটি";
+      const blob = await generateVoterCardBlob(v, areaName, isUser);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(v.name || "voter").replace(/\s+/g, "_")}.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast("ছবি সেভ হয়েছে ✓");
+    } catch {
+      showAlert("ছবি সেভ করা যায়নি", "error");
+    }
+  }
+
+  async function shareVoterInfo(v: Voter) {
+    const areaName = areaMap[v.area_id] || "বনভেটি";
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${v.birth_date}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
+    try {
+      if (typeof navigator !== "undefined" && (navigator as any).share) {
+        try {
+          const blob = await generateVoterCardBlob(v, areaName, isUser);
+          const file = new File([blob], "voter-card.png", { type: "image/png" });
+          if ((navigator as any).canShare && (navigator as any).canShare({ files: [file] })) {
+            await (navigator as any).share({
+              title: v.name,
+              text,
+              files: [file],
+            });
+            return;
+          }
+        } catch {}
+        await (navigator as any).share({ title: v.name, text });
+      } else {
+        await navigator.clipboard.writeText(text);
+        showToast("তথ্য কপি হয়েছে ✓");
+      }
+    } catch {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast("তথ্য কপি হয়েছে ✓");
+      } catch {
+        showAlert("শেয়ার করা যায়নি", "error");
+      }
+    }
   }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -413,52 +733,55 @@ export default function DashboardPage() {
     setUploading(true);
     setUploadMsg("ফাইল পড়া হচ্ছে...");
     try {
-      const { data: upData, error: upErr } = await supabase
-        .from("uploads")
-        .insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id })
-        .select("id").single();
+      const { data: upData, error: upErr } = await supabase.from("uploads").insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id }).select("id").single();
       if (upErr) throw upErr;
       const uploadId = upData.id;
-
       const parsed = await parseVoterExcel(file, uploadAreaId, uploadGender, uploadId);
-      if (!parsed.length) {
-        await supabase.from("uploads").delete().eq("id", uploadId);
-        setUploadMsg("কোনো সক্রিয় ভোটার পাওয়া যায়নি।");
-        setUploading(false); return;
-      }
+      if (!parsed.length) { await supabase.from("uploads").delete().eq("id", uploadId); setUploadMsg("কোনো সক্রিয় ভোটার পাওয়া যায়নি।"); setUploading(false); return; }
       setUploadMsg(`${parsed.length} জন পাওয়া গেছে — সেভ হচ্ছে...`);
-
       for (let i = 0; i < parsed.length; i += 100) {
         const chunk = parsed.slice(i, i + 100);
         await supabase.from("voters").upsert(chunk, { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
       }
-
       const { count } = await supabase.from("voters").select("*", { count: "exact", head: true }).eq("upload_id", uploadId);
       await supabase.from("uploads").update({ row_count: count || 0 }).eq("id", uploadId);
-
       setUploadMsg(`সফল — ${count || 0} জন ভোটার আপলোড হয়েছে।`);
       await Promise.all([loadVoters(true), loadUploads()]);
-    } catch (err: any) {
-      setUploadMsg("সমস্যা: " + (err?.message || "আপলোড ব্যর্থ"));
-    } finally {
-      setUploading(false); e.target.value = "";
-    }
+    } catch (err: any) { setUploadMsg("সমস্যা: " + (err?.message || "আপলোড ব্যর্থ")); }
+    finally { setUploading(false); e.target.value = ""; }
   }
 
-  async function deleteUpload(u: UploadRow) {
-    if (!confirm(`"${u.filename}" এর সব ভোটারসহ ডিলিট করবেন?`)) return;
-    setDeletingUploadId(u.id);
-    try {
-      await supabase.from("voters").delete().eq("upload_id", u.id);
-      await supabase.from("uploads").delete().eq("id", u.id);
-      await Promise.all([loadVoters(true), loadUploads()]);
-    } catch (err: any) { alert("ডিলিট ব্যর্থ: " + err.message); }
-    finally { setDeletingUploadId(null); }
+  function deleteUpload(u: UploadRow) {
+    showConfirm(`"${u.filename}" এর সব ভোটারসহ ডিলিট করবেন?`, async () => {
+      setDeletingUploadId(u.id);
+      try {
+        await supabase.from("voters").delete().eq("upload_id", u.id);
+        await supabase.from("uploads").delete().eq("id", u.id);
+        await Promise.all([loadVoters(true), loadUploads()]);
+        showToast("আপলোড ডিলিট হয়েছে");
+      } catch (err: any) { showAlert("ডিলিট ব্যর্থ: " + err.message, "error"); }
+      finally { setDeletingUploadId(null); }
+    }, "danger", "নিশ্চিত করুন");
   }
 
   async function updateUserRole(userId: string, newRole: string) {
     await supabase.from("users").update({ role: newRole }).eq("id", userId);
     await loadAdminData();
+    showToast("রোল আপডেট হয়েছে");
+  }
+
+  async function updateUserLimit(userId: string, field: "daily_card_limit" | "daily_search_limit", value: number) {
+    if (isNaN(value) || value < 0) return;
+    await supabase.from("users").update({ [field]: value }).eq("id", userId);
+    await loadAdminData();
+  }
+
+  function resetUserActivity(userId: string, userName: string) {
+    showConfirm(`"${userName}" এর আজকের সার্চ ও কার্ড লিমিট রিসেট করবেন?`, async () => {
+      await supabase.from("user_daily_activity").delete().eq("user_id", userId).eq("activity_date", getTodayStr());
+      await loadAdminData();
+      showToast("লিমিট রিসেট হয়েছে");
+    }, "warning", "লিমিট রিসেট");
   }
 
   async function toggleManagerArea(managerId: string, areaId: string) {
@@ -472,27 +795,24 @@ export default function DashboardPage() {
     e.preventDefault();
     const name = newAreaName.trim();
     if (!name) return;
-    if (areas.some(a => a.name === name)) { alert("এই নামে এলাকা আগেই আছে"); return; }
+    if (areas.some(a => a.name === name)) { showAlert("এই নামে এলাকা আগেই আছে", "warning"); return; }
     setAddingArea(true);
     try {
-      const { data, error } = await supabase
-        .from("areas").insert({ name, union_name: "বনভেটি", district: "বগুড়া" }).select("id").single();
+      const { data, error } = await supabase.from("areas").insert({ name, union_name: "বনভেটি", district: "বগুড়া" }).select("id").single();
       if (error) throw error;
       setNewAreaName("");
       await loadAdminData();
       if (data?.id) setUploadAreaId(data.id);
-      alert("নতুন এলাকা যোগ হয়েছে: " + name);
-    } catch (err: any) { alert("সমস্যা: " + (err?.message || "এলাকা যোগ ব্যর্থ")); }
+      showToast("নতুন এলাকা যোগ হয়েছে: " + name);
+    } catch (err: any) { showAlert("সমস্যা: " + (err?.message || "এলাকা যোগ ব্যর্থ"), "error"); }
     finally { setAddingArea(false); }
   }
 
   async function handleRequest(req: any, approve: boolean) {
-    await supabase.from("delete_requests").update({
-      status: approve ? "approved" : "rejected",
-      reviewed_by: profile?.id, reviewed_at: new Date().toISOString(),
-    }).eq("id", req.id);
+    await supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id);
     if (approve) await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
     await Promise.all([loadAdminData(), loadVoters(true)]);
+    showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
   }
 
   const stats = useMemo(() => {
@@ -507,9 +827,7 @@ export default function DashboardPage() {
       return { id: a.id, name: a.name, total: list.length, given: g, remaining: list.length - g };
     });
     const userGivenMap: Record<string, number> = {};
-    voters.forEach(v => {
-      if (v.slip_given && v.slip_given_by) userGivenMap[v.slip_given_by] = (userGivenMap[v.slip_given_by] || 0) + 1;
-    });
+    voters.forEach(v => { if (v.slip_given && v.slip_given_by) userGivenMap[v.slip_given_by] = (userGivenMap[v.slip_given_by] || 0) + 1; });
     return { total, male, female, given, remaining, areaStats, userGivenMap };
   }, [voters, allVoters, visibleAreas]);
 
@@ -538,6 +856,27 @@ export default function DashboardPage() {
   const pendingCount = requests.filter(r => r.status === "pending").length;
   const activeAreaName = activeAreaId === "all" ? "সব এলাকা" : (areaMap[activeAreaId] || "এলাকা");
 
+  const searchFieldOptions: SelectOption[] = [
+    { value: "all", label: "সব তথ্য", desc: "নাম, পিতা-মাতা, ঠিকানা, ক্রমিক" },
+    { value: "name", label: "ভোটারের নাম" },
+    { value: "father", label: "পিতা / স্বামী" },
+    { value: "mother", label: "মাতার নাম" },
+    { value: "address", label: "ঠিকানা" },
+    { value: "serial", label: "ক্রমিক নং" },
+  ];
+
+  const genderOptions: SelectOption[] = [
+    { value: "all", label: "সব লিঙ্গ" },
+    { value: "male", label: "পুরুষ" },
+    { value: "female", label: "মহিলা" },
+  ];
+
+  const roleOptions: SelectOption[] = [
+    { value: "user", label: "ইউজার", desc: "সীমিত সার্চ ও কার্ড দেখার সুবিধা" },
+    { value: "manager", label: "ম্যানেজার", desc: "নির্ধারিত এলাকার সব ভোটার ও স্লিপ" },
+    { value: "admin", label: "অ্যাডমিন", desc: "সম্পূর্ণ নিয়ন্ত্রণ" },
+  ];
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
       <header className="sticky top-0 z-40 bg-emerald-900 text-white shadow">
@@ -553,183 +892,194 @@ export default function DashboardPage() {
               <p className="text-[10px] text-emerald-200 uppercase">{role}</p>
             </div>
           </div>
-          <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
-            className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg shrink-0">
+          <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg shrink-0">
             লগ আউট
           </button>
         </div>
       </header>
 
-      {canSearch && (
-        <div className="bg-emerald-950 text-white sticky top-14 z-30 border-b border-emerald-800">
-          <div className="max-w-5xl mx-auto px-3 py-2 flex items-center gap-2 overflow-x-auto">
-            <span className="text-[11px] text-emerald-300 font-semibold shrink-0">এলাকা:</span>
-            {(isAdmin || isUser) && (
-              <button onClick={() => setActiveAreaId("all")}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeAreaId === "all" ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>
-                সব এলাকা
-              </button>
-            )}
-            {visibleAreas.map(a => (
-              <button key={a.id} onClick={() => setActiveAreaId(a.id)}
-                className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeAreaId === a.id ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>
-                {a.name}
-              </button>
-            ))}
-          </div>
+      <div className="bg-emerald-950 text-white sticky top-14 z-30 border-b border-emerald-800">
+        <div className="max-w-5xl mx-auto px-3 py-2 flex items-center gap-2 overflow-x-auto">
+          <span className="text-[11px] text-emerald-300 font-semibold shrink-0">এলাকা:</span>
+          {(isAdmin || isUser) && (
+            <button onClick={() => setActiveAreaId("all")} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeAreaId === "all" ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>সব এলাকা</button>
+          )}
+          {visibleAreas.map(a => (
+            <button key={a.id} onClick={() => setActiveAreaId(a.id)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeAreaId === a.id ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>{a.name}</button>
+          ))}
         </div>
-      )}
+      </div>
 
-      {canSearch && (
-        <div className="bg-white border-b border-slate-200 sticky top-[6.1rem] z-20">
-          <div className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto">
-            {[
-              { k: "search", label: "ভোটার সার্চ" },
-              ...((isAdmin || isManager) ? [{ k: "stats", label: "পরিসংখ্যান" }] : []),
-              ...(isAdmin ? [
-                { k: "upload", label: "এক্সেল আপলোড" },
-                { k: "users", label: "ইউজার ও এলাকা" },
-                { k: "requests", label: `ডিলিট রিকোয়েস্ট${pendingCount ? ` (${toBn(pendingCount)})` : ""}` },
-              ] : []),
-            ].map(t => (
-              <button key={t.k} onClick={() => setTab(t.k as any)}
-                className={`px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${
-                  tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}>
-                {t.label}
-              </button>
-            ))}
-          </div>
+      <div className="bg-white border-b border-slate-200 sticky top-[6.1rem] z-20">
+        <div className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto">
+          {[
+            { k: "search", label: "ভোটার সার্চ" },
+            ...((isAdmin || isManager) ? [{ k: "stats", label: "পরিসংখ্যান" }] : []),
+            ...(isAdmin ? [
+              { k: "upload", label: "এক্সেল আপলোড" },
+              { k: "users", label: "ইউজার ও এলাকা" },
+              { k: "requests", label: `ডিলিট রিকোয়েস্ট${pendingCount ? ` (${toBn(pendingCount)})` : ""}` },
+            ] : []),
+          ].map(t => (
+            <button key={t.k} onClick={() => setTab(t.k as any)} className={`px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
+          ))}
         </div>
-      )}
+      </div>
 
       <main className="max-w-5xl mx-auto px-3 py-4">
-        {tab === "search" && canSearch && (
+        {tab === "search" && (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2 flex-wrap">
               <div>
-                <h1 className="text-base font-bold text-slate-900">
-                  ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span>
-                </h1>
-                <p className="text-[11px] text-slate-500">
-                  এই এলাকায় মোট {toBn(voters.length)} জন ভোটার • বাংলা বা বাংলিশে লিখুন
-                </p>
+                <h1 className="text-base font-bold text-slate-900">ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span></h1>
+                <p className="text-[11px] text-slate-500">এই এলাকায় মোট {toBn(voters.length)} জন ভোটার • বাংলা বা বাংলিশে লিখুন</p>
               </div>
               {isUser && (
                 <div className="flex gap-1.5 flex-wrap">
-                  <span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md font-semibold">
-                    সার্চ বাকি {toBn(Math.max(0, USER_DAILY_SEARCH_LIMIT - todayCount))}/৫
-                  </span>
-                  <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-semibold">
-                    কার্ড বাকি {toBn(Math.max(0, USER_DAILY_CARD_LIMIT - cardOpens))}/৫
-                  </span>
+                  <span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md font-semibold">সার্চ বাকি {toBn(Math.max(0, dailySearchLimit - todayCount))}/{toBn(dailySearchLimit)}</span>
+                  <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-semibold">কার্ড বাকি {toBn(Math.max(0, dailyCardLimit - cardOpens))}/{toBn(dailyCardLimit)}</span>
                 </div>
               )}
             </div>
 
             {isManager && myAreaIds.length === 0 && (
-              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-lg">
-                আপনার কোনো এলাকা অ্যাসাইন করা নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।
-              </div>
+              <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs p-3 rounded-lg">আপনার কোনো এলাকা অ্যাসাইন করা নেই। অ্যাডমিনের সাথে যোগাযোগ করুন।</div>
             )}
 
-            <form onSubmit={runSearch} className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-sm">
-              <div className="flex gap-2">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-sm">
+              <form
+                onSubmit={e => {
+                  e.preventDefault();
+                  performSearch();
+                }}
+                className="flex gap-2"
+              >
                 <div className="flex-1 relative min-w-0">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
-                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
-                      <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" strokeLinecap="round" />
-                    </svg>
+                    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" strokeLinecap="round" /></svg>
                   </span>
-                  <input value={query} onChange={e => setQuery(e.target.value)}
-                    placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-3 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600" />
+                  <input
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক (1 / ১)..."
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-8 py-2.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-600"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => { setQuery(""); setSearched(false); setResults([]); }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12" strokeLinecap="round" /></svg>
+                    </button>
+                  )}
                 </div>
                 <button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-semibold text-sm shrink-0">
                   খুঁজুন
                 </button>
-              </div>
+              </form>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-                <select value={searchField} onChange={e => setSearchField(e.target.value as any)}
-                  className="bg-slate-50 border border-slate-300 rounded-md px-2 py-1.5 text-slate-700">
-                  <option value="all">সব তথ্য</option>
-                  <option value="name">ভোটারের নাম</option>
-                  <option value="father">পিতা/স্বামী</option>
-                  <option value="mother">মাতার নাম</option>
-                  <option value="address">ঠিকানা</option>
-                  <option value="serial">ক্রমিক নং</option>
-                </select>
-                <select value={genderFilter} onChange={e => setGenderFilter(e.target.value as any)}
-                  className="bg-slate-50 border border-slate-300 rounded-md px-2 py-1.5 text-slate-700">
-                  <option value="all">সব লিঙ্গ</option>
-                  <option value="male">পুরুষ</option>
-                  <option value="female">মহিলা</option>
-                </select>
-                <button type="button" onClick={() => { setQuery(""); setSearched(false); setResults([]); }}
-                  className="bg-slate-100 border border-slate-300 rounded-md px-2 py-1.5 text-slate-600 hover:bg-slate-200">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <CustomSelect
+                  title="কোথায় খুঁজবেন?"
+                  value={searchField}
+                  onChange={v => setSearchField(v as any)}
+                  options={searchFieldOptions}
+                />
+                <CustomSelect
+                  title="লিঙ্গ নির্বাচন"
+                  value={genderFilter}
+                  onChange={v => setGenderFilter(v as any)}
+                  options={genderOptions}
+                />
+                <button
+                  type="button"
+                  onClick={() => { setQuery(""); setSearched(false); setResults([]); }}
+                  className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                >
                   রিসেট
                 </button>
               </div>
-            </form>
+            </div>
+
+            {isUser && !searched && (
+              <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4 text-center text-xs text-emerald-800 font-medium">
+                নাম, পিতা/মাতা বা ক্রমিক নম্বর লিখে <strong>খুঁজুন</strong> বাটনে ক্লিক করুন।
+              </div>
+            )}
 
             {searched && (
               <div>
                 <p className="text-xs text-slate-500 mb-2">
-                  {results.length === 0 ? "কোনো মিল পাওয়া যায়নি — বানান বা ফিল্টার বদলে দেখুন।" : `${toBn(results.length)}টি ফলাফল`}
+                  {results.length === 0
+                    ? "কোনো মিল পাওয়া যায়নি — বানান বা ফিল্টার বদলে দেখুন।"
+                    : `${toBn(results.length)}টি ফলাফল`}
                 </p>
                 <div className="grid sm:grid-cols-2 gap-3">
                   {results.map(({ voter: v, score }) => {
+                    // সঠিক ব্যাজ লজিক
                     const badge =
-                      score >= 95 ? { text: "হুবহু মিল", cls: "bg-emerald-100 text-emerald-700 border-emerald-300" }
-                      : score >= 80 ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-700 border-sky-300" }
-                      : { text: "কাছাকাছি মিল", cls: "bg-amber-100 text-amber-700 border-amber-300" };
+                      score >= 98
+                        ? { text: "হুবহু মিল", cls: "bg-emerald-100 text-emerald-800 border-emerald-300" }
+                        : score >= 85
+                        ? { text: "সঠিক মিল", cls: "bg-sky-100 text-sky-800 border-sky-300" }
+                        : score >= 70
+                        ? { text: "কিছু মিল", cls: "bg-amber-100 text-amber-800 border-amber-300" }
+                        : { text: "কাছাকাছি মিল", cls: "bg-orange-50 text-orange-700 border-orange-200" };
+
+                    let borderCls = "border border-slate-200";
+                    if (v.slip_given && v.is_starred) {
+                      borderCls = "border-2 border-emerald-500 ring-2 ring-amber-400";
+                    } else if (v.slip_given) {
+                      borderCls = "border-2 border-emerald-500";
+                    } else if (v.is_starred) {
+                      borderCls = "border-2 border-amber-500";
+                    }
 
                     return (
-                      <div
-                        key={v.id}
-                        onClick={() => openVoterCard(v)}
-                        className="bg-white border border-slate-200 hover:border-emerald-400 hover:shadow-md rounded-xl p-3 shadow-sm space-y-2 cursor-pointer transition-all active:scale-[0.99]"
-                      >
+                      <div key={v.id} onClick={() => openVoterCard(v)} className={`bg-white ${borderCls} hover:shadow-md rounded-xl p-3 shadow-sm space-y-2 cursor-pointer transition-all active:scale-[0.99]`}>
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                            {/* Normal user-এর ক্ষেত্রে ক্রমিক নং লুকানো */}
                             {!isUser && (
-                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                                #{toBn(v.serial_no)}
-                              </span>
+                              <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">#{toBn(v.serial_no)}</span>
                             )}
-                            <span className={`text-[10px] px-1.5 py-0.5 rounded border ${badge.cls}`}>
-                              {badge.text}
-                            </span>
+                            <span className={`text-[10px] px-1.5 py-0.5 rounded border font-semibold ${badge.cls}`}>{badge.text}</span>
                           </div>
+
                           <div className="flex items-center gap-1 shrink-0" onClick={e => e.stopPropagation()}>
-                            <button onClick={() => toggleStar(v)}
-                              className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`}>
-                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={v.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2">
-                                <path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z" />
-                              </svg>
-                            </button>
-                            <button onClick={() => printVoterSlip(v, "80mm")}
-                              className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
+                            {!isUser && (
+                              <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 border-amber-300 text-amber-500" : "bg-slate-50 border-slate-200 text-slate-400"}`} title="স্টার">
+                                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill={v.is_starred ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><path d="m12 2 3.1 6.3L22 9.3l-5 4.9 1.2 6.9L12 17.8 5.8 21l1.2-6.9-5-4.9 6.9-1z" /></svg>
+                              </button>
+                            )}
+
+                            {/* Print শুধু Admin/Manager দেখবে */}
+                            {!isUser && (
+                              <button onClick={() => printVoterSlip(v, "80mm")} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="প্রিন্ট">
+                                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></svg>
+                              </button>
+                            )}
+
+                            {/* শেয়ার ও ছবি সেভ সবার জন্য */}
+                            <button onClick={() => shareVoterInfo(v)} className="p-1.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700" title="শেয়ার করুন">
                               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                                <path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                                <rect x="6" y="14" width="12" height="8" />
+                                <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+                                <path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" />
                               </svg>
                             </button>
-                            <button onClick={() => copyVoterInfo(v)}
-                              className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600">
+                            <button onClick={() => saveVoterPicture(v)} className="p-1.5 rounded-md bg-sky-50 border border-sky-200 text-sky-700" title="ছবি সেভ করুন">
                               <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                                <rect x="9" y="9" width="13" height="13" rx="2" />
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
                               </svg>
                             </button>
+
+                            <button onClick={() => copyVoterInfo(v)} className="p-1.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600" title="কপি">
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+                            </button>
+
                             {isAdmin && (
-                              <button onClick={() => handleDeleteVoter(v)}
-                                className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500">
-                                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" />
-                                </svg>
+                              <button onClick={() => handleDeleteVoter(v)} className="p-1.5 rounded-md bg-rose-50 border border-rose-200 text-rose-500" title="ডিলিট">
+                                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14" /></svg>
                               </button>
                             )}
                           </div>
@@ -738,14 +1088,7 @@ export default function DashboardPage() {
                         <p className="font-bold text-sm text-slate-900 break-words">{v.name}</p>
 
                         {!isUser && (
-                          <button
-                            onClick={e => { e.stopPropagation(); toggleSlipGiven(v); }}
-                            className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
-                              v.slip_given
-                                ? "bg-emerald-600 text-white border-emerald-600"
-                                : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-                            }`}
-                          >
+                          <button onClick={e => { e.stopPropagation(); toggleSlipGiven(v); }} className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${v.slip_given ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"}`}>
                             {v.slip_given ? "✓ স্লিপ দেওয়া হয়েছে" : "○ স্লিপ দেওয়া হয়েছে মার্ক করুন"}
                           </button>
                         )}
@@ -766,17 +1109,8 @@ export default function DashboardPage() {
                         </div>
 
                         <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg p-2 flex items-center justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-semibold text-emerald-800">
-                              পরিবার দেখতে ট্যাপ করুন
-                            </p>
-                          </div>
-                          <button
-                            onClick={e => { e.stopPropagation(); setFamilyModalVoter(v); }}
-                            className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded shrink-0 font-semibold"
-                          >
-                            ফ্যামিলি ট্রি
-                          </button>
+                          <div className="min-w-0"><p className="text-[11px] font-semibold text-emerald-800">পরিবার দেখতে ট্যাপ করুন</p></div>
+                          <button onClick={e => { e.stopPropagation(); setFamilyModalVoter(v); }} className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded shrink-0 font-semibold">ফ্যামিলি ট্রি</button>
                         </div>
                       </div>
                     );
@@ -817,13 +1151,8 @@ export default function DashboardPage() {
                   const pct = a.total ? Math.round((a.given / a.total) * 100) : 0;
                   return (
                     <div key={a.id}>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-medium text-slate-800">{a.name}</span>
-                        <span className="text-slate-500">{toBn(a.given)}/{toBn(a.total)} ({pct}%)</span>
-                      </div>
-                      <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${pct}%` }} />
-                      </div>
+                      <div className="flex justify-between text-xs mb-1"><span className="font-medium text-slate-800">{a.name}</span><span className="text-slate-500">{toBn(a.given)}/{toBn(a.total)} ({pct}%)</span></div>
+                      <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${pct}%` }} /></div>
                     </div>
                   );
                 })}
@@ -837,10 +1166,7 @@ export default function DashboardPage() {
                     {Object.entries(stats.userGivenMap).sort((a, b) => b[1] - a[1]).map(([uid, cnt]) => {
                       const u = allUsers.find(x => x.id === uid);
                       return (
-                        <div key={uid} className="flex justify-between border-b border-slate-100 pb-2">
-                          <span className="text-slate-700">{u?.name || u?.email || "ইউজার"}</span>
-                          <span className="font-bold text-emerald-700">{toBn(cnt)} জন</span>
-                        </div>
+                        <div key={uid} className="flex justify-between border-b border-slate-100 pb-2"><span className="text-slate-700">{u?.name || u?.email || "ইউজার"}</span><span className="font-bold text-emerald-700">{toBn(cnt)} জন</span></div>
                       );
                     })}
                   </div>
@@ -857,18 +1183,28 @@ export default function DashboardPage() {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-[11px] text-slate-500">এলাকা</label>
-                  <select value={uploadAreaId} onChange={e => setUploadAreaId(e.target.value)}
-                    className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                    {areas.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      title="এলাকা নির্বাচন"
+                      value={uploadAreaId}
+                      onChange={setUploadAreaId}
+                      options={areas.map(a => ({ value: a.id, label: a.name }))}
+                    />
+                  </div>
                 </div>
                 <div>
                   <label className="text-[11px] text-slate-500">লিঙ্গ</label>
-                  <select value={uploadGender} onChange={e => setUploadGender(e.target.value as any)}
-                    className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
-                    <option value="male">পুরুষ</option>
-                    <option value="female">মহিলা</option>
-                  </select>
+                  <div className="mt-1">
+                    <CustomSelect
+                      title="লিঙ্গ নির্বাচন"
+                      value={uploadGender}
+                      onChange={v => setUploadGender(v as any)}
+                      options={[
+                        { value: "male", label: "পুরুষ" },
+                        { value: "female", label: "মহিলা" },
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
               <label className={`flex items-center justify-center gap-2 border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-xl py-6 cursor-pointer text-sm text-slate-600 ${uploading ? "opacity-50 pointer-events-none" : ""}`}>
@@ -890,10 +1226,7 @@ export default function DashboardPage() {
                         <span className="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-semibold">{toBn(u.row_count)} জন</span>
                       </div>
                     </div>
-                    <button disabled={deletingUploadId === u.id} onClick={() => deleteUpload(u)}
-                      className="text-xs bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg shrink-0">
-                      {deletingUploadId === u.id ? "..." : "ডিলিট"}
-                    </button>
+                    <button disabled={deletingUploadId === u.id} onClick={() => deleteUpload(u)} className="text-xs bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg shrink-0">{deletingUploadId === u.id ? "..." : "ডিলিট"}</button>
                   </div>
                 ))}
               </div>
@@ -907,45 +1240,59 @@ export default function DashboardPage() {
             <form onSubmit={handleAddArea} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
               <p className="text-xs font-bold text-slate-800">নতুন এলাকা যোগ করুন</p>
               <div className="flex gap-2">
-                <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)}
-                  placeholder="এলাকার নাম (যেমন: দেশমা, চকবোয়াল...)"
-                  className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
-                <button type="submit" disabled={addingArea || !newAreaName.trim()}
-                  className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0">
-                  {addingArea ? "যোগ হচ্ছে..." : "+ যোগ করুন"}
-                </button>
+                <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="এলাকার নাম (যেমন: দেশমা, চকবোয়াল...)" className="flex-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600" />
+                <button type="submit" disabled={addingArea || !newAreaName.trim()} className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shrink-0">{addingArea ? "যোগ হচ্ছে..." : "+ যোগ করুন"}</button>
               </div>
             </form>
-            <div className="space-y-2">
+            <div className="space-y-3">
               {allUsers.map(u => {
                 const assigned = managerAreas.filter(m => m.manager_id === u.id).map(m => areaMap[m.area_id]).filter(Boolean);
+                const activity = userActivities[u.id];
+                const isU = u.role === "user";
                 return (
-                  <div key={u.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
+                  <div key={u.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-slate-900 truncate">{u.name || "নামহীন"}</p>
                         <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                       </div>
-                      <select value={u.role} onChange={e => updateUserRole(u.id, e.target.value)}
-                        className="bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs font-medium">
-                        <option value="user">ইউজার</option>
-                        <option value="manager">ম্যানেজার</option>
-                        <option value="admin">অ্যাডমিন</option>
-                      </select>
+                      <div className="w-32 shrink-0">
+                        <CustomSelect
+                          title="রোল পরিবর্তন"
+                          value={u.role}
+                          onChange={newRole => updateUserRole(u.id, newRole)}
+                          options={roleOptions}
+                        />
+                      </div>
                     </div>
+
+                    {isU && (
+                      <div className="border-t border-slate-100 pt-3 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span>আজকের ব্যবহার: <strong className="text-emerald-700">{toBn(activity?.search_count || 0)}</strong> সার্চ • <strong className="text-amber-700">{toBn(activity?.card_open_count || 0)}</strong> কার্ড</span>
+                          <button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-1 rounded-md font-semibold">রিসেট</button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[10px] text-slate-500">দৈনিক সার্চ লিমিট</label>
+                            <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+                          </div>
+                          <div>
+                            <label className="text-[10px] text-slate-500">দৈনিক কার্ড লিমিট</label>
+                            <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-2 py-1.5 text-xs" />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {u.role === "manager" && (
                       <div className="border-t border-slate-100 pt-2">
-                        <p className="text-[11px] text-slate-500 mb-1.5">
-                          দায়িত্ব এলাকা: {assigned.length ? assigned.join(", ") : "কোনো এলাকা দেওয়া হয়নি"}
-                        </p>
+                        <p className="text-[11px] text-slate-500 mb-1.5">দায়িত্ব এলাকা: {assigned.length ? assigned.join(", ") : "কোনো এলাকা দেওয়া হয়নি"}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {areas.map(a => {
                             const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id);
                             return (
-                              <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)}
-                                className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-600 border-slate-300"}`}>
-                                {a.name}
-                              </button>
+                              <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50 text-slate-600 border-slate-300"}`}>{a.name}</button>
                             );
                           })}
                         </div>
@@ -969,13 +1316,7 @@ export default function DashboardPage() {
                       <p className="text-[11px] text-slate-500">ভোটার আইডি: {req.voter_id.slice(0, 8)}...</p>
                       <p className="text-sm text-slate-800 mt-1 break-words">{req.reason}</p>
                     </div>
-                    <span className={`text-[10px] px-2 py-0.5 rounded border shrink-0 ${
-                      req.status === "pending" ? "bg-amber-50 text-amber-700 border-amber-200"
-                        : req.status === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        : "bg-rose-50 text-rose-700 border-rose-200"
-                    }`}>
-                      {req.status === "pending" ? "অপেক্ষমাণ" : req.status === "approved" ? "অনুমোদিত" : "প্রত্যাখ্যাত"}
-                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded border shrink-0 ${req.status === "pending" ? "bg-amber-50 text-amber-700 border-amber-200" : req.status === "approved" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-rose-50 text-rose-700 border-rose-200"}`}>{req.status === "pending" ? "অপেক্ষমাণ" : req.status === "approved" ? "অনুমোদিত" : "প্রত্যাখ্যাত"}</span>
                   </div>
                   {req.status === "pending" && (
                     <div className="flex gap-2 mt-3">
@@ -990,34 +1331,18 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* ================= VOTER DETAIL MODAL (প্রিমিয়াম ডিজাইন) ================= */}
       {selectedVoter && (
-        <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setSelectedVoter(null)}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setSelectedVoter(null)}>
+          <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white p-5 rounded-t-3xl">
               <div className="flex justify-between items-start gap-3">
                 <div className="min-w-0">
                   <p className="text-lg font-bold break-words">{selectedVoter.name}</p>
-                  <p className="text-xs text-emerald-200 mt-1">
-                    ক্রমিক {toBn(selectedVoter.serial_no)} • {selectedVoter.gender === "male" ? "পুরুষ" : "মহিলা"}
-                  </p>
+                  <p className="text-xs text-emerald-200 mt-1">ক্রমিক {toBn(selectedVoter.serial_no)} • {selectedVoter.gender === "male" ? "পুরুষ" : "মহিলা"}</p>
                 </div>
-                <button
-                  onClick={() => setSelectedVoter(null)}
-                  className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0 transition-colors"
-                >
-                  ✕
-                </button>
+                <button onClick={() => setSelectedVoter(null)} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
               </div>
             </div>
-
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <InfoBox label="পিতা/স্বামী" value={selectedVoter.father_husband_name} />
@@ -1026,89 +1351,56 @@ export default function DashboardPage() {
                 <InfoBox label="জন্ম তারিখ" value={selectedVoter.birth_date} />
                 <InfoBox label="পাড়া" value={selectedVoter.ward_name} />
                 <InfoBox label="এলাকা" value={areaMap[selectedVoter.area_id] || "-"} />
-                <div className="col-span-2">
-                  <InfoBox label="ঠিকানা" value={selectedVoter.address_full} />
-                </div>
+                <div className="col-span-2"><InfoBox label="ঠিকানা" value={selectedVoter.address_full} /></div>
               </div>
 
               {!isUser && (
-                <button
-                  onClick={() => toggleSlipGiven(selectedVoter)}
-                  className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition-all ${
-                    selectedVoter.slip_given
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-                  }`}
-                >
+                <button onClick={() => toggleSlipGiven(selectedVoter)} className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition-all ${selectedVoter.slip_given ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"}`}>
                   {selectedVoter.slip_given ? "✓ স্লিপ দেওয়া হয়েছে" : "স্লিপ দেওয়া হয়েছে মার্ক করুন"}
                 </button>
               )}
 
-              <div>
-                <p className="text-xs text-slate-500 mb-2 font-semibold">স্লিপ প্রিন্ট (ভোটার নং ছাড়া)</p>
-                <div className="flex gap-2">
-                  {(["58mm", "80mm", "A4"] as const).map(sz => (
-                    <button
-                      key={sz}
-                      onClick={() => printVoterSlip(selectedVoter, sz)}
-                      className="flex-1 bg-slate-800 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold transition-colors"
-                    >
-                      {sz === "A4" ? "A4" : sz === "58mm" ? "৫৮mm" : "৮০mm"}
-                    </button>
-                  ))}
-                </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button onClick={() => shareVoterInfo(selectedVoter)} className="bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
+                  শেয়ার করুন
+                </button>
+                <button onClick={() => saveVoterPicture(selectedVoter)} className="bg-sky-600 hover:bg-sky-700 text-white py-2.5 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5">
+                  ছবি সেভ করুন
+                </button>
               </div>
 
-              <button
-                onClick={() => { setFamilyModalVoter(selectedVoter); setSelectedVoter(null); }}
-                className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2.5 rounded-xl text-xs font-semibold transition-colors"
-              >
-                পরিবার দেখুন →
-              </button>
+              {/* Print শুধু Admin/Manager */}
+              {!isUser && (
+                <div>
+                  <p className="text-xs text-slate-500 mb-2 font-semibold">স্লিপ প্রিন্ট (ভোটার নং ছাড়া)</p>
+                  <div className="flex gap-2">
+                    {(["58mm", "80mm", "A4"] as const).map(sz => (
+                      <button key={sz} onClick={() => printVoterSlip(selectedVoter, sz)} className="flex-1 bg-slate-800 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-semibold transition-colors">{sz === "A4" ? "A4" : sz === "58mm" ? "৫৮mm" : "৮০mm"}</button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
+              <button onClick={() => { setFamilyModalVoter(selectedVoter); setSelectedVoter(null); }} className="w-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2.5 rounded-xl text-xs font-semibold transition-colors">পরিবার দেখুন →</button>
               {isManager && (
-                <button
-                  onClick={() => handleDeleteVoter(selectedVoter)}
-                  className="w-full bg-rose-50 border border-rose-200 text-rose-600 py-2.5 rounded-xl text-xs font-semibold"
-                >
-                  ডিলিট রিকোয়েস্ট পাঠান
-                </button>
+                <button onClick={() => handleDeleteVoter(selectedVoter)} className="w-full bg-rose-50 border border-rose-200 text-rose-600 py-2.5 rounded-xl text-xs font-semibold">ডিলিট রিকোয়েস্ট পাঠান</button>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* ================= FAMILY TREE MODAL (রঙিন ব্যাজ + সাজানো) ================= */}
       {familyModalVoter && (
-        <div
-          className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
-          onClick={() => setFamilyModalVoter(null)}
-        >
-          <div
-            className="w-full max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200"
-            onClick={e => e.stopPropagation()}
-          >
-            {/* Header */}
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setFamilyModalVoter(null)}>
+          <div className="w-full max-w-lg bg-slate-50 rounded-t-3xl sm:rounded-3xl max-h-[88vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-gradient-to-br from-slate-900 to-emerald-950 text-white p-5 rounded-t-3xl z-10">
               <div className="flex justify-between items-start gap-3">
                 <div className="min-w-0">
-                  <h3 className="text-base font-bold break-words">
-                    {familyModalVoter.name} — পরিবার
-                  </h3>
-                  <p className="text-xs text-emerald-200 mt-1">
-                    {areaMap[familyModalVoter.area_id] || "-"} • মোট {toBn(familyRelations.length)} জন
-                  </p>
+                  <h3 className="text-base font-bold break-words">{familyModalVoter.name} — পরিবার</h3>
+                  <p className="text-xs text-emerald-200 mt-1">{areaMap[familyModalVoter.area_id] || "-"} • মোট {toBn(familyRelations.length)} জন</p>
                 </div>
-                <button
-                  onClick={() => setFamilyModalVoter(null)}
-                  className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0"
-                >
-                  ✕
-                </button>
+                <button onClick={() => setFamilyModalVoter(null)} className="p-2 bg-white/15 hover:bg-white/25 rounded-lg text-white shrink-0">✕</button>
               </div>
-
-              {/* রঙিন লেজেন্ড */}
               <div className="flex flex-wrap gap-1.5 mt-3 text-[10px] font-semibold">
                 <span className="bg-emerald-600 text-white px-2 py-0.5 rounded-md">● আপন ভাই/বোন</span>
                 <span className="bg-blue-600 text-white px-2 py-0.5 rounded-md">● বাবা</span>
@@ -1118,39 +1410,25 @@ export default function DashboardPage() {
                 <span className="bg-teal-600 text-white px-2 py-0.5 rounded-md">● সন্তান</span>
               </div>
             </div>
-
             <div className="p-4 space-y-2">
               {familyRelations.length === 0 ? (
-                <p className="text-xs text-slate-500 text-center py-8">
-                  এই এলাকায় একই পরিবারের অন্য কেউ পাওয়া যায়নি
-                </p>
+                <p className="text-xs text-slate-500 text-center py-8">এই এলাকায় একই পরিবারের অন্য কেউ পাওয়া যায়নি</p>
               ) : (
                 familyRelations.map(({ voter: fm, relation }) => {
                   const st = relationStyle(relation);
                   return (
-                    <div
-                      key={fm.id}
-                      className="bg-white border border-slate-200 rounded-2xl p-3 flex justify-between items-center gap-3 shadow-sm hover:shadow-md transition-shadow"
-                    >
+                    <div key={fm.id} className="bg-white border border-slate-200 rounded-2xl p-3 flex justify-between items-center gap-3 shadow-sm hover:shadow-md transition-shadow">
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="text-sm font-bold text-slate-900 break-words">{fm.name}</p>
-                        </div>
+                        <p className="text-sm font-bold text-slate-900 break-words">{fm.name}</p>
                         <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                          <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${st.chip}`}>
-                            {st.label}
-                          </span>
+                          <span className={`text-[10px] px-2 py-0.5 rounded-md font-bold border ${st.chip}`}>{st.label}</span>
                           <span className="text-[10px] text-slate-500">
-                            {fm.gender === "male" ? "পুরুষ" : "মহিলা"} • ক্রমিক {toBn(fm.serial_no)}
+                            {fm.gender === "male" ? "পুরুষ" : "মহিলা"}
+                            {!isUser && ` • ক্রমিক ${toBn(fm.serial_no)}`}
                           </span>
                         </div>
                       </div>
-                      <button
-                        onClick={() => { setFamilyModalVoter(null); setSelectedVoter(fm); }}
-                        className="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shrink-0 font-semibold transition-colors"
-                      >
-                        দেখুন
-                      </button>
+                      <button onClick={() => { setFamilyModalVoter(null); openVoterCard(fm); }} className="text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg shrink-0 font-semibold transition-colors">দেখুন</button>
                     </div>
                   );
                 })
@@ -1159,6 +1437,50 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {dialog && <DialogModal dialog={dialog} onClose={() => setDialog(null)} />}
+
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm font-semibold">{toast}</div>
+      )}
+    </div>
+  );
+}
+
+function DialogModal({ dialog, onClose }: { dialog: DialogState; onClose: () => void }) {
+  const [value, setValue] = useState(dialog.defaultValue || "");
+  const styles: Record<string, { icon: string; grad: string; btn: string }> = {
+    info: { icon: "ℹ", grad: "from-sky-500 to-sky-700", btn: "bg-sky-600 hover:bg-sky-700" },
+    success: { icon: "✓", grad: "from-emerald-500 to-emerald-700", btn: "bg-emerald-600 hover:bg-emerald-700" },
+    warning: { icon: "⚠", grad: "from-amber-500 to-amber-600", btn: "bg-amber-600 hover:bg-amber-700" },
+    error: { icon: "✕", grad: "from-rose-500 to-rose-700", btn: "bg-rose-600 hover:bg-rose-700" },
+    danger: { icon: "⚠", grad: "from-rose-600 to-rose-800", btn: "bg-rose-600 hover:bg-rose-700" },
+  };
+  const v = styles[dialog.variant || "info"];
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
+      <div className="w-full max-w-sm bg-white rounded-3xl overflow-hidden shadow-2xl" onClick={e => e.stopPropagation()}>
+        <div className={`bg-gradient-to-br ${v.grad} text-white p-5`}>
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl font-bold">{v.icon}</div>
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-base">{dialog.title || (dialog.type === "confirm" ? "নিশ্চিত করুন" : dialog.type === "prompt" ? "তথ্য দিন" : "বার্তা")}</p>
+            </div>
+          </div>
+        </div>
+        <div className="p-5">
+          <p className="text-sm text-slate-700 leading-relaxed break-words whitespace-pre-line">{dialog.message}</p>
+          {dialog.type === "prompt" && (
+            <input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder={dialog.placeholder || "লিখুন..."} className="w-full mt-4 bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-600" />
+          )}
+          <div className="flex gap-2 mt-5">
+            {dialog.type !== "alert" && (
+              <button onClick={() => { onClose(); dialog.onCancel?.(); }} className="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">বাতিল</button>
+            )}
+            <button onClick={() => { onClose(); dialog.onOk?.(dialog.type === "prompt" ? value : undefined); }} className={`flex-1 py-2.5 rounded-xl text-white font-bold text-sm transition ${v.btn}`}>{dialog.type === "confirm" ? "হ্যাঁ" : "ঠিক আছে"}</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -1197,11 +1519,8 @@ function Donut({ given, remaining }: { given: number; remaining: number }) {
   return (
     <svg viewBox="0 0 90 90" className="w-24 h-24 shrink-0">
       <circle cx="45" cy="45" r={r} fill="none" stroke="#E2E8F0" strokeWidth="10" />
-      <circle cx="45" cy="45" r={r} fill="none" stroke="#059669" strokeWidth="10"
-        strokeDasharray={`${dash} ${c - dash}`} strokeLinecap="round" transform="rotate(-90 45 45)" />
-      <text x="45" y="48" textAnchor="middle" className="fill-slate-800" style={{ fontSize: "14px", fontWeight: 700 }}>
-        {Math.round(pct * 100)}%
-      </text>
+      <circle cx="45" cy="45" r={r} fill="none" stroke="#059669" strokeWidth="10" strokeDasharray={`${dash} ${c - dash}`} strokeLinecap="round" transform="rotate(-90 45 45)" />
+      <text x="45" y="48" textAnchor="middle" className="fill-slate-800" style={{ fontSize: "14px", fontWeight: 700 }}>{Math.round(pct * 100)}%</text>
     </svg>
   );
 }
