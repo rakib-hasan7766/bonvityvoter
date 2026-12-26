@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { parseVoterExcel, fuzzyScore, toBn, computeFamilies } from "@/lib/voter-utils";
@@ -43,9 +43,11 @@ export default function DashboardPage() {
   const [voters, setVoters] = useState<Voter[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const profileRef = useRef<any>(null);
+  const myAreaIdsRef = useRef<string[]>([]);
+
   const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests">("search");
 
-  // Search
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
   const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
@@ -57,7 +59,6 @@ export default function DashboardPage() {
   const [selectedVoter, setSelectedVoter] = useState<Voter | null>(null);
   const [familyModalId, setFamilyModalId] = useState<string | null>(null);
 
-  // Admin upload
   const [uploadAreaId, setUploadAreaId] = useState("");
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
   const [uploading, setUploading] = useState(false);
@@ -65,7 +66,6 @@ export default function DashboardPage() {
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
 
-  // Admin users/areas/requests
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [managerAreas, setManagerAreas] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -101,20 +101,48 @@ export default function DashboardPage() {
     [familyData]
   );
 
+  // ===== Paginated Load (fix 1000 row limit + manager area filter) =====
   const loadVoters = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
-    const { data, error } = await supabase
-      .from("voters")
-      .select(
-        "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id"
-      )
-      .eq("is_deleted", false)
-      .order("serial_no", { ascending: true });
 
-    if (!error && data) {
-      setVoters(data as Voter[]);
+    const onlyAreas =
+      profileRef.current?.role === "manager" ? myAreaIdsRef.current : null;
+
+    if (onlyAreas && onlyAreas.length === 0) {
+      setVoters([]);
+      if (!silent) setLoading(false);
+      return;
+    }
+
+    const PAGE = 1000;
+    let from = 0;
+    let all: Voter[] = [];
+
+    while (true) {
+      let query = supabase
+        .from("voters")
+        .select(
+          "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id"
+        )
+        .eq("is_deleted", false)
+        .order("serial_no", { ascending: true });
+
+      if (onlyAreas) {
+        query = query.in("area_id", onlyAreas);
+      }
+
+      const { data, error } = await query.range(from, from + PAGE - 1);
+
+      if (error || !data || data.length === 0) break;
+      all = [...all, ...(data as Voter[])];
+      if (data.length < PAGE) break;
+      from += PAGE;
+    }
+
+    if (all.length > 0) {
+      setVoters(all);
       try {
-        localStorage.setItem("bonbheti_voters_cache", JSON.stringify(data));
+        localStorage.setItem("bonbheti_voters_cache", JSON.stringify(all));
       } catch {}
     } else {
       try {
@@ -161,6 +189,7 @@ export default function DashboardPage() {
       if (!session?.user) { setLoading(false); return; }
 
       const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
+      profileRef.current = p;
       setProfile(p);
 
       const { data: areaList } = await supabase.from("areas").select("*").order("name");
@@ -172,7 +201,9 @@ export default function DashboardPage() {
           .from("manager_areas")
           .select("area_id")
           .eq("manager_id", session.user.id);
-        setMyAreaIds((ma || []).map((x: any) => x.area_id));
+        const ids = (ma || []).map((x: any) => x.area_id);
+        myAreaIdsRef.current = ids;
+        setMyAreaIds(ids);
       }
 
       await Promise.all([
@@ -201,7 +232,6 @@ export default function DashboardPage() {
     return areas.filter(a => myAreaIds.includes(a.id));
   }, [areas, isAdmin, myAreaIds]);
 
-  // Reset area filter if manager has no access to selected area
   useEffect(() => {
     if (areaFilter !== "all" && !visibleAreas.some(a => a.id === areaFilter)) {
       setAreaFilter("all");
@@ -424,7 +454,6 @@ export default function DashboardPage() {
     await Promise.all([loadAdminData(), loadVoters(true)]);
   }
 
-  // Stats
   const stats = useMemo(() => {
     const total = voters.length;
     const male = voters.filter(v => v.gender === "male").length;
@@ -469,7 +498,6 @@ export default function DashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
-      {/* Header */}
       <header className="sticky top-0 z-40 bg-emerald-900 text-white shadow">
         <div className="max-w-5xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -492,7 +520,6 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      {/* Tabs */}
       {canSearch && (
         <div className="bg-white border-b border-slate-200 sticky top-14 z-30">
           <div className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto">
@@ -522,7 +549,6 @@ export default function DashboardPage() {
       )}
 
       <main className="max-w-5xl mx-auto px-3 py-4">
-        {/* ================= SEARCH ================= */}
         {tab === "search" && canSearch && (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2 flex-wrap">
@@ -631,7 +657,6 @@ export default function DashboardPage() {
 
                     return (
                       <div key={v.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
-                        {/* Top row */}
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                             <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
@@ -685,12 +710,10 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Name */}
                         <button onClick={() => setSelectedVoter(v)} className="text-left w-full">
                           <p className="font-bold text-sm text-slate-900 break-words">{v.name}</p>
                         </button>
 
-                        {/* Slip given button */}
                         <button
                           onClick={() => toggleSlipGiven(v)}
                           className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border transition-colors ${
@@ -702,7 +725,6 @@ export default function DashboardPage() {
                           {v.slip_given ? "✓ স্লিপ দেওয়া হয়েছে" : "○ স্লিপ দেওয়া হয়েছে মার্ক করুন"}
                         </button>
 
-                        {/* Details */}
                         <div className="text-[11px] space-y-1 text-slate-600">
                           <p className="break-words"><span className="text-slate-400">পিতা/স্বামী:</span> {v.father_husband_name || "-"}</p>
                           <p className="break-words"><span className="text-slate-400">মাতা:</span> {v.mother_name || "-"}</p>
@@ -718,7 +740,6 @@ export default function DashboardPage() {
                           </div>
                         </div>
 
-                        {/* Family */}
                         <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg p-2 flex items-center justify-between gap-2">
                           <div className="min-w-0">
                             <p className="text-[11px] font-semibold text-emerald-800">
@@ -744,7 +765,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ================= STATS ================= */}
         {tab === "stats" && canSearch && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">পরিসংখ্যান ও অগ্রগতি</h1>
@@ -756,7 +776,6 @@ export default function DashboardPage() {
               <StatCard label="মোট পরিবার" value={toBn(stats.familyCount)} color="violet" />
             </div>
 
-            {/* Donut + Progress */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
               <h2 className="text-sm font-bold text-slate-900 mb-3">স্লিপ বিতরণ অগ্রগতি</h2>
               <div className="flex items-center gap-5 flex-wrap">
@@ -769,7 +788,6 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Area wise */}
             <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
               <h2 className="text-sm font-bold text-slate-900 mb-3">এলাকা ভিত্তিক ভোটার ও স্লিপ</h2>
               {stats.areaStats.length === 0 ? (
@@ -796,7 +814,6 @@ export default function DashboardPage() {
               )}
             </div>
 
-            {/* User activity (Admin) */}
             {isAdmin && (
               <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
                 <h2 className="text-sm font-bold text-slate-900 mb-3">কার কতজন স্লিপ দিয়েছে</h2>
@@ -822,7 +839,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ================= UPLOAD (Admin) ================= */}
         {tab === "upload" && isAdmin && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">এক্সেল আপলোড</h1>
@@ -899,7 +915,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ================= USERS & AREAS ================= */}
         {tab === "users" && isAdmin && (
           <div className="space-y-4">
             <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
@@ -955,7 +970,6 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* ================= REQUESTS ================= */}
         {tab === "requests" && isAdmin && (
           <div className="space-y-4">
             <h1 className="text-base font-bold text-slate-900">ডিলিট রিকোয়েস্ট</h1>
@@ -1001,7 +1015,6 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* ================= VOTER DETAIL MODAL ================= */}
       {selectedVoter && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
           <div className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[90vh] overflow-y-auto">
@@ -1094,7 +1107,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ================= FAMILY TREE MODAL ================= */}
       {familyModalId && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center">
           <div className="w-full max-w-lg bg-white rounded-t-2xl sm:rounded-2xl max-h-[85vh] overflow-y-auto">
