@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const DEFAULT: Record<string, string> = {
-  hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৫ • বনভেটি",
+  hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি",
   hero_title: "বনভেটির মানুষের পাশে, সদা সর্বদা",
   hero_subtitle:
     "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ বনভেটির জন্য।",
@@ -153,11 +153,10 @@ export default function Home() {
           password,
         });
         if (error) throw error;
-        setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে প্রবেশ করুন।");
-        setTimeout(() => {
-          setAuthModal(null);
-          setAuthMsg("");
-        }, 900);
+        setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+setTimeout(() => {
+  window.location.href = "/dashboard";
+}, 600);
       }
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
