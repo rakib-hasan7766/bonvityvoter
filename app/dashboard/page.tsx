@@ -688,7 +688,6 @@ export default function DashboardPage() {
     { value: "admin", label: "অ্যাডমিন", desc: "সম্পূর্ণ নিয়ন্ত্রণ" },
   ];
 
-  // ফ্যামিলি মডালের প্রতিটি কার্ড রেন্ডারার (রেফারেন্স স্ক্রিনশটের মতো)
   const renderFamilyCard = (v: Voter, relation: RelationType) => {
     const isTarget = relation === "নির্বাচিত ভোটার";
     const dobStr = formatDob(v.birth_date, showFullDob);
@@ -708,7 +707,6 @@ export default function DashboardPage() {
         onClick={() => openVoterCard(v)}
         className={`bg-white ${cardBorder} rounded-2xl p-3 shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.99] space-y-2`}
       >
-        {/* Top row */}
         <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
             {!isUser && (
@@ -758,10 +756,8 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Name */}
         <p className="font-bold text-sm text-slate-900 break-words">{v.name}</p>
 
-        {/* Slip given button */}
         {!isUser && (
           <button
             onClick={e => { e.stopPropagation(); toggleSlipGiven(v); }}
@@ -778,7 +774,6 @@ export default function DashboardPage() {
           </button>
         )}
 
-        {/* Info boxes */}
         <div className="space-y-1.5 text-[11px]">
           <div className="bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
             <p className="text-[9px] text-slate-400 font-semibold">পিতা / স্বামী</p>
@@ -1219,7 +1214,6 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* VOTER DETAIL MODAL */}
       {selectedVoter && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeModal}>
           <div className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
@@ -1285,11 +1279,9 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* FAMILY TREE MODAL — রেফারেন্স স্ক্রিনশট স্টাইল */}
       {familyModalVoter && (
         <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={closeModal}>
           <div className="w-full max-w-2xl bg-slate-100 rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200" onClick={e => e.stopPropagation()}>
-            {/* Header */}
             <div className="sticky top-0 bg-gradient-to-br from-emerald-900 to-emerald-950 text-white p-5 z-10">
               <div className="flex justify-between items-start gap-3">
                 <div className="min-w-0">
@@ -1305,7 +1297,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="p-3 sm:p-4 space-y-6">
-              {/* প্রজন্ম ১ */}
               {familyGen1.length > 0 && (
                 <section>
                   <div className="flex items-center gap-3 my-3">
@@ -1321,7 +1312,6 @@ export default function DashboardPage() {
                 </section>
               )}
 
-              {/* প্রজন্ম ২ */}
               {familyGen2.length > 0 && (
                 <section>
                   <div className="flex items-center gap-3 my-3">
@@ -1337,7 +1327,6 @@ export default function DashboardPage() {
                 </section>
               )}
 
-              {/* প্রজন্ম ৩ */}
               {familyGen3.length > 0 && (
                 <section>
                   <div className="flex items-center gap-3 my-3">
