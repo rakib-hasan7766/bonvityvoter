@@ -45,7 +45,7 @@ export function normalizeBn(text: string, stripTitles = true): string {
     .replace(/ঈ/g, "ই")
     .replace(/ূ/g, "ু")
     .replace(/ঊ/g, "উ")
-    .replace(/[শষছ]/g, "স")
+    .replace(/[শষ]/g, "স")
     .replace(/য/g, "জ")
     .replace(/ণ/g, "ন")
     .replace(/[ড়ঢ়]/g, "র")
@@ -73,7 +73,13 @@ export function normalizeBn(text: string, stripTitles = true): string {
 export function coreName(name: string): string {
   const norm = normalizeBn(name, true);
   if (!norm) return "";
-  return norm.replace(/^(মোছা|মো|মিস|মিসেস|শ্রী|শ্রীমতি)\s+/g, "").trim();
+  return norm
+    .replace(/^(মোছা|মো|মিস|মিসেস|শ্রী|শ্রীমতি)\s+/g, "")
+    .replace(
+      /\s+(বিবি|বেগম|খাতুন|আক্তার|আকতার|নেছা|বেওয়া|প্রাং|সরকার|ফকির|আকন্দ|মন্ডল|মোল্লা|সেখ|শেখ|মিয়া|সাকিদার|জায়দার|দপ্তরী|খা|খাঁ|শাহ|সা|মজদু)$/g,
+      ""
+    )
+    .trim();
 }
 
 function transliterateChar(ch: string): string {
@@ -429,14 +435,14 @@ export function parseVoterExcel(
 }
 
 export type RelationType =
-  | "বাবা"
-  | "মা"
-  | "নির্বাচিত ভোটার"
   | "আপন ভাই / বোন"
   | "সম্ভাব্য বোন / ভাই"
   | "সম্ভাব্য ভাই / বোন"
+  | "মা"
+  | "বাবা"
+  | "স্বামী / স্ত্রী"
   | "সন্তান"
-  | "স্বামী / স্ত্রী";
+  | "নির্বাচিত ভোটার";
 
 export interface FamilyVoter {
   id: string;
@@ -469,31 +475,6 @@ export function isSamePersonName(coreA: string, coreB: string): boolean {
   if (Math.abs(noSpaceA.length - noSpaceB.length) <= 1 && noSpaceA.length >= 5) {
     return levenshtein(noSpaceA, noSpaceB) <= 1;
   }
-  return false;
-}
-
-function isSameOrCloseParent(coreA: string, coreB: string, maxDist = 2): boolean {
-  if (!coreA || !coreB) return false;
-  if (isSamePersonName(coreA, coreB)) return true;
-
-  const aNoSpace = coreA.replace(/\s+/g, "");
-  const bNoSpace = coreB.replace(/\s+/g, "");
-  if (
-    aNoSpace.length >= 4 &&
-    bNoSpace.length >= 4 &&
-    Math.abs(aNoSpace.length - bNoSpace.length) <= maxDist &&
-    levenshtein(aNoSpace, bNoSpace) <= maxDist
-  ) {
-    return true;
-  }
-
-  const firstA = phonetic(coreA.split(/\s+/)[0] || "");
-  const firstB = phonetic(coreB.split(/\s+/)[0] || "");
-  if (firstA.length >= 3 && firstB.length >= 3) {
-    if (firstA === firstB) return true;
-    if (levenshtein(firstA, firstB) <= 1) return true;
-  }
-
   return false;
 }
 
@@ -549,15 +530,13 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
     const bBirthYear = extractBirthYear(b.birth_date);
 
     const fatherMatch = isSamePersonName(aCoreFather, bCoreFather);
-    const fatherClose = isSameOrCloseParent(aCoreFather, bCoreFather, 2);
     const motherMatch = isSamePersonName(aCoreMother, bCoreMother);
-    const motherClose = isSameOrCloseParent(aCoreMother, bCoreMother, 2);
     const yearDiff =
       aBirthYear !== null && bBirthYear !== null
         ? Math.abs(aBirthYear - bBirthYear)
         : null;
 
-    if ((fatherMatch || fatherClose) && (motherMatch || motherClose)) {
+    if (fatherMatch && motherMatch) {
       pushRel(b, "আপন ভাই / বোন");
       continue;
     }
