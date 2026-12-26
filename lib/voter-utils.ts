@@ -202,8 +202,21 @@ export function normalizeAddress(addr: string): string {
     .trim();
 }
 
+// ফ্যামিলি ম্যাচিংয়ের জন্য — উপাধি রাখে, শুধু মোঃ/মোছাঃ বাদ দেয়
 export function coreName(name: string): string {
-  return normalizeBn(name).replace(/[^অ-হৎ\s]/g, "").trim();
+  if (!name) return "";
+  let s = bnToEnDigits(String(name)).trim().toLowerCase();
+  s = s.replace(/(মোঃ|মোছাঃ|মোছা|মোসাঃ|মোহাম্মদ|মো\.|মোছা\.|মিস্টার|মিসেস|মৃতা|মৃত)/g, " ");
+  s = s
+    .replace(/আব্দুল|আবদুল|আব্দুর|আবদুর/g, "আবদুল")
+    .replace(/ইছাহাক|ইসহাক/g, "ইসহাক")
+    .replace(/রইছ|রইস|রইচ/g, "রইস")
+    .replace(/[ঈ]/g, "ই").replace(/[ী]/g, "ি")
+    .replace(/[ঊ]/g, "উ").replace(/[ূ]/g, "ু")
+    .replace(/[ষ]/g, "শ").replace(/[ণ]/g, "ন")
+    .replace(/[য]/g, "জ").replace(/[ড়]/g, "র")
+    .replace(/[ঢ়]/g, "ঢ").replace(/[ঁ]/g, "");
+  return s.replace(/[^অ-হৎa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export interface ParsedVoter {
@@ -311,6 +324,9 @@ export interface FamilyVoter {
   address_full?: string | null;
   ward_name?: string | null;
   family_id?: string | null;
+  birth_date?: string | null;
+  age?: number | null;
+  area_id?: string | null;
 }
 
 export function computeFamilies<T extends FamilyVoter>(voters: T[]) {
@@ -322,50 +338,116 @@ export function computeFamilies<T extends FamilyVoter>(voters: T[]) {
     if (ra !== rb) parent[rb] = ra;
   };
 
-  const byFatherMother = new Map<string, number>();
-  const byFatherWard = new Map<string, number>();
-  const byAddress = new Map<string, number>();
-  const byNameCore = new Map<string, number>();
-  const byDbFam = new Map<string, number>();
+  const getAge = (v: T): number | null => {
+    if (typeof v.age === "number" && v.age > 0) return v.age;
+    if (!v.birth_date) return null;
+    const en = bnToEnDigits(v.birth_date).replace(/[-.]/g, "/");
+    const parts = en.split("/").map(x => parseInt(x, 10));
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    let [d, m, y] = parts;
+    if (y < 100) y += 2000;
+    const dob = new Date(y, m - 1, d);
+    if (isNaN(dob.getTime())) return null;
+    const now = new Date();
+    let a = now.getFullYear() - dob.getFullYear();
+    const md = now.getMonth() - dob.getMonth();
+    if (md < 0 || (md === 0 && now.getDate() < dob.getDate())) a--;
+    return a > 0 && a < 120 ? a : null;
+  };
 
-  voters.forEach((v, i) => {
-    const f = coreName(v.father_husband_name || "");
-    const m = coreName(v.mother_name || "");
-    const w = (v.ward_name || "").trim();
-    const addr = normalizeAddress(v.address_full || "");
-    const dbFam = v.family_id && v.family_id !== "0" ? v.family_id : "";
-    const nameCore = coreName(v.name || "");
+  const ages = voters.map(getAge);
+  const fKeys = voters.map(v => coreName(v.father_husband_name || ""));
+  const mKeys = voters.map(v => coreName(v.mother_name || ""));
+  const nameKeys = voters.map(v => coreName(v.name || ""));
+  const wards = voters.map(v => (v.ward_name || "").trim());
 
-    if (nameCore && !byNameCore.has(nameCore)) byNameCore.set(nameCore, i);
+  // ১. সহোদর ভাই-বোন: বাবা ও মা দুজনেই হুবহু এক
+  const byParents = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    if (fKeys[i].length >= 2 && mKeys[i].length >= 2) {
+      const k = `${fKeys[i]}|${mKeys[i]}`;
+      if (byParents.has(k)) union(i, byParents.get(k)!);
+      else byParents.set(k, i);
+    }
+  }
 
-    if (dbFam) {
-      if (byDbFam.has(dbFam)) union(i, byDbFam.get(dbFam)!);
-      else byDbFam.set(dbFam, i);
+  const byName = new Map<string, number[]>();
+  for (let i = 0; i < n; i++) {
+    const nk = nameKeys[i];
+    if (nk.length >= 4) {
+      if (!byName.has(nk)) byName.set(nk, []);
+      byName.get(nk)!.push(i);
     }
-    if (f && m) {
-      const k = `${f}|${m}`;
-      if (byFatherMother.has(k)) union(i, byFatherMother.get(k)!);
-      else byFatherMother.set(k, i);
-    }
-    if (f && w) {
-      const k = `${f}|${w}`;
-      if (byFatherWard.has(k)) union(i, byFatherWard.get(k)!);
-      else byFatherWard.set(k, i);
-    }
-    if (addr && addr.length >= 8) {
-      if (byAddress.has(addr)) union(i, byAddress.get(addr)!);
-      else byAddress.set(addr, i);
-    }
-  });
+  }
 
-  // Cross-link: voter's father name = another voter's name
-  voters.forEach((v, i) => {
-    const f = coreName(v.father_husband_name || "");
-    if (f && byNameCore.has(f)) {
-      const j = byNameCore.get(f)!;
-      if (j !== i) union(i, j);
+  const sameWard = (i: number, j: number) => {
+    const wi = wards[i], wj = wards[j];
+    if (!wi || wi === "সাধারণ" || !wj || wj === "সাধারণ") return true;
+    return wi === wj;
+  };
+
+  // ২. সন্তান → বাবা / মা ম্যাচিং
+  for (let i = 0; i < n; i++) {
+    const childAge = ages[i];
+    const fk = fKeys[i];
+    if (fk.length >= 4 && byName.has(fk)) {
+      const candidates = byName.get(fk)!;
+      let best = -1;
+      for (const j of candidates) {
+        if (j === i) continue;
+        if (voters[j].gender !== "male") continue;
+        if (!sameWard(i, j)) continue;
+        if (childAge != null && ages[j] != null && ages[j]! < childAge + 12) continue;
+        if (best === -1 || (ages[j] != null && ages[best] != null && ages[j]! < ages[best]!)) best = j;
+      }
+      if (best !== -1) union(i, best);
+      else {
+        const eligible = candidates.filter(j =>
+          j !== i && sameWard(i, j) && (childAge == null || ages[j] == null || ages[j]! >= childAge + 12)
+        );
+        if (eligible.length === 1) union(i, eligible[0]);
+      }
     }
-  });
+
+    const mk = mKeys[i];
+    if (mk.length >= 4 && byName.has(mk)) {
+      const candidates = byName.get(mk)!;
+      let best = -1;
+      for (const j of candidates) {
+        if (j === i) continue;
+        if (voters[j].gender !== "female") continue;
+        if (!sameWard(i, j)) continue;
+        if (childAge != null && ages[j] != null && ages[j]! < childAge + 12) continue;
+        if (best === -1 || (ages[j] != null && ages[best] != null && ages[j]! < ages[best]!)) best = j;
+      }
+      if (best !== -1) union(i, best);
+    }
+
+    // বিবাহিত মহিলার D কলামে স্বামীর নাম থাকলে স্বামীর সাথে লিংক
+    if (voters[i].gender === "female" && fk.length >= 4 && byName.has(fk)) {
+      const candidates = byName.get(fk)!;
+      for (const j of candidates) {
+        if (j === i || voters[j].gender !== "male") continue;
+        if (!sameWard(i, j)) continue;
+        if (childAge != null && ages[j] != null) {
+          const diff = ages[j]! - childAge;
+          if (diff >= -2 && diff <= 15) union(i, j);
+        }
+      }
+    }
+  }
+
+  // ৩. সন্তানের মাধ্যমে বাবা ↔ মা লিংক
+  for (let i = 0; i < n; i++) {
+    const fk = fKeys[i], mk = mKeys[i];
+    if (fk.length >= 4 && mk.length >= 4 && byName.has(fk) && byName.has(mk)) {
+      const fathers = byName.get(fk)!.filter(j => j !== i && voters[j].gender === "male" && sameWard(i, j));
+      const mothers = byName.get(mk)!.filter(j => j !== i && voters[j].gender === "female" && sameWard(i, j));
+      if (fathers.length === 1 && mothers.length === 1) {
+        union(fathers[0], mothers[0]);
+      }
+    }
+  }
 
   const groupOf = new Map<string, string>();
   const groupMembers = new Map<string, T[]>();
