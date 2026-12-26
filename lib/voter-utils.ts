@@ -15,11 +15,13 @@ export function bnToEnDigits(str: string): string {
   return String(str).replace(/[০-৯]/g, m => map[m] || m);
 }
 
-export function normalizeBn(text: string): string {
+export function normalizeBn(text: string, stripTitles = true): string {
   if (!text) return "";
   let s = bnToEnDigits(String(text)).trim().toLowerCase();
-  s = s.replace(/(মোঃ|মোছাঃ|মোছা|মোসাঃ|মোহাম্মদ|মো\.|মোছা\.|মিস্টার|মিসেস)/g, " ");
-  s = s.replace(/(বিবি|বেগম|খাতুন|আক্তার|আখতার|প্রাং|প্রামাণিক|সরকার|ফকির|আকন্দ|মন্ডল|মণ্ডল|মোল্লা|সেখ|শেখ|মিয়া|মিয়া|সাকিদার|খন্দকার|জায়দার|সরদার|মীর|কাজী|চৌধুরী)/g, " ");
+  if (stripTitles) {
+    s = s.replace(/(মোঃ|মোছাঃ|মোছা|মোসাঃ|মোহাম্মদ|মো\.|মোছা\.|মিস্টার|মিসেস|মৃতা|মৃত)/g, " ");
+    s = s.replace(/(বিবি|বেগম|খাতুন|আক্তার|আখতার|প্রাং|প্রামাণিক|সরকার|ফকির|আকন্দ|মন্ডল|মণ্ডল|মোল্লা|সেখ|শেখ|মিয়া|মিয়া|সাকিদার|খন্দকার|জায়দার|সরদার|মীর|কাজী|চৌধুরী)/g, " ");
+  }
   s = s
     .replace(/আব্দুল|আবদুল|আব্দুর|আবদুর/g, "আবদুল")
     .replace(/ইছাহাক|ইসহাক/g, "ইসহাক")
@@ -27,8 +29,7 @@ export function normalizeBn(text: string): string {
     .replace(/মোখলেছার|মোখলেছুর/g, "মোখলেছুর")
     .replace(/আমেনা|আমিনা/g, "আমেনা")
     .replace(/ছালেহা|সালেহা/g, "সালেহা")
-    .replace(/আছমা|আসমা/g, "আসমা");
-  s = s
+    .replace(/আছমা|আসমা/g, "আসমা")
     .replace(/[ঈ]/g, "ই").replace(/[ী]/g, "ি")
     .replace(/[ঊ]/g, "উ").replace(/[ূ]/g, "ু")
     .replace(/[ষ]/g, "শ").replace(/[ণ]/g, "ন")
@@ -37,7 +38,7 @@ export function normalizeBn(text: string): string {
   return s.replace(/[^অ-হৎa-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function transliterateBn(ch: string): string {
+function transliterateChar(ch: string): string {
   const map: Record<string, string> = {
     "ক":"k","খ":"k","গ":"g","ঘ":"g","ঙ":"ng",
     "চ":"c","ছ":"c","জ":"j","ঝ":"j","ঞ":"n",
@@ -49,28 +50,25 @@ function transliterateBn(ch: string): string {
     "া":"a","ি":"i","ী":"i","ু":"u","ূ":"u","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou","ং":"ng","ঃ":"","্":"",
     "ড়":"r","ঢ়":"r","য়":"y","ৎ":"t",
   };
-  return map[ch] ?? ch;
+  return map[ch] ?? (/[a-z0-9]/.test(ch) ? ch : " ");
 }
 
 export function phonetic(text: string): string {
   if (!text) return "";
-  const s = normalizeBn(text);
+  const s = normalizeBn(text, false);
   let out = "";
-  for (const ch of s) out += transliterateBn(ch);
-  out = out
-    .toLowerCase()
-    .replace(/z/g, "j")
-    .replace(/x/g, "ks")
-    .replace(/q/g, "k")
-    .replace(/c(?!h)/g, "k")
-    .replace(/ch/g, "c")
-    .replace(/ph/g, "f")
-    .replace(/bh/g, "v")
-    .replace(/sh/g, "s")
-    .replace(/w/g, "v");
-  out = out.replace(/[aeiou]{2,}/g, m => m[0]);
-  out = out.replace(/([^aeiou\s])\1+/g, "$1");
-  return out.replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
+  for (const ch of s) out += transliterateChar(ch);
+  out = out.toLowerCase()
+    .replace(/z/g, "j").replace(/x/g, "ks").replace(/q/g, "k")
+    .replace(/c(?!h)/g, "k").replace(/ch/g, "c")
+    .replace(/ph/g, "f").replace(/bh/g, "v").replace(/sh/g, "s").replace(/w/g, "v")
+    .replace(/([a-z])\1+/g, "$1");
+  return out.replace(/\s+/g, " ").trim();
+}
+
+export function consonantSkeleton(text: string): string {
+  const ph = phonetic(text);
+  return ph.split(/\s+/).map(w => w.replace(/[aeiou]/g, "")).filter(Boolean).join(" ").trim();
 }
 
 export function levenshtein(a: string, b: string): number {
@@ -89,90 +87,95 @@ export function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
-/**
- * Strict match — শুধু সত্যিকারের মিলে স্কোর দেয়, ভুয়া মিল বাদ।
- * Return: 0 (no match) বা 70-100 (match score)
- */
-export function strictMatch(query: string, target: string): number {
+export function fuzzyScore(query: string, target?: string | null): number {
   if (!query || !target) return 0;
+  const qRaw = String(query).trim();
+  const tRaw = String(target).trim();
+  if (!qRaw || !tRaw) return 0;
 
-  const qNum = bnToEnDigits(query).replace(/[^0-9]/g, "");
-  const tNum = bnToEnDigits(target).replace(/[^0-9]/g, "");
-  // Number-only query: serial match
-  if (qNum && /^\d+$/.test(bnToEnDigits(query).trim())) {
-    if (!tNum) return 0;
-    const qPad = qNum.padStart(3, "0");
-    const tPad = tNum.padStart(3, "0");
+  const qEn = bnToEnDigits(qRaw);
+  const qDigits = qEn.replace(/[^0-9]/g, "");
+  const digitsOnly = /^[0-9\s]+$/.test(qEn.trim()) && qDigits.length > 0;
+  if (digitsOnly) {
+    const tDigits = bnToEnDigits(tRaw).replace(/[^0-9]/g, "");
+    if (!tDigits) return 0;
+    const qPad = qDigits.padStart(3, "0");
+    const tPad = tDigits.padStart(3, "0");
     if (qPad === tPad) return 100;
+    if (tPad.startsWith(qPad) || tPad.endsWith(qPad)) return 88;
     return 0;
   }
 
-  const qNorm = normalizeBn(query);
-  const tNorm = normalizeBn(target);
+  if (qRaw.length < 2) return 0;
 
-  // Query-তে শুধু উপাধি/প্রিফিক্স থাকলে fallback: raw substring
-  if (!qNorm) {
-    const qRaw = query.trim().toLowerCase();
-    const tRaw = target.toLowerCase();
-    if (qRaw.length >= 2 && tRaw.includes(qRaw)) return 70;
-    return 0;
-  }
+  const qNorm = normalizeBn(qRaw);
+  const tNorm = normalizeBn(tRaw);
+  if (!tNorm) return 0;
 
-  // Direct normalized match
-  if (tNorm === qNorm) return 100;
-  if (tNorm.startsWith(qNorm + " ")) return 95;
-  if (tNorm.endsWith(" " + qNorm)) return 92;
-  if (qNorm.length >= 4 && tNorm.includes(" " + qNorm + " ")) return 88;
+  if (qNorm) {
+    if (tNorm === qNorm) return 100;
+    if (tNorm.startsWith(qNorm + " ")) return 96;
+    if (tNorm.endsWith(" " + qNorm)) return 93;
+    if (qNorm.length >= 3 && tNorm.includes(qNorm)) return 88;
 
-  // Token-based (strict)
-  const qTokens = qNorm.split(/\s+/).filter(t => t.length >= 2);
-  const tTokens = tNorm.split(/\s+/).filter(Boolean);
-  if (qTokens.length && tTokens.length) {
-    let allMatch = true;
-    let total = 0;
-    for (const qt of qTokens) {
-      let best = 0;
-      for (const tt of tTokens) {
-        if (tt === qt) { best = 100; break; }
-        if (qt.length >= 3 && tt.startsWith(qt)) best = Math.max(best, 85);
-        if (tt.length >= 3 && qt.startsWith(tt) && tt.length === qt.length - 1) best = Math.max(best, 72);
-        // Levenshtein শুধু লম্বা শব্দে (৫+ অক্ষর)
-        if (qt.length >= 5) {
-          const d = levenshtein(qt, tt);
-          if (d <= 1) best = Math.max(best, 78);
-        }
-      }
-      if (best === 0) { allMatch = false; break; }
-      total += best;
-    }
-    if (allMatch) return Math.round(total / qTokens.length);
-  }
-
-  // Phonetic (Banglish ↔ Bangla)
-  const qPh = phonetic(query);
-  const tPh = phonetic(target);
-  if (qPh && tPh) {
-    if (tPh === qPh) return 90;
-    if (qPh.length >= 3 && tPh.startsWith(qPh + " ")) return 84;
-    if (qPh.length >= 4 && tPh.includes(" " + qPh)) return 78;
-
-    const qPhT = qPh.split(/\s+/).filter(t => t.length >= 3);
-    const tPhT = tPh.split(/\s+/).filter(Boolean);
-    if (qPhT.length && tPhT.length) {
-      let allMatch = true;
-      for (const qt of qPhT) {
-        const found = tPhT.some(tt => {
-          if (tt === qt) return true;
-          if (tt.startsWith(qt)) return true;
-          if (qt.length >= 5) {
+    const qTokens = qNorm.split(/\s+/).filter(Boolean);
+    const tTokens = tNorm.split(/\s+/).filter(Boolean);
+    if (qTokens.length && tTokens.length) {
+      let matched = 0, sum = 0;
+      for (const qt of qTokens) {
+        let best = 0;
+        for (const tt of tTokens) {
+          if (tt === qt) { best = 100; break; }
+          if (tt.startsWith(qt) && qt.length >= 2) best = Math.max(best, 88);
+          if (qt.startsWith(tt) && tt.length >= 3 && qt.length - tt.length <= 2) best = Math.max(best, 80);
+          if (qt.length >= 4 && tt.length >= 4) {
             const d = levenshtein(qt, tt);
-            return d <= 1;
+            if (d <= 1) best = Math.max(best, 82);
+            else if (qt.length >= 6 && d <= 2) best = Math.max(best, 70);
           }
-          return false;
-        });
-        if (!found) { allMatch = false; break; }
+        }
+        if (best > 0) { matched++; sum += best; }
       }
-      if (allMatch) return 72;
+      if (qTokens.length > 0 && matched === qTokens.length) return Math.round(sum / qTokens.length);
+      if (qTokens.length >= 2 && matched >= Math.ceil(qTokens.length / 2)) return Math.round((sum / qTokens.length) * 0.85);
+    }
+  }
+
+  const qPh = phonetic(qRaw);
+  const tPh = phonetic(tRaw);
+  if (qPh && tPh) {
+    if (tPh === qPh) return 95;
+    if (qPh.length >= 3 && tPh.startsWith(qPh)) return 90;
+    if (qPh.length >= 4 && tPh.includes(qPh)) return 84;
+    const qT = qPh.split(/\s+/).filter(t => t.length >= 2);
+    const tT = tPh.split(/\s+/).filter(Boolean);
+    if (qT.length && tT.length) {
+      let all = true, total = 0;
+      for (const qt of qT) {
+        let best = 0;
+        for (const tt of tT) {
+          if (tt === qt) { best = 100; break; }
+          if (tt.startsWith(qt) && qt.length >= 3) best = Math.max(best, 92);
+          if (qt.startsWith(tt) && tt.length >= 3) best = Math.max(best, 85);
+          if (qt.length >= 5 && levenshtein(qt, tt) <= 1) best = Math.max(best, 82);
+        }
+        if (!best) { all = false; break; }
+        total += best;
+      }
+      if (all) return Math.round(total / qT.length);
+    }
+  }
+
+  const qSk = consonantSkeleton(qRaw);
+  const tSk = consonantSkeleton(tRaw);
+  if (qSk && tSk) {
+    const a = qSk.replace(/\s+/g, "");
+    const b = tSk.replace(/\s+/g, "");
+    if (a && b) {
+      if (a === b) return 92;
+      if (a.length >= 3 && (b.startsWith(a) || b.includes(a))) return 86;
+      if (a.length >= 4 && levenshtein(a, b) <= 1) return 78;
+      if (a.length >= 7 && levenshtein(a, b) <= 2) return 70;
     }
   }
 
@@ -181,8 +184,9 @@ export function strictMatch(query: string, target: string): number {
 
 export function extractWard(address: string): string {
   if (!address) return "সাধারণ";
-  const wards = ["উত্তর", "দক্ষিণ", "মধ্য", "মাদ্রাসা", "পশ্চিম", "সুলতান"];
-  for (const w of wards) if (address.includes(w)) return w;
+  for (const w of ["উত্তর", "দক্ষিণ", "মধ্য", "মাদ্রাসা", "পশ্চিম", "সুলতান"]) {
+    if (address.includes(w)) return w;
+  }
   return "সাধারণ";
 }
 
@@ -269,7 +273,6 @@ export function parseVoterExcel(
           const occ = String(r[5] ?? "").trim();
           const birth = String(r[6] ?? "").trim();
           const addr = normalizeAddress(String(r[7] ?? "").trim());
-
           const familyKey = `${coreName(father)}|${coreName(mother)}`;
 
           voters.push({
@@ -299,55 +302,83 @@ export function parseVoterExcel(
   });
 }
 
-export function refineFamilyIds(voters: any[]): any[] {
-  const selfMap = new Map<string, string>();
-  for (const v of voters) {
-    const core = coreName(v.name);
-    if (core && v.family_id && !selfMap.has(core)) selfMap.set(core, v.family_id);
-  }
-  return voters.map(v => {
-    const fCore = coreName(v.father_husband_name);
-    if (fCore && selfMap.has(fCore)) return { ...v, family_id: selfMap.get(fCore)! };
-    return v;
-  });
+export interface FamilyVoter {
+  id: string;
+  name: string;
+  gender: string;
+  father_husband_name?: string | null;
+  mother_name?: string | null;
+  address_full?: string | null;
+  ward_name?: string | null;
+  family_id?: string | null;
 }
 
-export function printVoterSlip(voter: any, size: "58mm" | "80mm" | "A4") {
-  const w = window.open("", "_blank", "width=420,height=640");
-  if (!w) return;
-  const html = `<!DOCTYPE html>
-<html lang="bn"><head><meta charset="UTF-8" /><title>ভোটার স্লিপ</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
-<style>
-@page { size: ${size === "A4" ? "A4" : `${size} auto`}; margin: ${size === "A4" ? "12mm" : "2mm"}; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Hind Siliguri', sans-serif; color: #0f172a; background: #fff; }
-.slip { width: ${size === "58mm" ? "54mm" : size === "80mm" ? "76mm" : "170mm"}; margin: 0 auto; padding: ${size === "A4" ? "18px" : "6px"}; border: ${size === "A4" ? "2px solid #059669" : "1px dashed #64748b"}; border-radius: ${size === "A4" ? "10px" : "4px"}; }
-.head { text-align: center; border-bottom: 1px dashed #64748b; padding-bottom: 5px; margin-bottom: 6px; }
-.head h1 { font-size: ${size === "A4" ? "18px" : "12px"}; color: #047857; }
-.head p { font-size: ${size === "A4" ? "12px" : "9px"}; color: #475569; }
-.row { display: flex; justify-content: space-between; font-size: ${size === "A4" ? "14px" : "10px"}; padding: 2px 0; border-bottom: 1px dotted #e2e8f0; }
-.row span:first-child { color: #64748b; }
-.row span:last-child { font-weight: 700; text-align: right; max-width: 65%; }
-.serial { font-size: ${size === "A4" ? "22px" : "15px"}; font-weight: 800; color: #059669; text-align: center; margin: 4px 0; }
-.foot { text-align: center; margin-top: 6px; padding-top: 5px; border-top: 1px dashed #64748b; }
-.foot p { font-size: ${size === "A4" ? "12px" : "9px"}; font-weight: 700; }
-.foot small { font-size: ${size === "A4" ? "11px" : "8px"}; color: #475569; }
-</style></head><body>
-<div class="slip">
-  <div class="head"><h1>বনভেটি ইউনিয়ন পরিষদ নির্বাচন ২০২৫</h1><p>প্রার্থী: মোঃ আব্দুল করিম • মেম্বার</p></div>
-  <div class="serial">ক্রমিক নং: ${toBn(voter.serial_no || "")}</div>
-  <div class="row"><span>নাম</span><span>${voter.name || ""}</span></div>
-  <div class="row"><span>পিতা/স্বামী</span><span>${voter.father_husband_name || ""}</span></div>
-  <div class="row"><span>মাতা</span><span>${voter.mother_name || ""}</span></div>
-  <div class="row"><span>পেশা</span><span>${voter.occupation || "-"}</span></div>
-  <div class="row"><span>জন্ম তারিখ</span><span>${voter.birth_date || "-"}</span></div>
-  <div class="row"><span>পাড়া</span><span>${voter.ward_name || "-"}</span></div>
-  <div class="row"><span>ঠিকানা</span><span>${voter.address_full || ""}</span></div>
-  <div class="foot"><p>আপনার মূল্যবান ভোট দিন</p><small>তারিখ: ০১/০১/২০২৫ • সকাল ৮টা - বিকাল ৪টা</small></div>
-</div>
-<script>window.onload = () => window.print();</script>
-</body></html>`;
-  w.document.write(html);
-  w.document.close();
+export function computeFamilies<T extends FamilyVoter>(voters: T[]) {
+  const n = voters.length;
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
+  const union = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const byFatherMother = new Map<string, number>();
+  const byFatherWard = new Map<string, number>();
+  const byAddress = new Map<string, number>();
+  const byNameCore = new Map<string, number>();
+  const byDbFam = new Map<string, number>();
+
+  voters.forEach((v, i) => {
+    const f = coreName(v.father_husband_name || "");
+    const m = coreName(v.mother_name || "");
+    const w = (v.ward_name || "").trim();
+    const addr = normalizeAddress(v.address_full || "");
+    const dbFam = v.family_id && v.family_id !== "0" ? v.family_id : "";
+    const nameCore = coreName(v.name || "");
+
+    if (nameCore && !byNameCore.has(nameCore)) byNameCore.set(nameCore, i);
+
+    if (dbFam) {
+      if (byDbFam.has(dbFam)) union(i, byDbFam.get(dbFam)!);
+      else byDbFam.set(dbFam, i);
+    }
+    if (f && m) {
+      const k = `${f}|${m}`;
+      if (byFatherMother.has(k)) union(i, byFatherMother.get(k)!);
+      else byFatherMother.set(k, i);
+    }
+    if (f && w) {
+      const k = `${f}|${w}`;
+      if (byFatherWard.has(k)) union(i, byFatherWard.get(k)!);
+      else byFatherWard.set(k, i);
+    }
+    if (addr && addr.length >= 8) {
+      if (byAddress.has(addr)) union(i, byAddress.get(addr)!);
+      else byAddress.set(addr, i);
+    }
+  });
+
+  // Cross-link: voter's father name = another voter's name
+  voters.forEach((v, i) => {
+    const f = coreName(v.father_husband_name || "");
+    if (f && byNameCore.has(f)) {
+      const j = byNameCore.get(f)!;
+      if (j !== i) union(i, j);
+    }
+  });
+
+  const groupOf = new Map<string, string>();
+  const groupMembers = new Map<string, T[]>();
+  const rootId = new Map<number, string>();
+
+  voters.forEach((v, i) => {
+    const r = find(i);
+    if (!rootId.has(r)) rootId.set(r, `fam_${r}`);
+    const gid = rootId.get(r)!;
+    groupOf.set(v.id, gid);
+    if (!groupMembers.has(gid)) groupMembers.set(gid, []);
+    groupMembers.get(gid)!.push(v);
+  });
+
+  return { groupOf, groupMembers };
 }
