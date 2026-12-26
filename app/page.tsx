@@ -23,6 +23,27 @@ const DEFAULT: Record<string, string> = {
     "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 };
 
+/* Campaign Brand Emblem SVG */
+function BrandMark() {
+  return (
+    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 flex items-center justify-center shadow-md shadow-emerald-600/40 ring-1 ring-emerald-400/40 shrink-0">
+      <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none">
+        {/* Rising sun rays */}
+        <circle cx="16" cy="16" r="11" stroke="#FDE68A" strokeWidth="1.4" strokeDasharray="2 2.5" opacity="0.7" />
+        {/* Shield / ballot */}
+        <path
+          d="M16 5 L25 9 V16 C25 21.5 16 26 16 26 C16 26 7 21.5 7 16 V9 L16 5 Z"
+          fill="#022C22"
+          stroke="#6EE7B7"
+          strokeWidth="1.4"
+        />
+        {/* Vote check */}
+        <path d="M11.5 15.5 L14.8 19 L21 12.2" stroke="#FBBF24" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </div>
+  );
+}
+
 function Counter({ target }: { target: number }) {
   const [val, setVal] = useState(0);
   const ref = useRef<HTMLSpanElement>(null);
@@ -37,7 +58,7 @@ function Counter({ target }: { target: number }) {
           if (e.isIntersecting && !started) {
             started = true;
             let cur = 0;
-            const step = Math.max(1, Math.ceil(target / 40));
+            const step = Math.max(1, Math.ceil(target / 35));
             const timer = setInterval(() => {
               cur += step;
               if (cur >= target) {
@@ -59,10 +80,7 @@ function Counter({ target }: { target: number }) {
   const bn = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
   return (
     <span ref={ref}>
-      {String(val)
-        .split("")
-        .map((d) => bn[+d])
-        .join("")}
+      {String(val).split("").map((d) => bn[+d]).join("")}
     </span>
   );
 }
@@ -71,6 +89,14 @@ export default function Home() {
   const [c, setC] = useState<Record<string, string>>(DEFAULT);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
+
+  // Auth Form states
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [authMsg, setAuthMsg] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -86,7 +112,7 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onScroll = () => setScrolled(window.scrollY > 20);
     window.addEventListener("scroll", onScroll, { passive: true });
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
@@ -102,11 +128,43 @@ export default function Home() {
           }
         });
       },
-      { threshold: 0.1 }
+      { threshold: 0.08 }
     );
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [c]);
+
+  const handleAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthLoading(true);
+    setAuthMsg("");
+    try {
+      if (authModal === "register") {
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { name: fullName } },
+        });
+        if (error) throw error;
+        setAuthMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল ভেরিফাই করুন অথবা লগইন করুন।");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে প্রবেশ করুন।");
+        setTimeout(() => {
+          setAuthModal(null);
+          setAuthMsg("");
+        }, 900);
+      }
+    } catch (err: any) {
+      setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const renderTitle = (text: string) => {
     const parts = text.split("পাশে");
@@ -163,99 +221,262 @@ export default function Home() {
 
   return (
     <main className="bg-[#050A14] text-white overflow-x-hidden selection:bg-emerald-500/30">
-      {/* ================= NAVBAR (Transparent -> Frosted Glass on Scroll) ================= */}
+      {/* ================= NAVBAR (Compact photo + Brand Mark + Floating Mobile Menu) ================= */}
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${
-          scrolled ? "nav-glass py-0" : "bg-transparent py-1"
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${
+          scrolled || menuOpen ? "nav-solid" : "bg-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+          {/* Left: Small Photo + Emblem + Compact Name */}
           <a href="#" className="flex items-center gap-2.5 group">
-            <div className="relative w-9 h-9 bg-gradient-to-br from-emerald-500 to-emerald-700 rounded-xl flex items-center justify-center text-white font-extrabold text-lg shadow-lg shadow-emerald-500/30 group-hover:scale-105 transition-transform">
-              ক
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-400 rounded-full animate-pulse border-2 border-[#050A14]" />
+            <div className="relative">
+              <img
+                src={c.hero_image}
+                alt="প্রার্থী"
+                className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-400/80 shadow-md"
+              />
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-[#050A14]" />
             </div>
             <div className="leading-tight">
-              <p className="font-bold text-[15px] tracking-tight text-white">
+              <p className="font-bold text-[13px] sm:text-sm tracking-tight text-white">
                 মোঃ আব্দুল করিম
               </p>
-              <p className="text-[10px] text-emerald-300/80 font-medium">
+              <p className="text-[9px] sm:text-[10px] text-emerald-300/90 font-medium">
                 বনভেটি ইউনিয়ন • ২০২৫
               </p>
             </div>
+            <div className="hidden sm:block ml-1">
+              <BrandMark />
+            </div>
           </a>
 
-          <nav className="hidden md:flex items-center gap-1.5 text-sm font-medium">
-            <a href="#" className="nav-link active px-3.5 py-2 text-emerald-300">
+          {/* Desktop Nav */}
+          <nav className="hidden md:flex items-center gap-1 text-[13px] font-medium">
+            <a href="#" className="nav-link active px-3 py-1.5 text-emerald-300">
               হোম
             </a>
-            <a href="#about" className="nav-link px-3.5 py-2 text-slate-300 hover:text-white">
-              পরিচয়
+            <a href="#story" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
+              আমার গল্প
             </a>
-            <a href="#plan" className="nav-link px-3.5 py-2 text-slate-300 hover:text-white">
+            <a href="#plan" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
               পরিকল্পনা
             </a>
-            <a href="#gallery" className="nav-link px-3.5 py-2 text-slate-300 hover:text-white">
+            <a href="#gallery" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
               গ্যালারি
             </a>
+            <button
+              onClick={() => setAuthModal("login")}
+              className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold"
+            >
+              লগইন / রেজিস্টার
+            </button>
             <a
               href="#opinion"
-              className="ml-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-emerald-600/30 transition-all hover:scale-[1.02]"
+              className="ml-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-4 py-2 rounded-xl font-bold shadow-lg shadow-emerald-600/25 transition-all"
             >
               মতামত দিন
             </a>
           </nav>
 
-          <button
-            onClick={() => setMenuOpen(!menuOpen)}
-            className="md:hidden w-10 h-10 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/10 transition-colors"
-            aria-label="Menu"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
-              {menuOpen ? (
-                <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
-              ) : (
-                <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
-              )}
-            </svg>
-          </button>
-        </div>
-
-        {/* Mobile Animated Drawer */}
-        <div
-          className={`md:hidden overflow-hidden transition-all duration-300 ${
-            menuOpen ? "max-h-80 opacity-100 border-t border-white/10" : "max-h-0 opacity-0"
-          } bg-[#050A14]/95 backdrop-blur-2xl px-4`}
-        >
-          <div className="py-4 space-y-1 text-sm font-medium">
-            <a href="#" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 font-bold">
-              হোম
-            </a>
-            <a href="#about" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">
-              পরিচয়
-            </a>
-            <a href="#plan" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">
-              পরিকল্পনা
-            </a>
-            <a href="#gallery" onClick={() => setMenuOpen(false)} className="block px-4 py-2.5 rounded-xl text-slate-300 hover:bg-white/5">
-              গ্যালারি
-            </a>
-            <a href="#opinion" onClick={() => setMenuOpen(false)} className="block px-4 py-3 rounded-xl bg-emerald-600 text-white font-bold text-center mt-2">
-              মতামত দিন
-            </a>
+          {/* Mobile Menu Toggle */}
+          <div className="flex items-center gap-2 md:hidden">
+            <button
+              onClick={() => setAuthModal("login")}
+              className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
+            >
+              লগইন
+            </button>
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform"
+              aria-label="Menu"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+                {menuOpen ? (
+                  <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
+                ) : (
+                  <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+                )}
+              </svg>
+            </button>
           </div>
         </div>
+
+        {/* Mobile Floating Dropdown Card Menu (Not full-width block) */}
+        {menuOpen && (
+          <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-[#0B1426] border border-white/12 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
+            <a
+              href="#"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 font-bold"
+            >
+              <span>🏠</span> হোম
+            </a>
+            <a
+              href="#story"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+            >
+              <span>📖</span> আমার গল্প
+            </a>
+            <a
+              href="#plan"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+            >
+              <span>📋</span> পরিকল্পনা
+            </a>
+            <a
+              href="#gallery"
+              onClick={() => setMenuOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+            >
+              <span>🖼️</span> গ্যালারি
+            </a>
+            <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  setAuthModal("register");
+                }}
+                className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold"
+              >
+                নতুন রেজিস্ট্রেশন
+              </button>
+              <a
+                href="#opinion"
+                onClick={() => setMenuOpen(false)}
+                className="block text-center w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-xs"
+              >
+                মতামত দিন
+              </a>
+            </div>
+          </div>
+        )}
       </header>
 
-      {/* ================= HERO ================= */}
-      <section className="relative min-h-[96vh] flex items-center overflow-hidden pt-20">
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute top-[-12%] right-[-8%] w-[460px] h-[460px] bg-emerald-500/20 rounded-full blur-[130px] orb" />
-          <div className="absolute bottom-[-15%] left-[-8%] w-[420px] h-[420px] bg-amber-500/15 rounded-full blur-[130px] orb orb-2" />
-          <div className="absolute top-[28%] left-[32%] w-[280px] h-[280px] bg-emerald-400/10 rounded-full blur-[110px] orb orb-3" />
+      {/* ================= AUTH MODAL (Login / Register) ================= */}
+      {authModal && (
+        <div className="fixed inset-0 z-[100] bg-black/75 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#0B1426] border border-white/15 p-6 shadow-2xl relative">
+            <button
+              onClick={() => {
+                setAuthModal(null);
+                setAuthMsg("");
+              }}
+              className="absolute top-4 right-4 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 hover:text-white"
+            >
+              ✕
+            </button>
+
+            <div className="flex items-center gap-2 mb-4">
+              <BrandMark />
+              <div>
+                <h3 className="font-bold text-base">
+                  {authModal === "login" ? "লগইন করুন" : "নতুন অ্যাকাউন্ট"}
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  ভোটার ডাটাবেজ ও ম্যানেজার পোর্টাল
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleAuth} className="space-y-3">
+              {authModal === "register" && (
+                <div>
+                  <label className="text-[11px] text-slate-400">পুরো নাম</label>
+                  <input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
+                    placeholder="আপনার নাম"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="text-[11px] text-slate-400">ইমেইল</label>
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
+                  placeholder="you@example.com"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-slate-400">পাসওয়ার্ড</label>
+                <input
+                  required
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
+                  placeholder="••••••••"
+                />
+              </div>
+
+              {authMsg && (
+                <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-2">
+                  {authMsg}
+                </p>
+              )}
+
+              <button
+                disabled={authLoading}
+                type="submit"
+                className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 py-2.5 rounded-xl font-bold text-xs text-white shadow-lg shadow-emerald-600/30"
+              >
+                {authLoading
+                  ? "অপেক্ষা করুন..."
+                  : authModal === "login"
+                  ? "প্রবেশ করুন"
+                  : "রেজিস্টার করুন"}
+              </button>
+            </form>
+
+            <p className="text-[11px] text-slate-400 text-center mt-4">
+              {authModal === "login" ? (
+                <>
+                  অ্যাকাউন্ট নেই?{" "}
+                  <button
+                    onClick={() => {
+                      setAuthModal("register");
+                      setAuthMsg("");
+                    }}
+                    className="text-emerald-400 font-bold"
+                  >
+                    রেজিস্টার করুন
+                  </button>
+                </>
+              ) : (
+                <>
+                  অ্যাকাউন্ট আছে?{" "}
+                  <button
+                    onClick={() => {
+                      setAuthModal("login");
+                      setAuthMsg("");
+                    }}
+                    className="text-emerald-400 font-bold"
+                  >
+                    লগইন করুন
+                  </button>
+                </>
+              )}
+            </p>
+          </div>
         </div>
+      )}
+
+      {/* ================= HERO ================= */}
+      <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
+        {/* Lightweight static radial glows (zero lag) */}
+        <div className="absolute top-[-80px] right-[-60px] w-[340px] h-[340px] rounded-full hero-glow-1 pointer-events-none" />
+        <div className="absolute bottom-[-80px] left-[-60px] w-[320px] h-[320px] rounded-full hero-glow-2 pointer-events-none" />
         <div
-          className="absolute inset-0 opacity-[0.035] pointer-events-none"
+          className="absolute inset-0 opacity-[0.03] pointer-events-none"
           style={{
             backgroundImage:
               "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
@@ -263,25 +484,25 @@ export default function Home() {
           }}
         />
 
-        <div className="relative max-w-7xl mx-auto px-5 py-14 grid lg:grid-cols-2 gap-12 items-center w-full">
+        <div className="relative max-w-7xl mx-auto px-4 py-12 grid lg:grid-cols-2 gap-10 items-center w-full">
           <div>
-            <div className="rise d1 inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-400/20 rounded-full px-4 py-1.5 text-xs text-emerald-300 font-semibold">
-              <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
+            <div className="rise d1 inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-400/20 rounded-full px-3.5 py-1 text-[11px] text-emerald-300 font-semibold">
+              <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
               {c.hero_badge}
             </div>
 
-            <h1 className="rise d2 mt-5 text-4xl sm:text-5xl md:text-6xl font-black leading-[1.08] tracking-tight text-white">
+            <h1 className="rise d2 mt-4 text-3xl sm:text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-white">
               {renderTitle(c.hero_title)}
             </h1>
 
-            <p className="rise d3 mt-5 text-slate-300 text-base md:text-lg max-w-lg leading-relaxed">
+            <p className="rise d3 mt-4 text-slate-300 text-sm sm:text-base max-w-lg leading-relaxed">
               {c.hero_subtitle}
             </p>
 
-            <div className="rise d4 flex flex-wrap gap-3 mt-8">
+            <div className="rise d4 flex flex-wrap gap-2.5 mt-6">
               <a
                 href="#plan"
-                className="group relative bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-6 py-3.5 rounded-xl font-bold shadow-xl shadow-emerald-600/30 transition-all flex items-center gap-2 overflow-hidden"
+                className="group relative bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2 overflow-hidden"
               >
                 <span className="shimmer absolute inset-0" />
                 <span className="relative">{c.hero_cta}</span>
@@ -290,47 +511,46 @@ export default function Home() {
                 </svg>
               </a>
               <a
-                href="#about"
-                className="bg-white/5 border border-white/15 backdrop-blur-md text-white px-6 py-3.5 rounded-xl font-semibold hover:bg-white/10 hover:border-emerald-400/40 transition-all"
+                href="#story"
+                className="bg-white/5 border border-white/15 text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/10 hover:border-emerald-400/40 transition-all"
               >
-                পরিচয় জানুন
+                আমার গল্প পড়ুন
               </a>
             </div>
 
-            <div className="rise d4 mt-9 flex items-center gap-5 text-xs text-slate-400 flex-wrap">
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-bold">✓</span>
-                স্থানীয় বাসিন্দা
+            <div className="rise d4 mt-7 flex items-center gap-4 text-[11px] text-slate-400 flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                বনভেটির সন্তান
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-bold">✓</span>
-                ১৫+ বছর সমাজসেবা
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                ১৫+ বছর জনসেবা
               </div>
-              <div className="flex items-center gap-2">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-bold">✓</span>
-                দলমত নির্বিশেষে সেবা
+              <div className="flex items-center gap-1.5">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                দলমতের ঊর্ধ্বে
               </div>
             </div>
           </div>
 
           {/* Hero Portrait */}
           <div className="relative rise d3 flex justify-center">
-            <div className="relative w-[270px] sm:w-[330px] md:w-[370px]">
-              <div className="absolute -inset-4 bg-gradient-to-tr from-emerald-500/35 via-emerald-400/10 to-amber-400/25 rounded-[36px] blur-2xl" />
-              <div className="relative glass-card rounded-[28px] p-3">
-                <div className="aspect-[4/5] rounded-[20px] overflow-hidden">
+            <div className="relative w-[240px] sm:w-[310px] md:w-[350px]">
+              <div className="relative glass-card rounded-3xl p-2.5">
+                <div className="aspect-[4/5] rounded-2xl overflow-hidden">
                   <img
                     src={c.hero_image}
                     alt="প্রার্থী"
                     className="w-full h-full object-cover"
                   />
                 </div>
-                <div className="absolute -bottom-5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 px-5 py-2 rounded-xl font-extrabold text-xs sm:text-sm shadow-2xl whitespace-nowrap">
+                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-xl whitespace-nowrap">
                   মেম্বার প্রার্থী • বনভেটি
                 </div>
               </div>
-              <div className="absolute -top-3 -right-3 bg-white/95 text-slate-900 rounded-xl px-3 py-1.5 shadow-xl flex items-center gap-2 text-[11px] font-extrabold">
-                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping" />
+              <div className="absolute -top-2.5 -right-2 bg-white text-slate-900 rounded-xl px-2.5 py-1 shadow-xl flex items-center gap-1.5 text-[10px] font-extrabold">
+                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
                 লাইভ ক্যাম্পেইন
               </div>
             </div>
@@ -338,36 +558,130 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ================= COMPACT STATS BAR ================= */}
-      <section className="relative -mt-6 z-10 max-w-5xl mx-auto px-4">
+      {/* ================= COMPACT STATS BAR (Updated: 1+ Ward, 6+ Seba) ================= */}
+      <section className="relative -mt-4 z-10 max-w-5xl mx-auto px-4">
         <div className="glass-card rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-white/10 overflow-hidden">
-          <div className="p-4 sm:p-5 text-center">
-            <p className="text-2xl sm:text-3xl font-black grad-gold"><Counter target={15} /></p>
-            <p className="text-[11px] text-slate-400 mt-1 font-medium">বছরের অভিজ্ঞতা</p>
+          <div className="p-3.5 sm:p-5 text-center">
+            <p className="text-xl sm:text-3xl font-black grad-gold">
+              <Counter target={15} />+
+            </p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">বছরের জনসেবা</p>
           </div>
-          <div className="p-4 sm:p-5 text-center">
-            <p className="text-2xl sm:text-3xl font-black grad-gold"><Counter target={6} /></p>
-            <p className="text-[11px] text-slate-400 mt-1 font-medium">মূল পরিকল্পনা</p>
+          <div className="p-3.5 sm:p-5 text-center">
+            <p className="text-xl sm:text-3xl font-black grad-gold">
+              <Counter target={6} />+
+            </p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">প্রধান সেবা খাত</p>
           </div>
-          <div className="p-4 sm:p-5 text-center">
-            <p className="text-2xl sm:text-3xl font-black grad-gold"><Counter target={9} /></p>
-            <p className="text-[11px] text-slate-400 mt-1 font-medium">ওয়ার্ড কভারেজ</p>
+          <div className="p-3.5 sm:p-5 text-center">
+            <p className="text-xl sm:text-3xl font-black grad-gold">
+              <Counter target={1} />+
+            </p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">ইউনিয়ন ওয়ার্ড কভারেজ</p>
           </div>
-          <div className="p-4 sm:p-5 text-center">
-            <p className="text-2xl sm:text-3xl font-black grad-gold"><Counter target={100} /></p>
-            <p className="text-[11px] text-slate-400 mt-1 font-medium">শতভাগ প্রতিশ্রুতি</p>
+          <div className="p-3.5 sm:p-5 text-center">
+            <p className="text-xl sm:text-3xl font-black grad-gold">
+              <Counter target={100} />%
+            </p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">মানুষের পাশে থাকার অঙ্গীকার</p>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= STORY & BIOGRAPHY (Detailed Inspiring Story) ================= */}
+      <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+        <div className="text-center max-w-2xl mx-auto reveal">
+          <span className="inline-block text-amber-400 font-bold text-xs tracking-widest uppercase bg-amber-500/10 border border-amber-400/20 px-3 py-1 rounded-full">
+            আমার গল্প ও পথচলা
+          </span>
+          <h2 className="text-2xl sm:text-4xl font-black mt-3 tracking-tight">
+            বনভেটির মাটি থেকে উঠে আসা <span className="grad-text">একটি সাধারণ মানুষের গল্প</span>
+          </h2>
+          <p className="text-slate-400 text-xs sm:text-sm mt-3">
+            রাজনীতি আমার কাছে ক্ষমতার showcards নয় — এটা মানুষের দেওয়া আমানত।
+          </p>
+        </div>
+
+        <div className="mt-10 grid lg:grid-cols-3 gap-6 items-start">
+          {/* Portrait & quick facts */}
+          <div className="glass-card rounded-3xl p-5 reveal lg:sticky lg:top-20">
+            <div className="rounded-2xl overflow-hidden border border-white/10 mb-4">
+              <img
+                src={c.about_image}
+                alt="মোঃ আব্দুল করিম"
+                className="w-full aspect-[4/3] object-cover"
+              />
+            </div>
+            <h3 className="font-black text-lg text-white">মোঃ আব্দুল করিম</h3>
+            <p className="text-xs text-emerald-400 font-semibold mt-0.5">
+              মেম্বার প্রার্থী • বনভেটি ইউনিয়ন, শাজাহানপুর, বগুড়া
+            </p>
+
+            <div className="mt-4 space-y-2 text-xs">
+              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
+                <span className="text-slate-400">শিক্ষাগত যোগ্যতা:</span>
+                <p className="font-bold text-white mt-0.5">স্নাতক (সম্মান) — সমাজবিজ্ঞান</p>
+              </div>
+              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
+                <span className="text-slate-400">জীবনের মূলমন্ত্র:</span>
+                <p className="font-bold text-amber-300 mt-0.5">“যেখানে অন্যায়, সেখানেই আমি পাশে”</p>
+              </div>
+              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
+                <span className="text-slate-400">সামাজিক কাজ:</span>
+                <p className="font-bold text-white mt-0.5">শিক্ষা সহায়তা, চিকিৎসা ক্যাম্প, দুর্যোগ ত্রাণ, নারী নিরাপত্তা</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Long emotional story */}
+          <div className="lg:col-span-2 glass-card rounded-3xl p-6 sm:p-8 reveal space-y-5 text-slate-300 text-sm leading-relaxed">
+            <div className="border-l-4 border-emerald-500 pl-4 bg-emerald-500/5 py-3 rounded-r-xl">
+              <p className="text-emerald-200 font-semibold italic">
+                “আমি ক্ষমতার জন্য রাজনীতি করি না। আমার বাবা ছিলেন একজন সাধারণ কৃষক, মা ছিলেন ঘরের কাজ করা এক সাধারণ মহিলা। আমি বনভেটির কাঁচা মাটির রাস্তায় হাঁটতে হাঁটতাই শিখেছি — মানুষের কষ্ট কী, ক্ষুধা কী, অসহায়ত্ব কী।”
+              </p>
+            </div>
+
+            <h3 className="text-white font-bold text-lg">১. শিকড় ও শৈশব: বনভেটির ধুলো-মাটি</h3>
+            <p>
+              শাজাহানপুরের বনভেটি ইউনিয়নের এক ছোট্ট কৃষক পরিবারে আমার জন্ম। তখন বিদ্যুৎ ছিল না, বর্ষায় রাস্তা কাদায় ভরে যেত, কুয়ো-নলকূপের পানিও অনেক সময় পুকুরে মিশে যেত। আমার বাবা সকালে জমিতে যেতেন আর সন্ধ্যায় মসজিদের বারান্দায় বসে গ্রামের মানুষের দুঃখ-কষ্ট শুনতেন। ছোটবেলা থেকেই দেখেছি — কেউ অসুস্থ হলে রাত জেগে মানুষ খুঁজে ডাক্তার আনতে হয়, আবার কেউ পড়ার বইয়ের অভাবে ঝরে পড়ে। সেই দৃশ্যগুলোই আমার বুকে গেঁথে যায়।
+            </p>
+
+            <h3 className="text-white font-bold text-lg">২. জীবনের প্রথম শখ ও সেবার ডাক</h3>
+            <p>
+              এক ভরা বর্ষার রাতে আমার চোখের সামনে ঘটে যাওয়া ঘটনাটি আজও ভুলতে পারি না। পাশের বাড়ির চাচা হঠাৎ শ্বাসকষ্টে ছটফট করছিলেন, অ্যাম্বুলেন্স আসার উপায় নেই। মাত্র ১৪-১৫ বছর বয়সী আমি ভেজা কাদামাখা রাস্তা দিয়ে সাইকেলে করে প্রায় ৭-৮ কিলোমিটার দূরে উপজেলা স্বাস্থ্য কমপ্লেক্সে নিয়ে যাই। হাসপাতালে পৌঁছে ডাক্তার যখন বলেন, “ঠিক সময়ে নিয়ে এসেছেন, দেরি হলে বাঁচতেন না” — সেদিনই আমার মনের ভেতর এক অন্য মানুষ জন্ম নেয়। আমি বুঝি, জীবনের সবচেয়ে বড় শান্তি হলো কারো প্রয়োজনের সময় পাশে দাঁড়ানো।
+            </p>
+
+            <h3 className="text-white font-bold text-lg">৩. শিক্ষার আলো ছড়ানো</h3>
+            <p>
+              নিজের পড়াশোনা চালিয়ে যাওয়ার পাশাপাশি এলাকার সুবিধাবঞ্চিত শিশুদের জন্য বিনামূল্যে টিউশন শুরু করি। যাদের বই কেনার সামর্থ্য ছিল না, তাদের জন্য পুরনো বই সংগ্রহ করে দিতাম। এখনো পর্যন্ত শতাধিক শিক্ষার্থীকে উচ্চশিক্ষার পথ দেখিয়েছি এবং মেধাবী শিক্ষার্থীদের জন্য ব্যক্তিগত তহবিল থেকে বৃত্তির ব্যবস্থা করেছি। আমার বিশ্বাস — একটি ইউনিয়নের প্রকৃত উন্নয়ন শুরু হয় classroom থেকে, শুধু পিচঢালা রাস্তা থেকে নয়।
+            </p>
+
+            <h3 className="text-white font-bold text-lg">৪. দুঃসময়ে মানুষের পাশে থাকা</h3>
+            <p>
+              জীবনের গত ১৫ বছরে আমি কখনো মানুষের দরজা থেকে ফিরে যাইনি। বন্যার সময় নিজের বাড়ির টিনের চালা খুলে অসহায় পরিবারগুলোকে আশ্রয় দিয়েছি, কোভিড-১৯ মহামারিতে যখন সবাই ঘরে আতঙ্কে ছিল, তখন নিজের জীবন বাজি রেখে ২০০-এর বেশি পরিবারের দরজায় খাবার, ওষুধ ও অক্সিজেন পৌঁছে দিয়েছি। শীতের রাতে কম্বল বিতরণ, ঈদের সময় এতিম ও দুস্থদের পাশে দাঁড়ানো, বিনামূল্যে স্বাস্থ্য ক্যাম্পে ডায়াবেটিস ও চক্ষু পরীক্ষা করানো — এসবই আমার নিত্যদিনের অভ্যাসে পরিণত হয়েছে। আজও বনভেটির কোনো রাস্তার পাশে কোনো মানুষ অসুস্থ হয়ে পড়লে প্রথম যে ফোনটি বাজে, সেটি আমার।
+            </p>
+
+            <h3 className="text-white font-bold text-lg">৫. নারী ও বয়স্কদের নিরাপত্তা</h3>
+            <p>
+              গ্রামে অনেক নারী পড়াশোনা বা কাজের জন্য বাইরে যেতে ভয় পান, অনেক বৃদ্ধ ওষুধের অভাবে কষ্ট পান। এই বাস্তবতা বদলানোর স্বপ্ন নিয়েই আমি দিনরাত কাজ করি। মহিলাদের নিরাপদ চলাচল, সন্তান প্রসবের সময় দ্রুত হাসপাতালে নেওয়ার ব্যবস্থা এবং বয়স্ক ভাতার সঠিক সুবিধা ঘরে ঘরে পৌঁছে দেওয়া আমার জীবনের অন্যতম লক্ষ্য।
+            </p>
+
+            <h3 className="text-white font-bold text-lg">৬. কেন আমি ভোট চাইছি?</h3>
+            <p>
+              আমি কোনো চেয়ারে বসে ক্ষমতা ভোগ করতে চাই না। আমি চাই বনভেটির প্রতিটি পাড়ায় যেন নির্ভরযোগ্য এক মানুষ থাকে, যে কিনা রাত-বিরাতে ফোন করলেও সাড়া দেয়। আমি চাই প্রতিটি পরিবারে বিশুদ্ধ পানির নলকূপ, প্রতিটি বাচ্চার হাতে বই, এবং প্রতিটি অসুস্থ মানুষের মুখে হাসি। আমার এই ১৫ বছরের পথচলার সাক্ষী আপনারা সবাই। আজ যদি আপনাদের ভালোবাসায় আমি নির্বাচিত হই, তবে বনভেটি হবে শাজাহানপুরের সবচেয়ে সচেতন, নিরাপদ ও সবুজ ইউনিয়ন — এটাই আমার জীবনের শেষ প্রতিশ্রুতি।
+            </p>
           </div>
         </div>
       </section>
 
       {/* ================= PLAN — COMPACT DARK GLASS CARDS + ANIMATED SVGs ================= */}
-      <section id="plan" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
+      <section id="plan" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
         <div className="text-center max-w-xl mx-auto reveal">
           <span className="inline-block text-emerald-400 font-bold text-xs tracking-widest uppercase bg-emerald-500/10 border border-emerald-400/20 px-3 py-1 rounded-full">
             আমার পরিকল্পনা
           </span>
           <h2 className="text-2xl sm:text-4xl font-black mt-3 tracking-tight">
-            ৬টি মূল <span className="grad-text">অগ্রাধিকার</span>
+            ৬+ মূল <span className="grad-text">অগ্রাধিকার</span>
           </h2>
           <p className="text-slate-400 text-xs sm:text-sm mt-2">
             প্রতিটি পাড়ার মানুষের দৈনন্দিন সমস্যার বাস্তব সমাধান — কথায় নয়, কাজে।
@@ -375,30 +689,21 @@ export default function Home() {
         </div>
 
         {/* Compact 2-col on mobile, 3-col on desktop */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 mt-8 sm:mt-10">
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 mt-8">
           {plans.map((p, idx) => (
             <div key={idx} className="glass-card rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group">
-              {/* Soft radial glow top */}
               <div className={`absolute -top-10 -right-10 w-28 h-28 bg-gradient-to-br ${p.glow} to-transparent rounded-full blur-2xl pointer-events-none`} />
 
-              {/* Top row: number + compact illustration */}
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-black tracking-wider text-amber-400/90 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-lg">
                   {p.num}
                 </span>
               </div>
 
-              {/* Illustration Box — sleek transparent glow */}
               <div className="relative h-20 sm:h-24 rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden flex items-center justify-center mb-3">
                 {idx === 0 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <defs>
-                      <linearGradient id="roadG" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#1E293B" />
-                        <stop offset="100%" stopColor="#0F172A" />
-                      </linearGradient>
-                    </defs>
-                    <rect x="0" y="52" width="160" height="38" fill="url(#roadG)" />
+                    <rect x="0" y="52" width="160" height="38" fill="#0F172A" />
                     <line x1="0" y1="52" x2="160" y2="52" stroke="#34D399" strokeWidth="1.5" opacity="0.5" />
                     <line x1="12" y1="72" x2="38" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
                     <line x1="58" y1="72" x2="84" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
@@ -487,51 +792,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ================= ABOUT ================= */}
-      <section id="about" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
-        <div className="glass-card rounded-3xl p-6 sm:p-10 grid lg:grid-cols-2 gap-8 items-center reveal">
-          <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
-              পরিচয়
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black mt-2 leading-tight">
-              কে এই <span className="grad-text">মোঃ আব্দুল করিম</span>?
-            </h2>
-            <p className="text-slate-300 text-sm mt-4 leading-relaxed">
-              বনভেটি ইউনিয়নের মাটি ও মানুষের সন্তান। দীর্ঘ ১৫ বছর ধরে এলাকার শিক্ষা, স্বাস্থ্য ও অবকাঠামো উন্নয়নে নিবেদিতভাবে কাজ করছি। বিশ্বাস করি — সেবা মানে শুধু প্রতিশ্রুতি নয়, বাস্তবে কাজ দেখানো।
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 mt-6">
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="text-[10px] text-slate-400">শিক্ষা</p>
-                <p className="font-bold text-xs sm:text-sm mt-0.5">স্নাতক (সম্মান)</p>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="text-[10px] text-slate-400">পেশা</p>
-                <p className="font-bold text-xs sm:text-sm mt-0.5">কৃষি ও সমাজসেবা</p>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="text-[10px] text-slate-400">অভিজ্ঞতা</p>
-                <p className="font-bold text-xs sm:text-sm mt-0.5">১৫ বছর সমাজসেবা</p>
-              </div>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="text-[10px] text-slate-400">অঙ্গীকার</p>
-                <p className="font-bold text-xs sm:text-sm mt-0.5">সবার সাথে, সবসময়</p>
-              </div>
-            </div>
-          </div>
-          <div className="relative">
-            <div className="absolute -inset-3 bg-emerald-500/15 rounded-3xl blur-2xl" />
-            <div className="relative rounded-2xl overflow-hidden border border-white/10">
-              <img
-                src={c.about_image}
-                alt="আব্দুল করিম"
-                className="w-full aspect-[4/3] sm:aspect-square object-cover"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ================= GALLERY ================= */}
       <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
         <div className="flex items-end justify-between reveal">
@@ -546,9 +806,9 @@ export default function Home() {
           {[c.gallery_1, c.gallery_2, c.gallery_3, c.gallery_4].map((url, i) => (
             <div
               key={i}
-              className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 hover:scale-[1.03] transition-all duration-300 cursor-pointer shadow-lg group relative"
+              className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 hover:scale-[1.02] transition-all duration-300 cursor-pointer shadow-lg group relative"
             >
-              <img src={url} alt={`gallery ${i + 1}`} className="w-full h-full object-cover" />
+              <img src={url} alt={`gallery ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           ))}
@@ -578,18 +838,18 @@ export default function Home() {
             <div className="grid sm:grid-cols-2 gap-3">
               <input
                 required
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition-all"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
                 placeholder="আপনার নাম"
               />
               <input
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition-all"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
                 placeholder="মোবাইল (ঐচ্ছিক)"
               />
             </div>
             <textarea
               required
               rows={3}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400 focus:ring-1 focus:ring-emerald-400 transition-all"
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
               placeholder="আপনার মতামত..."
             />
             <button
@@ -606,12 +866,10 @@ export default function Home() {
       <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
         <div className="max-w-6xl mx-auto px-5 grid md:grid-cols-4 gap-8">
           <div>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 bg-emerald-600 rounded-lg flex items-center justify-center text-white font-bold text-sm">
-                ক
-              </div>
+            <div className="flex items-center gap-2">
+              <BrandMark />
               <div>
-                <p className="font-bold text-white text-sm">মোঃ আব্দুল করিম</p>
+                <p className="font-bold text-white text-xs sm:text-sm">মোঃ আব্দুল করিম</p>
                 <p className="text-[10px]">বনভেটি ইউনিয়ন • ২০২৫</p>
               </div>
             </div>
@@ -622,7 +880,7 @@ export default function Home() {
           <div>
             <p className="text-white font-bold text-xs mb-3">দ্রুত লিংক</p>
             <ul className="space-y-1.5 text-xs">
-              <li><a href="#about" className="hover:text-emerald-400 transition-colors">পরিচয়</a></li>
+              <li><a href="#story" className="hover:text-emerald-400 transition-colors">আমার গল্প</a></li>
               <li><a href="#plan" className="hover:text-emerald-400 transition-colors">পরিকল্পনা</a></li>
               <li><a href="#gallery" className="hover:text-emerald-400 transition-colors">গ্যালারি</a></li>
             </ul>
@@ -636,11 +894,19 @@ export default function Home() {
             </ul>
           </div>
           <div>
-            <p className="text-white font-bold text-xs mb-3">সোশ্যাল</p>
-            <div className="flex gap-2">
-              <a href="#" className="w-8 h-8 bg-white/5 rounded-lg flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all text-xs">f</a>
-              <a href="#" className="w-8 h-8 bg-white/5 rounded-lg flex items-center justify-center hover:bg-emerald-600 hover:text-white transition-all text-xs">in</a>
-            </div>
+            <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
+            <button
+              onClick={() => setAuthModal("login")}
+              className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
+            >
+              লগইন করুন →
+            </button>
+            <button
+              onClick={() => setAuthModal("register")}
+              className="text-xs text-amber-400 font-bold hover:underline block"
+            >
+              রেজিস্ট্রেশন করুন →
+            </button>
           </div>
         </div>
         <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px]">
