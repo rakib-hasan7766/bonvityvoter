@@ -359,7 +359,10 @@ export function extractBirthYear(dob?: string | null): number | null {
   if (!dob) return null;
   const eng = bnToEnDigits(dob);
   const match = eng.match(/(19\d{2}|20\d{2})/);
-  return match ? parseInt(match[1], 10) : null;
+  if (!match) return null;
+  const year = parseInt(match[1], 10);
+  const currentYear = new Date().getFullYear();
+  return year >= 1920 && year <= currentYear ? year : null;
 }
 
 function calcAgeFromBirth(birth: string): number | null {
@@ -568,13 +571,23 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
       continue;
     }
 
+    // সন্তান: নাম মেলার পর জন্ম সালের ব্যবধান যাচাই (বাবা হলে ১৬-৬৫, মা হলে ১৪-৬৫ বছর)
+    const isFatherOfB =
+      target.gender === "male" && isSamePersonName(aCoreName, bCoreFather);
+    const isMotherOfB =
+      target.gender === "female" && isSamePersonName(aCoreName, bCoreMother);
+
     if (
-      (isSamePersonName(aCoreName, bCoreFather) ||
-        isSamePersonName(aCoreName, bCoreMother)) &&
-      (aBirthYear === null || bBirthYear === null || bBirthYear - aBirthYear >= 2)
+      (isFatherOfB || isMotherOfB) &&
+      aBirthYear !== null &&
+      bBirthYear !== null
     ) {
-      pushRel(b, "সন্তান");
-      continue;
+      const minGap = isFatherOfB ? 16 : 14;
+      const gap = bBirthYear - aBirthYear;
+      if (gap >= minGap && gap <= 65) {
+        pushRel(b, "সন্তান");
+        continue;
+      }
     }
 
     if (
