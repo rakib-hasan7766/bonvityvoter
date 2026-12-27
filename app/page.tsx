@@ -23,22 +23,32 @@ const DEFAULT: Record<string, string> = {
     "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 };
 
-/* Campaign Brand Emblem SVG */
 function BrandMark() {
   return (
     <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 flex items-center justify-center shadow-md shadow-emerald-600/40 ring-1 ring-emerald-400/40 shrink-0">
       <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none">
-        {/* Rising sun rays */}
-        <circle cx="16" cy="16" r="11" stroke="#FDE68A" strokeWidth="1.4" strokeDasharray="2 2.5" opacity="0.7" />
-        {/* Shield / ballot */}
+        <circle
+          cx="16"
+          cy="16"
+          r="11"
+          stroke="#FDE68A"
+          strokeWidth="1.4"
+          strokeDasharray="2 2.5"
+          opacity="0.7"
+        />
         <path
           d="M16 5 L25 9 V16 C25 21.5 16 26 16 26 C16 26 7 21.5 7 16 V9 L16 5 Z"
           fill="#022C22"
           stroke="#6EE7B7"
           strokeWidth="1.4"
         />
-        {/* Vote check */}
-        <path d="M11.5 15.5 L14.8 19 L21 12.2" stroke="#FBBF24" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M11.5 15.5 L14.8 19 L21 12.2"
+          stroke="#FBBF24"
+          strokeWidth="2.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     </div>
   );
@@ -80,7 +90,10 @@ function Counter({ target }: { target: number }) {
   const bn = ["০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯"];
   return (
     <span ref={ref}>
-      {String(val).split("").map((d) => bn[+d]).join("")}
+      {String(val)
+        .split("")
+        .map((d) => bn[+d])
+        .join("")}
     </span>
   );
 }
@@ -91,9 +104,9 @@ export default function Home() {
   const [scrolled, setScrolled] = useState(false);
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
 
-  // Auth Form states
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [authMsg, setAuthMsg] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
@@ -117,6 +130,19 @@ export default function Home() {
     onScroll();
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  useEffect(() => {
+    if (!authModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAuthModal(null);
+        setAuthMsg("");
+        setShowPassword(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [authModal]);
 
   useEffect(() => {
     const io = new IntersectionObserver(
@@ -154,9 +180,9 @@ export default function Home() {
         });
         if (error) throw error;
         setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
-setTimeout(() => {
-  window.location.href = "/dashboard";
-}, 600);
+        setTimeout(() => {
+          window.location.href = "/dashboard";
+        }, 600);
       }
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
@@ -220,14 +246,13 @@ setTimeout(() => {
 
   return (
     <main className="bg-[#050A14] text-white overflow-x-hidden selection:bg-emerald-500/30">
-      {/* ================= NAVBAR (Compact photo + Brand Mark + Floating Mobile Menu) ================= */}
+      {/* ================= NAVBAR ================= */}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${
           scrolled || menuOpen ? "nav-solid" : "bg-transparent"
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
-          {/* Left: Small Photo + Emblem + Compact Name */}
           <a href="#" className="flex items-center gap-2.5 group">
             <div className="relative">
               <img
@@ -250,23 +275,34 @@ setTimeout(() => {
             </div>
           </a>
 
-          {/* Desktop Nav */}
           <nav className="hidden md:flex items-center gap-1 text-[13px] font-medium">
             <a href="#" className="nav-link active px-3 py-1.5 text-emerald-300">
               হোম
             </a>
-            <a href="#story" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
+            <a
+              href="#story"
+              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
+            >
               আমার গল্প
             </a>
-            <a href="#plan" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
+            <a
+              href="#plan"
+              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
+            >
               পরিকল্পনা
             </a>
-            <a href="#gallery" className="nav-link px-3 py-1.5 text-slate-300 hover:text-white">
+            <a
+              href="#gallery"
+              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
+            >
               গ্যালারি
             </a>
             <button
-              onClick={() => setAuthModal("login")}
-              className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold"
+              onClick={() => {
+                setAuthMsg("");
+                setAuthModal("login");
+              }}
+              className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
             >
               লগইন / রেজিস্টার
             </button>
@@ -278,20 +314,28 @@ setTimeout(() => {
             </a>
           </nav>
 
-          {/* Mobile Menu Toggle */}
           <div className="flex items-center gap-2 md:hidden">
             <button
-              onClick={() => setAuthModal("login")}
-              className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
+              onClick={() => {
+                setAuthMsg("");
+                setAuthModal("login");
+              }}
+              className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
             >
               লগইন
             </button>
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform"
+              className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
               aria-label="Menu"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24">
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                viewBox="0 0 24 24"
+              >
                 {menuOpen ? (
                   <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
                 ) : (
@@ -302,7 +346,6 @@ setTimeout(() => {
           </div>
         </div>
 
-        {/* Mobile Floating Dropdown Card Menu (Not full-width block) */}
         {menuOpen && (
           <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-[#0B1426] border border-white/12 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
             <a
@@ -337,9 +380,10 @@ setTimeout(() => {
               <button
                 onClick={() => {
                   setMenuOpen(false);
+                  setAuthMsg("");
                   setAuthModal("register");
                 }}
-                className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold"
+                className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
               >
                 নতুন রেজিস্ট্রেশন
               </button>
@@ -355,123 +399,227 @@ setTimeout(() => {
         )}
       </header>
 
-      {/* ================= AUTH MODAL (Login / Register) ================= */}
+      {/* ================= AUTH MODAL (Agency / Editorial Split Card) ================= */}
       {authModal && (
-        <div className="fixed inset-0 z-[100] bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-[#0B1426] border border-white/15 p-6 shadow-2xl relative">
-            <button
-              onClick={() => {
-                setAuthModal(null);
-                setAuthMsg("");
-              }}
-              className="absolute top-4 right-4 w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400 hover:text-white"
-            >
-              ✕
-            </button>
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+          onClick={() => {
+            setAuthModal(null);
+            setAuthMsg("");
+            setShowPassword(false);
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl rounded-3xl bg-[#091224] border border-white/15 shadow-[0_30px_90px_-15px_rgba(0,0,0,0.85)] overflow-hidden grid md:grid-cols-12 relative"
+          >
+            {/* Left Editorial Panel (Desktop) */}
+            <div className="hidden md:flex md:col-span-5 flex-col justify-between p-6 relative overflow-hidden bg-gradient-to-b from-emerald-950 via-[#071a16] to-[#050b16] border-r border-white/10">
+              <img
+                src={c.hero_image}
+                alt="মোঃ আব্দুল করিম"
+                className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#050b16] via-emerald-950/60 to-transparent" />
 
-            <div className="flex items-center gap-2 mb-4">
-              <BrandMark />
-              <div>
-                <h3 className="font-bold text-base">
-                  {authModal === "login" ? "লগইন করুন" : "নতুন অ্যাকাউন্ট"}
-                </h3>
-                <p className="text-[11px] text-slate-400">
-                  ভোটার ডাটাবেজ ও ম্যানেজার পোর্টাল
+              <div className="relative z-10 flex items-center gap-2.5">
+                <BrandMark />
+                <div className="leading-tight">
+                  <p className="text-xs font-extrabold text-white tracking-wide">
+                    বনভেটি পোর্টাল
+                  </p>
+                  <p className="text-[10px] text-emerald-300/90">
+                    শাজাহানপুর, বগুড়া
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative z-10 space-y-3">
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 rounded-full">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
+                  অফিসিয়াল অ্যাক্সেস
+                </span>
+                <h4 className="text-xl font-black text-white leading-snug">
+                  ভোটার তথ্য ও মাঠপর্যায়ের সমন্বয়
+                </h4>
+                <p className="text-xs text-slate-300/90 leading-relaxed">
+                  অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ লগইন গেটওয়ে।
                 </p>
+              </div>
+
+              <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
+                <span>মোঃ আব্দুল করিম</span>
+                <span className="text-emerald-300 font-semibold">SSL সুরক্ষিত</span>
               </div>
             </div>
 
-            <form onSubmit={handleAuth} className="space-y-3">
-              {authModal === "register" && (
+            {/* Right Auth Form */}
+            <div className="md:col-span-7 p-6 sm:p-8 relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthModal(null);
+                  setAuthMsg("");
+                  setShowPassword(false);
+                }}
+                aria-label="বন্ধ করুন"
+                className="absolute top-4 right-4 w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer"
+              >
+                ✕
+              </button>
+
+              <div className="flex items-center gap-2.5 md:hidden mb-4">
+                <BrandMark />
                 <div>
-                  <label className="text-[11px] text-slate-400">পুরো নাম</label>
+                  <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
+                  <p className="text-[10px] text-emerald-300">শাজাহানপুর, বগুড়া</p>
+                </div>
+              </div>
+
+              <div className="inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/10 mb-5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthModal("login");
+                    setAuthMsg("");
+                  }}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    authModal === "login"
+                      ? "bg-emerald-500 text-slate-950 shadow-sm"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  সাইন ইন
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthModal("register");
+                    setAuthMsg("");
+                  }}
+                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    authModal === "register"
+                      ? "bg-amber-400 text-slate-950 shadow-sm"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  রেজিস্টার
+                </button>
+              </div>
+
+              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                {authModal === "login" ? "স্বাগতম আবারও" : "নতুন সদস্য অ্যাকাউন্ট"}
+              </h3>
+              <p className="text-xs text-slate-400 mt-1 mb-5">
+                {authModal === "login"
+                  ? "ড্যাশবোর্ডে প্রবেশ করতে আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন।"
+                  : "তথ্য যাচাইয়ের পর আপনার রোল ও এলাকার অ্যাক্সেস সক্রিয় হবে।"}
+              </p>
+
+              <form onSubmit={handleAuth} className="space-y-3.5">
+                {authModal === "register" && (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                      পুরো নাম
+                    </label>
+                    <input
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="w-full bg-[#0d1930] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                      placeholder="যেমন: মো. রাকিব হাসান"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                    ইমেইল ঠিকানা
+                  </label>
                   <input
                     required
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
-                    placeholder="আপনার নাম"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-[#0d1930] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                    placeholder="name@domain.com"
                   />
                 </div>
-              )}
-              <div>
-                <label className="text-[11px] text-slate-400">ইমেইল</label>
-                <input
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] text-slate-400">পাসওয়ার্ড</label>
-                <input
-                  required
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full mt-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-emerald-400"
-                  placeholder="••••••••"
-                />
-              </div>
 
-              {authMsg && (
-                <p className="text-[11px] text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-2">
-                  {authMsg}
-                </p>
-              )}
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
+                    পাসওয়ার্ড
+                  </label>
+                  <div className="relative">
+                    <input
+                      required
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={
+                        authModal === "login"
+                          ? "current-password"
+                          : "new-password"
+                      }
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-[#0d1930] border border-white/12 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                      placeholder="••••••••"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-300 hover:text-emerald-300 px-2 py-1 rounded-lg cursor-pointer"
+                    >
+                      {showPassword ? "লুকান" : "দেখুন"}
+                    </button>
+                  </div>
+                </div>
 
-              <button
-                disabled={authLoading}
-                type="submit"
-                className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 py-2.5 rounded-xl font-bold text-xs text-white shadow-lg shadow-emerald-600/30"
-              >
-                {authLoading
-                  ? "অপেক্ষা করুন..."
-                  : authModal === "login"
-                  ? "প্রবেশ করুন"
-                  : "রেজিস্টার করুন"}
-              </button>
-            </form>
+                {authModal === "login" && (
+                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        defaultChecked
+                        className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0"
+                      />
+                      <span>এই ডিভাইসে মনে রাখুন</span>
+                    </label>
+                    <span className="text-slate-500">রোল: Admin / Manager / User</span>
+                  </div>
+                )}
 
-            <p className="text-[11px] text-slate-400 text-center mt-4">
-              {authModal === "login" ? (
-                <>
-                  অ্যাকাউন্ট নেই?{" "}
-                  <button
-                    onClick={() => {
-                      setAuthModal("register");
-                      setAuthMsg("");
-                    }}
-                    className="text-emerald-400 font-bold"
+                {authMsg && (
+                  <div
+                    className={`text-xs rounded-xl px-3.5 py-2.5 border ${
+                      authMsg.startsWith("✅")
+                        ? "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
+                        : "bg-rose-500/10 border-rose-400/30 text-rose-200"
+                    }`}
                   >
-                    রেজিস্টার করুন
-                  </button>
-                </>
-              ) : (
-                <>
-                  অ্যাকাউন্ট আছে?{" "}
-                  <button
-                    onClick={() => {
-                      setAuthModal("login");
-                      setAuthMsg("");
-                    }}
-                    className="text-emerald-400 font-bold"
-                  >
-                    লগইন করুন
-                  </button>
-                </>
-              )}
-            </p>
+                    {authMsg}
+                  </div>
+                )}
+
+                <button
+                  disabled={authLoading}
+                  type="submit"
+                  className="w-full mt-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer"
+                >
+                  {authLoading
+                    ? "যাচাই করা হচ্ছে..."
+                    : authModal === "login"
+                    ? "ড্যাশবোর্ডে প্রবেশ করুন →"
+                    : "অ্যাকাউন্ট তৈরি করুন →"}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       {/* ================= HERO ================= */}
       <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
-        {/* Lightweight static radial glows (zero lag) */}
         <div className="absolute top-[-80px] right-[-60px] w-[340px] h-[340px] rounded-full hero-glow-1 pointer-events-none" />
         <div className="absolute bottom-[-80px] left-[-60px] w-[320px] h-[320px] rounded-full hero-glow-2 pointer-events-none" />
         <div
@@ -505,7 +653,13 @@ setTimeout(() => {
               >
                 <span className="shimmer absolute inset-0" />
                 <span className="relative">{c.hero_cta}</span>
-                <svg className="w-4 h-4 relative group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                <svg
+                  className="w-4 h-4 relative group-hover:translate-x-1 transition-transform"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  viewBox="0 0 24 24"
+                >
                   <path strokeLinecap="round" d="M5 12h14m-6-6l6 6-6 6" />
                 </svg>
               </a>
@@ -519,21 +673,26 @@ setTimeout(() => {
 
             <div className="rise d4 mt-7 flex items-center gap-4 text-[11px] text-slate-400 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                  ✓
+                </span>
                 বনভেটির সন্তান
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                  ✓
+                </span>
                 ১৫+ বছর জনসেবা
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">✓</span>
+                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                  ✓
+                </span>
                 দলমতের ঊর্ধ্বে
               </div>
             </div>
           </div>
 
-          {/* Hero Portrait */}
           <div className="relative rise d3 flex justify-center">
             <div className="relative w-[240px] sm:w-[310px] md:w-[350px]">
               <div className="relative glass-card rounded-3xl p-2.5">
@@ -557,44 +716,53 @@ setTimeout(() => {
         </div>
       </section>
 
-      {/* ================= COMPACT STATS BAR (Updated: 1+ Ward, 6+ Seba) ================= */}
+      {/* ================= COMPACT STATS BAR ================= */}
       <section className="relative -mt-4 z-10 max-w-5xl mx-auto px-4">
         <div className="glass-card rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-white/10 overflow-hidden">
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={15} />+
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">বছরের জনসেবা</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+              বছরের জনসেবা
+            </p>
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={6} />+
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">প্রধান সেবা খাত</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+              প্রধান সেবা খাত
+            </p>
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={1} />+
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">ইউনিয়ন ওয়ার্ড কভারেজ</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+              ইউনিয়ন ওয়ার্ড কভারেজ
+            </p>
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={100} />%
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">মানুষের পাশে থাকার অঙ্গীকার</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+              মানুষের পাশে থাকার অঙ্গীকার
+            </p>
           </div>
         </div>
       </section>
 
-      {/* ================= STORY & BIOGRAPHY (Detailed Inspiring Story) ================= */}
+      {/* ================= STORY & BIOGRAPHY ================= */}
       <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
         <div className="text-center max-w-2xl mx-auto reveal">
           <span className="inline-block text-amber-400 font-bold text-xs tracking-widest uppercase bg-amber-500/10 border border-amber-400/20 px-3 py-1 rounded-full">
             আমার গল্প ও পথচলা
           </span>
           <h2 className="text-2xl sm:text-4xl font-black mt-3 tracking-tight">
-            বনভেটির মাটি থেকে উঠে আসা <span className="grad-text">একটি সাধারণ মানুষের গল্প</span>
+            বনভেটির মাটি থেকে উঠে আসা{" "}
+            <span className="grad-text">একটি সাধারণ মানুষের গল্প</span>
           </h2>
           <p className="text-slate-400 text-xs sm:text-sm mt-3">
             রাজনীতি আমার কাছে ক্ষমতার showcards নয় — এটা মানুষের দেওয়া আমানত।
@@ -602,7 +770,6 @@ setTimeout(() => {
         </div>
 
         <div className="mt-10 grid lg:grid-cols-3 gap-6 items-start">
-          {/* Portrait & quick facts */}
           <div className="glass-card rounded-3xl p-5 reveal lg:sticky lg:top-20">
             <div className="rounded-2xl overflow-hidden border border-white/10 mb-4">
               <img
@@ -619,20 +786,25 @@ setTimeout(() => {
             <div className="mt-4 space-y-2 text-xs">
               <div className="bg-white/5 rounded-xl p-3 border border-white/5">
                 <span className="text-slate-400">শিক্ষাগত যোগ্যতা:</span>
-                <p className="font-bold text-white mt-0.5">স্নাতক (সম্মান) — সমাজবিজ্ঞান</p>
+                <p className="font-bold text-white mt-0.5">
+                  স্নাতক (সম্মান) — সমাজবিজ্ঞান
+                </p>
               </div>
               <div className="bg-white/5 rounded-xl p-3 border border-white/5">
                 <span className="text-slate-400">জীবনের মূলমন্ত্র:</span>
-                <p className="font-bold text-amber-300 mt-0.5">“যেখানে অন্যায়, সেখানেই আমি পাশে”</p>
+                <p className="font-bold text-amber-300 mt-0.5">
+                  “যেখানে অন্যায়, সেখানেই আমি পাশে”
+                </p>
               </div>
               <div className="bg-white/5 rounded-xl p-3 border border-white/5">
                 <span className="text-slate-400">সামাজিক কাজ:</span>
-                <p className="font-bold text-white mt-0.5">শিক্ষা সহায়তা, চিকিৎসা ক্যাম্প, দুর্যোগ ত্রাণ, নারী নিরাপত্তা</p>
+                <p className="font-bold text-white mt-0.5">
+                  শিক্ষা সহায়তা, চিকিৎসা ক্যাম্প, দুর্যোগ ত্রাণ, নারী নিরাপত্তা
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Long emotional story */}
           <div className="lg:col-span-2 glass-card rounded-3xl p-6 sm:p-8 reveal space-y-5 text-slate-300 text-sm leading-relaxed">
             <div className="border-l-4 border-emerald-500 pl-4 bg-emerald-500/5 py-3 rounded-r-xl">
               <p className="text-emerald-200 font-semibold italic">
@@ -640,32 +812,44 @@ setTimeout(() => {
               </p>
             </div>
 
-            <h3 className="text-white font-bold text-lg">১. শিকড় ও শৈশব: বনভেটির ধুলো-মাটি</h3>
+            <h3 className="text-white font-bold text-lg">
+              ১. শিকড় ও শৈশব: বনভেটির ধুলো-মাটি
+            </h3>
             <p>
               শাজাহানপুরের বনভেটি ইউনিয়নের এক ছোট্ট কৃষক পরিবারে আমার জন্ম। তখন বিদ্যুৎ ছিল না, বর্ষায় রাস্তা কাদায় ভরে যেত, কুয়ো-নলকূপের পানিও অনেক সময় পুকুরে মিশে যেত। আমার বাবা সকালে জমিতে যেতেন আর সন্ধ্যায় মসজিদের বারান্দায় বসে গ্রামের মানুষের দুঃখ-কষ্ট শুনতেন। ছোটবেলা থেকেই দেখেছি — কেউ অসুস্থ হলে রাত জেগে মানুষ খুঁজে ডাক্তার আনতে হয়, আবার কেউ পড়ার বইয়ের অভাবে ঝরে পড়ে। সেই দৃশ্যগুলোই আমার বুকে গেঁথে যায়।
             </p>
 
-            <h3 className="text-white font-bold text-lg">২. জীবনের প্রথম শখ ও সেবার ডাক</h3>
+            <h3 className="text-white font-bold text-lg">
+              ২. জীবনের প্রথম শখ ও সেবার ডাক
+            </h3>
             <p>
               এক ভরা বর্ষার রাতে আমার চোখের সামনে ঘটে যাওয়া ঘটনাটি আজও ভুলতে পারি না। পাশের বাড়ির চাচা হঠাৎ শ্বাসকষ্টে ছটফট করছিলেন, অ্যাম্বুলেন্স আসার উপায় নেই। মাত্র ১৪-১৫ বছর বয়সী আমি ভেজা কাদামাখা রাস্তা দিয়ে সাইকেলে করে প্রায় ৭-৮ কিলোমিটার দূরে উপজেলা স্বাস্থ্য কমপ্লেক্সে নিয়ে যাই। হাসপাতালে পৌঁছে ডাক্তার যখন বলেন, “ঠিক সময়ে নিয়ে এসেছেন, দেরি হলে বাঁচতেন না” — সেদিনই আমার মনের ভেতর এক অন্য মানুষ জন্ম নেয়। আমি বুঝি, জীবনের সবচেয়ে বড় শান্তি হলো কারো প্রয়োজনের সময় পাশে দাঁড়ানো।
             </p>
 
-            <h3 className="text-white font-bold text-lg">৩. শিক্ষার আলো ছড়ানো</h3>
+            <h3 className="text-white font-bold text-lg">
+              ৩. শিক্ষার আলো ছড়ানো
+            </h3>
             <p>
               নিজের পড়াশোনা চালিয়ে যাওয়ার পাশাপাশি এলাকার সুবিধাবঞ্চিত শিশুদের জন্য বিনামূল্যে টিউশন শুরু করি। যাদের বই কেনার সামর্থ্য ছিল না, তাদের জন্য পুরনো বই সংগ্রহ করে দিতাম। এখনো পর্যন্ত শতাধিক শিক্ষার্থীকে উচ্চশিক্ষার পথ দেখিয়েছি এবং মেধাবী শিক্ষার্থীদের জন্য ব্যক্তিগত তহবিল থেকে বৃত্তির ব্যবস্থা করেছি। আমার বিশ্বাস — একটি ইউনিয়নের প্রকৃত উন্নয়ন শুরু হয় classroom থেকে, শুধু পিচঢালা রাস্তা থেকে নয়।
             </p>
 
-            <h3 className="text-white font-bold text-lg">৪. দুঃসময়ে মানুষের পাশে থাকা</h3>
+            <h3 className="text-white font-bold text-lg">
+              ৪. দুঃসময়ে মানুষের পাশে থাকা
+            </h3>
             <p>
               জীবনের গত ১৫ বছরে আমি কখনো মানুষের দরজা থেকে ফিরে যাইনি। বন্যার সময় নিজের বাড়ির টিনের চালা খুলে অসহায় পরিবারগুলোকে আশ্রয় দিয়েছি, কোভিড-১৯ মহামারিতে যখন সবাই ঘরে আতঙ্কে ছিল, তখন নিজের জীবন বাজি রেখে ২০০-এর বেশি পরিবারের দরজায় খাবার, ওষুধ ও অক্সিজেন পৌঁছে দিয়েছি। শীতের রাতে কম্বল বিতরণ, ঈদের সময় এতিম ও দুস্থদের পাশে দাঁড়ানো, বিনামূল্যে স্বাস্থ্য ক্যাম্পে ডায়াবেটিস ও চক্ষু পরীক্ষা করানো — এসবই আমার নিত্যদিনের অভ্যাসে পরিণত হয়েছে। আজও বনভেটির কোনো রাস্তার পাশে কোনো মানুষ অসুস্থ হয়ে পড়লে প্রথম যে ফোনটি বাজে, সেটি আমার।
             </p>
 
-            <h3 className="text-white font-bold text-lg">৫. নারী ও বয়স্কদের নিরাপত্তা</h3>
+            <h3 className="text-white font-bold text-lg">
+              ৫. নারী ও বয়স্কদের নিরাপত্তা
+            </h3>
             <p>
               গ্রামে অনেক নারী পড়াশোনা বা কাজের জন্য বাইরে যেতে ভয় পান, অনেক বৃদ্ধ ওষুধের অভাবে কষ্ট পান। এই বাস্তবতা বদলানোর স্বপ্ন নিয়েই আমি দিনরাত কাজ করি। মহিলাদের নিরাপদ চলাচল, সন্তান প্রসবের সময় দ্রুত হাসপাতালে নেওয়ার ব্যবস্থা এবং বয়স্ক ভাতার সঠিক সুবিধা ঘরে ঘরে পৌঁছে দেওয়া আমার জীবনের অন্যতম লক্ষ্য।
             </p>
 
-            <h3 className="text-white font-bold text-lg">৬. কেন আমি ভোট চাইছি?</h3>
+            <h3 className="text-white font-bold text-lg">
+              ৬. কেন আমি ভোট চাইছি?
+            </h3>
             <p>
               আমি কোনো চেয়ারে বসে ক্ষমতা ভোগ করতে চাই না। আমি চাই বনভেটির প্রতিটি পাড়ায় যেন নির্ভরযোগ্য এক মানুষ থাকে, যে কিনা রাত-বিরাতে ফোন করলেও সাড়া দেয়। আমি চাই প্রতিটি পরিবারে বিশুদ্ধ পানির নলকূপ, প্রতিটি বাচ্চার হাতে বই, এবং প্রতিটি অসুস্থ মানুষের মুখে হাসি। আমার এই ১৫ বছরের পথচলার সাক্ষী আপনারা সবাই। আজ যদি আপনাদের ভালোবাসায় আমি নির্বাচিত হই, তবে বনভেটি হবে শাজাহানপুরের সবচেয়ে সচেতন, নিরাপদ ও সবুজ ইউনিয়ন — এটাই আমার জীবনের শেষ প্রতিশ্রুতি।
             </p>
@@ -673,7 +857,7 @@ setTimeout(() => {
         </div>
       </section>
 
-      {/* ================= PLAN — COMPACT DARK GLASS CARDS + ANIMATED SVGs ================= */}
+      {/* ================= PLAN ================= */}
       <section id="plan" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
         <div className="text-center max-w-xl mx-auto reveal">
           <span className="inline-block text-emerald-400 font-bold text-xs tracking-widest uppercase bg-emerald-500/10 border border-emerald-400/20 px-3 py-1 rounded-full">
@@ -687,11 +871,15 @@ setTimeout(() => {
           </p>
         </div>
 
-        {/* Compact 2-col on mobile, 3-col on desktop */}
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-5 mt-8">
           {plans.map((p, idx) => (
-            <div key={idx} className="glass-card rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group">
-              <div className={`absolute -top-10 -right-10 w-28 h-28 bg-gradient-to-br ${p.glow} to-transparent rounded-full blur-2xl pointer-events-none`} />
+            <div
+              key={idx}
+              className="glass-card rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group"
+            >
+              <div
+                className={`absolute -top-10 -right-10 w-28 h-28 bg-gradient-to-br ${p.glow} to-transparent rounded-full blur-2xl pointer-events-none`}
+              />
 
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-black tracking-wider text-amber-400/90 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-lg">
@@ -703,15 +891,67 @@ setTimeout(() => {
                 {idx === 0 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
                     <rect x="0" y="52" width="160" height="38" fill="#0F172A" />
-                    <line x1="0" y1="52" x2="160" y2="52" stroke="#34D399" strokeWidth="1.5" opacity="0.5" />
-                    <line x1="12" y1="72" x2="38" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
-                    <line x1="58" y1="72" x2="84" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
-                    <line x1="104" y1="72" x2="130" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
+                    <line
+                      x1="0"
+                      y1="52"
+                      x2="160"
+                      y2="52"
+                      stroke="#34D399"
+                      strokeWidth="1.5"
+                      opacity="0.5"
+                    />
+                    <line
+                      x1="12"
+                      y1="72"
+                      x2="38"
+                      y2="72"
+                      stroke="#FBBF24"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray="10 10"
+                      className="anim-dash"
+                    />
+                    <line
+                      x1="58"
+                      y1="72"
+                      x2="84"
+                      y2="72"
+                      stroke="#FBBF24"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray="10 10"
+                      className="anim-dash"
+                    />
+                    <line
+                      x1="104"
+                      y1="72"
+                      x2="130"
+                      y2="72"
+                      stroke="#FBBF24"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray="10 10"
+                      className="anim-dash"
+                    />
                     <g className="anim-car" transform="translate(46,32)">
                       <rect x="0" y="10" width="36" height="12" rx="5" fill="#10B981" />
                       <rect x="6" y="3" width="18" height="9" rx="3" fill="#34D399" />
-                      <circle cx="9" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
-                      <circle cx="27" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
+                      <circle
+                        cx="9"
+                        cy="23"
+                        r="3.5"
+                        fill="#020617"
+                        stroke="#FBBF24"
+                        strokeWidth="1"
+                      />
+                      <circle
+                        cx="27"
+                        cy="23"
+                        r="3.5"
+                        fill="#020617"
+                        stroke="#FBBF24"
+                        strokeWidth="1"
+                      />
                       <circle cx="36" cy="16" r="2" fill="#FEF08A" className="animate-pulse" />
                     </g>
                   </svg>
@@ -719,9 +959,20 @@ setTimeout(() => {
 
                 {idx === 1 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150" fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="anim-ecg" />
+                    <path
+                      d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150"
+                      fill="none"
+                      stroke="#34D399"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="anim-ecg"
+                    />
                     <g className="anim-heart" transform="translate(80,25)">
-                      <path d="M0 6 C-6 -4 -20 -2 -20 10 C-20 20 0 30 0 30 C0 30 20 20 20 10 C20 -2 6 -4 0 6 Z" fill="#F43F5E" />
+                      <path
+                        d="M0 6 C-6 -4 -20 -2 -20 10 C-20 20 0 30 0 30 C0 30 20 20 20 10 C20 -2 6 -4 0 6 Z"
+                        fill="#F43F5E"
+                      />
                       <rect x="-3" y="6" width="6" height="14" rx="1.5" fill="#fff" />
                       <rect x="-7" y="10" width="14" height="6" rx="1.5" fill="#fff" />
                     </g>
@@ -733,48 +984,145 @@ setTimeout(() => {
                     <g className="anim-star" transform="translate(130,22)">
                       <circle cx="0" cy="0" r="3" fill="#FBBF24" />
                     </g>
-                    <g className="anim-star" style={{ animationDelay: "0.7s" }} transform="translate(28,20)">
+                    <g
+                      className="anim-star"
+                      style={{ animationDelay: "0.7s" }}
+                      transform="translate(28,20)"
+                    >
                       <circle cx="0" cy="0" r="2.5" fill="#34D399" />
                     </g>
                     <g className="anim-book" transform="translate(80,48)">
-                      <path d="M-42,-20 Q-20,-25 0,-15 L0,24 Q-20,14 -42,19 Z" fill="#F59E0B" />
-                      <path d="M42,-20 Q20,-25 0,-15 L0,24 Q20,14 42,19 Z" fill="#FBBF24" />
+                      <path
+                        d="M-42,-20 Q-20,-25 0,-15 L0,24 Q-20,14 -42,19 Z"
+                        fill="#F59E0B"
+                      />
+                      <path
+                        d="M42,-20 Q20,-25 0,-15 L0,24 Q20,14 42,19 Z"
+                        fill="#FBBF24"
+                      />
                       <line x1="0" y1="-15" x2="0" y2="24" stroke="#78350F" strokeWidth="2" />
-                      <line x1="-32" y1="-6" x2="-10" y2="-4" stroke="#fff" strokeWidth="2" opacity="0.8" />
-                      <line x1="10" y1="-4" x2="32" y2="-6" stroke="#fff" strokeWidth="2" opacity="0.8" />
+                      <line
+                        x1="-32"
+                        y1="-6"
+                        x2="-10"
+                        y2="-4"
+                        stroke="#fff"
+                        strokeWidth="2"
+                        opacity="0.8"
+                      />
+                      <line
+                        x1="10"
+                        y1="-4"
+                        x2="32"
+                        y2="-6"
+                        stroke="#fff"
+                        strokeWidth="2"
+                        opacity="0.8"
+                      />
                     </g>
                   </svg>
                 )}
 
                 {idx === 3 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.8" className="anim-ripple" />
-                    <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.2" className="anim-ripple" style={{ animationDelay: "1s" }} />
+                    <ellipse
+                      cx="80"
+                      cy="74"
+                      rx="26"
+                      ry="6"
+                      fill="none"
+                      stroke="#38BDF8"
+                      strokeWidth="1.8"
+                      className="anim-ripple"
+                    />
+                    <ellipse
+                      cx="80"
+                      cy="74"
+                      rx="26"
+                      ry="6"
+                      fill="none"
+                      stroke="#38BDF8"
+                      strokeWidth="1.2"
+                      className="anim-ripple"
+                      style={{ animationDelay: "1s" }}
+                    />
                     <g className="anim-drop" transform="translate(80,42)">
-                      <path d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z" fill="#38BDF8" />
-                      <path d="M-4 -8 C-6 2 -2 8 2 11" stroke="#E0F2FE" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+                      <path
+                        d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z"
+                        fill="#38BDF8"
+                      />
+                      <path
+                        d="M-4 -8 C-6 2 -2 8 2 11"
+                        stroke="#E0F2FE"
+                        strokeWidth="2.5"
+                        fill="none"
+                        strokeLinecap="round"
+                      />
                     </g>
                   </svg>
                 )}
 
                 {idx === 4 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <circle cx="80" cy="45" r="34" fill="none" stroke="#A855F7" strokeWidth="1.2" strokeDasharray="6 8" opacity="0.4" className="anim-radar" />
+                    <circle
+                      cx="80"
+                      cy="45"
+                      r="34"
+                      fill="none"
+                      stroke="#A855F7"
+                      strokeWidth="1.2"
+                      strokeDasharray="6 8"
+                      opacity="0.4"
+                      className="anim-radar"
+                    />
                     <g className="anim-shield" transform="translate(80,45)">
-                      <path d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z" fill="#10B981" stroke="#6EE7B7" strokeWidth="1.8" />
-                      <path d="M-11 1 L-3 10 L13 -8" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+                      <path
+                        d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z"
+                        fill="#10B981"
+                        stroke="#6EE7B7"
+                        strokeWidth="1.8"
+                      />
+                      <path
+                        d="M-11 1 L-3 10 L13 -8"
+                        fill="none"
+                        stroke="#fff"
+                        strokeWidth="3.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </g>
                   </svg>
                 )}
 
                 {idx === 5 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path d="M18 45 Q42 28 68 45" fill="none" stroke="#818CF8" strokeWidth="2" strokeDasharray="4 4" opacity="0.6" />
+                    <path
+                      d="M18 45 Q42 28 68 45"
+                      fill="none"
+                      stroke="#818CF8"
+                      strokeWidth="2"
+                      strokeDasharray="4 4"
+                      opacity="0.6"
+                    />
                     <ellipse cx="98" cy="76" rx="16" ry="4" fill="#000" opacity="0.4" />
                     <g className="anim-ball" transform="translate(98,44)">
-                      <circle cx="0" cy="0" r="21" fill="#6366F1" stroke="#A5B4FC" strokeWidth="1.5" />
-                      <polygon points="0,-9 9,-3 6,8 -6,8 -9,-3" fill="#0F172A" />
-                      <path d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3" stroke="#0F172A" strokeWidth="2" />
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="21"
+                        fill="#6366F1"
+                        stroke="#A5B4FC"
+                        strokeWidth="1.5"
+                      />
+                      <polygon
+                        points="0,-9 9,-3 6,8 -6,8 -9,-3"
+                        fill="#0F172A"
+                      />
+                      <path
+                        d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3"
+                        stroke="#0F172A"
+                        strokeWidth="2"
+                      />
                     </g>
                   </svg>
                 )}
@@ -795,7 +1143,9 @@ setTimeout(() => {
       <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
         <div className="flex items-end justify-between reveal">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">গ্যালারি</span>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              গ্যালারি
+            </span>
             <h2 className="text-2xl sm:text-3xl font-black mt-2">
               কাজের <span className="grad-text">ছবি</span>
             </h2>
@@ -807,7 +1157,12 @@ setTimeout(() => {
               key={i}
               className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 hover:scale-[1.02] transition-all duration-300 cursor-pointer shadow-lg group relative"
             >
-              <img src={url} alt={`gallery ${i + 1}`} className="w-full h-full object-cover" loading="lazy" />
+              <img
+                src={url}
+                alt={`gallery ${i + 1}`}
+                className="w-full h-full object-cover"
+                loading="lazy"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           ))}
@@ -853,7 +1208,7 @@ setTimeout(() => {
             />
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all"
+              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
             >
               পাঠান
             </button>
@@ -868,7 +1223,9 @@ setTimeout(() => {
             <div className="flex items-center gap-2">
               <BrandMark />
               <div>
-                <p className="font-bold text-white text-xs sm:text-sm">মোঃ আব্দুল করিম</p>
+                <p className="font-bold text-white text-xs sm:text-sm">
+                  মোঃ আব্দুল করিম
+                </p>
                 <p className="text-[10px]">বনভেটি ইউনিয়ন • ২০২৫</p>
               </div>
             </div>
@@ -879,9 +1236,21 @@ setTimeout(() => {
           <div>
             <p className="text-white font-bold text-xs mb-3">দ্রুত লিংক</p>
             <ul className="space-y-1.5 text-xs">
-              <li><a href="#story" className="hover:text-emerald-400 transition-colors">আমার গল্প</a></li>
-              <li><a href="#plan" className="hover:text-emerald-400 transition-colors">পরিকল্পনা</a></li>
-              <li><a href="#gallery" className="hover:text-emerald-400 transition-colors">গ্যালারি</a></li>
+              <li>
+                <a href="#story" className="hover:text-emerald-400 transition-colors">
+                  আমার গল্প
+                </a>
+              </li>
+              <li>
+                <a href="#plan" className="hover:text-emerald-400 transition-colors">
+                  পরিকল্পনা
+                </a>
+              </li>
+              <li>
+                <a href="#gallery" className="hover:text-emerald-400 transition-colors">
+                  গ্যালারি
+                </a>
+              </li>
             </ul>
           </div>
           <div>
@@ -895,14 +1264,20 @@ setTimeout(() => {
           <div>
             <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
             <button
-              onClick={() => setAuthModal("login")}
-              className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
+              onClick={() => {
+                setAuthMsg("");
+                setAuthModal("login");
+              }}
+              className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
             >
               লগইন করুন →
             </button>
             <button
-              onClick={() => setAuthModal("register")}
-              className="text-xs text-amber-400 font-bold hover:underline block"
+              onClick={() => {
+                setAuthMsg("");
+                setAuthModal("register");
+              }}
+              className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
             >
               রেজিস্ট্রেশন করুন →
             </button>
