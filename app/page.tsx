@@ -40,6 +40,7 @@ const DEFAULT_NOTICE: NoticeData = {
 
 const REMEMBER_KEY = "kharna_remember_session";
 const NOTICE_SEEN_KEY = "bonbheti_seen_notice_version";
+const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, এখন লগইন করা যাবে না।";
 
 function BrandMark() {
   return (
@@ -148,6 +149,11 @@ export default function Home() {
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("login") === "1") {
+        setAuthMsg("");
+        setAuthModal("login");
+      }
       const saved = window.localStorage.getItem(REMEMBER_KEY);
       if (saved === "0") setRememberSession(false);
     } catch {}
@@ -184,7 +190,10 @@ export default function Home() {
       const isAdmin = await verifyAdminSession(sessionData.session?.user?.id);
       if (!active) return;
 
-      if (settings.maintenanceMode && !isAdmin) {
+      const params = new URLSearchParams(window.location.search);
+      const wantsLogin = params.get("login") === "1";
+
+      if (settings.maintenanceMode && !isAdmin && !wantsLogin) {
         window.location.replace("/maintenance");
         return;
       }
@@ -207,17 +216,6 @@ export default function Home() {
       authListener.subscription.unsubscribe();
     };
   }, []);
-
-  useEffect(() => {
-    if (checkingGuard) return;
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("login") === "1" && !isAdminLoggedIn) {
-        setAuthMsg("");
-        setAuthModal("login");
-      }
-    } catch {}
-  }, [checkingGuard, isAdminLoggedIn]);
 
   useEffect(() => {
     (async () => {
@@ -301,9 +299,7 @@ export default function Home() {
     setAuthMsg("");
     try {
       if (authModal === "register") {
-        setAuthMsg(
-          "❌ এই পোর্টালে শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট অনুমোদিত; নতুন রেজিস্ট্রেশন বন্ধ আছে।"
-        );
+        setAuthMsg(MAINTENANCE_MSG);
         return;
       }
 
@@ -323,7 +319,7 @@ export default function Home() {
       if (roleErr || u?.role !== "admin") {
         await supabase.auth.signOut();
         setIsAdminLoggedIn(false);
-        setAuthMsg("❌ শুধুমাত্র অ্যাডমিন এই পোর্টালে লগইন করতে পারবেন।");
+        setAuthMsg(MAINTENANCE_MSG);
         return;
       }
 
@@ -339,7 +335,7 @@ export default function Home() {
       setAuthMsg("✅ অ্যাডমিন লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
       setTimeout(() => {
         window.location.replace("/dashboard");
-      }, 500);
+      }, 450);
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
     } finally {
@@ -634,7 +630,7 @@ export default function Home() {
       {/* ================= AUTH MODAL (ADMIN ONLY) ================= */}
       {authModal && (
         <div
-          className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-[999] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
           onClick={() => {
             setAuthModal(null);
             setAuthMsg("");
@@ -702,9 +698,7 @@ export default function Home() {
                 <BrandMark />
                 <div>
                   <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
-                  <p className="text-[10px] text-emerald-300">
-                    শুধুমাত্র অ্যাডমিন লগইন
-                  </p>
+                  <p className="text-[10px] text-emerald-300">শুধুমাত্র অ্যাডমিন লগইন</p>
                 </div>
               </div>
 
@@ -727,7 +721,7 @@ export default function Home() {
                   type="button"
                   onClick={() => {
                     setAuthModal("register");
-                    setAuthMsg("❌ নতুন রেজিস্ট্রেশন বন্ধ আছে।");
+                    setAuthMsg(MAINTENANCE_MSG);
                   }}
                   className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     authModal === "register"
@@ -745,7 +739,7 @@ export default function Home() {
               <p className="text-xs text-slate-400 mt-1 mb-5">
                 {authModal === "login"
                   ? "ড্যাশবোর্ডে প্রবেশ করতে অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিন।"
-                  : "শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করা যাবে।"}
+                  : MAINTENANCE_MSG}
               </p>
 
               <form onSubmit={handleAuth} className="space-y-3.5">
@@ -826,7 +820,7 @@ export default function Home() {
                     className={`text-xs rounded-xl px-3.5 py-2.5 border ${
                       authMsg.startsWith("✅")
                         ? "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
-                        : "bg-rose-500/10 border-rose-400/30 text-rose-200"
+                        : "bg-amber-500/15 border-amber-400/40 text-amber-200 font-semibold"
                     }`}
                   >
                     {authMsg}
