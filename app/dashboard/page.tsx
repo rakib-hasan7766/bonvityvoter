@@ -47,9 +47,15 @@ type ModalState =
   | { type: "family"; voter: Voter };
 
 const DEFAULT_HERO_IMAGE =
-  "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&q=80";
+  "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=800&q=80";
 const DEFAULT_ABOUT_IMAGE =
   "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80";
+const DEFAULT_GALLERY = [
+  "https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=600&q=80",
+  "https://images.unsplash.com/photo-1517048676732-d65bc937f952?w=600&q=80",
+  "https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=600&q=80",
+  "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
+];
 
 function CustomSelect({
   value, onChange, options, title, className = "",
@@ -239,7 +245,7 @@ export default function DashboardPage() {
   const [addingArea, setAddingArea] = useState(false);
   const [userActivities, setUserActivities] = useState<Record<string, { search_count: number; card_open_count: number }>>({});
 
-  // Notice & Site Images (Admin)
+  // Notice & Site Images (Admin, no previews)
   const [noticeEnabled, setNoticeEnabled] = useState(false);
   const [noticeTitle, setNoticeTitle] = useState("");
   const [noticeBody, setNoticeBody] = useState("");
@@ -247,6 +253,7 @@ export default function DashboardPage() {
 
   const [heroImageUrl, setHeroImageUrl] = useState(DEFAULT_HERO_IMAGE);
   const [aboutImageUrl, setAboutImageUrl] = useState(DEFAULT_ABOUT_IMAGE);
+  const [galleryUrls, setGalleryUrls] = useState<string[]>(DEFAULT_GALLERY);
   const [savingImages, setSavingImages] = useState(false);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
@@ -311,8 +318,17 @@ export default function DashboardPage() {
     const { data } = await supabase
       .from("site_content")
       .select("key,value")
-      .in("key", ["notice_data", "hero_image", "about_image"]);
+      .in("key", [
+        "notice_data",
+        "hero_image",
+        "about_image",
+        "gallery_1",
+        "gallery_2",
+        "gallery_3",
+        "gallery_4",
+      ]);
     if (!data) return;
+    const nextGallery = [...DEFAULT_GALLERY];
     data.forEach((row: any) => {
       if (row.key === "notice_data" && row.value) {
         try {
@@ -325,8 +341,12 @@ export default function DashboardPage() {
         setHeroImageUrl(row.value);
       } else if (row.key === "about_image" && row.value) {
         setAboutImageUrl(row.value);
+      } else if (row.key?.startsWith("gallery_") && row.value) {
+        const idx = parseInt(row.key.replace("gallery_", ""), 10) - 1;
+        if (idx >= 0 && idx < 4) nextGallery[idx] = row.value;
       }
     });
+    setGalleryUrls(nextGallery);
   }, []);
 
   const loadVoters = useCallback(async (silent = false) => {
@@ -471,17 +491,23 @@ export default function DashboardPage() {
     try {
       const hero = heroImageUrl.trim() || DEFAULT_HERO_IMAGE;
       const about = aboutImageUrl.trim() || DEFAULT_ABOUT_IMAGE;
+      const g = [0, 1, 2, 3].map(i => galleryUrls[i]?.trim() || DEFAULT_GALLERY[i]);
       const { error } = await supabase.from("site_content").upsert(
         [
           { key: "hero_image", value: hero },
           { key: "about_image", value: about },
+          { key: "gallery_1", value: g[0] },
+          { key: "gallery_2", value: g[1] },
+          { key: "gallery_3", value: g[2] },
+          { key: "gallery_4", value: g[3] },
         ],
         { onConflict: "key" }
       );
       if (error) throw error;
       setHeroImageUrl(hero);
       setAboutImageUrl(about);
-      showToast("হিরো ও প্রার্থীর ছবি আপডেট হয়েছে ✓");
+      setGalleryUrls(g);
+      showToast("সব ছবির লিংক আপডেট হয়েছে ✓");
     } catch (err: any) {
       showAlert("ছবি সেভ ব্যর্থ: " + (err?.message || "অজানা সমস্যা"), "error");
     } finally {
@@ -1517,43 +1543,46 @@ export default function DashboardPage() {
               </button>
             </form>
 
-            <form onSubmit={saveSiteImages} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
-              <p className="text-sm font-bold text-slate-900">হিরো ছবি ও প্রার্থীর ছবি পরিবর্তন</p>
+            <form onSubmit={saveSiteImages} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+              <p className="text-sm font-bold text-slate-900">ছবির লিংক পরিবর্তন (প্রিভিউ ছাড়া)</p>
 
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-[11px] font-semibold text-slate-600">হিরো ছবির লিংক (Hero Image)</label>
-                  <input
-                    value={heroImageUrl}
-                    onChange={e => setHeroImageUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
-                  />
-                  <div className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                    <img
-                      src={heroImageUrl || DEFAULT_HERO_IMAGE}
-                      alt="Hero preview"
-                      className="w-full h-full object-cover"
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">হিরো ছবির লিংক</label>
+                <input
+                  value={heroImageUrl}
+                  onChange={e => setHeroImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">প্রার্থীর ছবির লিংক</label>
+                <input
+                  value={aboutImageUrl}
+                  onChange={e => setAboutImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                {[0, 1, 2, 3].map(idx => (
+                  <div key={idx}>
+                    <label className="text-[11px] font-semibold text-slate-600">
+                      গ্যালারি ছবি {toBn(idx + 1)} লিংক
+                    </label>
+                    <input
+                      value={galleryUrls[idx] || ""}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setGalleryUrls(prev => prev.map((x, i) => (i === idx ? val : x)));
+                      }}
+                      placeholder="https://..."
+                      className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
                     />
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <label className="text-[11px] font-semibold text-slate-600">প্রার্থীর ছবির লিংক (About / Candidate Pic)</label>
-                  <input
-                    value={aboutImageUrl}
-                    onChange={e => setAboutImageUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
-                  />
-                  <div className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
-                    <img
-                      src={aboutImageUrl || DEFAULT_ABOUT_IMAGE}
-                      alt="Candidate preview"
-                      className="w-full h-full object-cover"
-                    />
-                  </div>
-                </div>
+                ))}
               </div>
 
               <button
