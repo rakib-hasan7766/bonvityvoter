@@ -124,6 +124,7 @@ export default function Home() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceLocked, setMaintenanceLocked] = useState(false);
   const [checkingGuard, setCheckingGuard] = useState(true);
 
   const [notice, setNotice] = useState<NoticeData>(DEFAULT_NOTICE);
@@ -205,10 +206,18 @@ export default function Home() {
       const params = new URLSearchParams(window.location.search);
       const wantsLogin = params.get("login") === "1";
 
-      if (isMaint && role !== "admin" && !wantsLogin) {
+      if (isMaint && role !== "admin") {
+        setMaintenanceLocked(true);
+        if (wantsLogin) {
+          setAuthModal("login");
+          setCheckingGuard(false);
+          return;
+        }
         window.location.replace("/maintenance");
         return;
       }
+
+      setMaintenanceLocked(false);
       setCheckingGuard(false);
     })();
 
@@ -291,7 +300,7 @@ export default function Home() {
     );
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [c, checkingGuard]);
+  }, [c, checkingGuard, maintenanceLocked]);
 
   const renderTitle = (text: string) => {
     const parts = text.split("পাশে");
@@ -354,6 +363,23 @@ export default function Home() {
     return (
       <main className="min-h-screen bg-[#050A14] flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+      </main>
+    );
+  }
+
+  if (maintenanceLocked && !isAdminLoggedIn) {
+    return (
+      <main className="min-h-screen bg-[#050A14] text-white flex items-center justify-center p-4">
+        <AdminLoginModal
+          mode={authModal || "login"}
+          lockClose={true}
+          onClose={() => window.location.replace("/maintenance")}
+          onLoginSuccess={({ isAdmin }) => {
+            setIsLoggedIn(true);
+            setIsAdminLoggedIn(isAdmin);
+            if (isAdmin) setMaintenanceLocked(false);
+          }}
+        />
       </main>
     );
   }
@@ -1132,10 +1158,12 @@ export default function Home() {
       {/* ================= SEPARATE LOGIN MODAL ================= */}
       <AdminLoginModal
         mode={authModal}
+        lockClose={maintenanceMode && !isAdminLoggedIn}
         onClose={() => setAuthModal(null)}
         onLoginSuccess={({ isAdmin }) => {
           setIsLoggedIn(true);
           setIsAdminLoggedIn(isAdmin);
+          if (isAdmin) setMaintenanceLocked(false);
         }}
       />
 
