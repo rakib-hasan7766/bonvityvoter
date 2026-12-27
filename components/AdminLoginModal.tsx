@@ -104,7 +104,7 @@ export default function AdminLoginModal({
         .maybeSingle();
 
       const role = u?.role || "user";
-      const isAdmin = role === "admin";
+      const isAdmin = role === "admin" || role === "super_admin";
 
       if (isMaint && !isAdmin) {
         await supabase.auth.signOut();
