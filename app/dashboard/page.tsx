@@ -60,6 +60,8 @@ const DEFAULT_GALLERY = [
   "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 ];
 const AREA_ORDER_KEY = "bonbheti_area_order_v1";
+const TAB_STORAGE_KEY = "bonbheti_dashboard_tab_v1";
+const AREA_STORAGE_KEY = "bonbheti_dashboard_area_v1";
 
 function CustomSelect({
   value, onChange, options, title, className = "",
@@ -206,8 +208,25 @@ export default function DashboardPage() {
   const profileRef = useRef<any>(null);
   const myAreaIdsRef = useRef<string[]>([]);
 
-  const [activeAreaId, setActiveAreaId] = useState<string>("all");
-  const [tab, setTab] = useState<"search" | "stats" | "opinions" | "requests" | "notice" | "upload" | "print" | "settings" | "users">("search");
+  const [activeAreaId, setActiveAreaId] = useState<string>(() => {
+    if (typeof window === "undefined") return "all";
+    try { return window.localStorage.getItem(AREA_STORAGE_KEY) || "all"; } catch { return "all"; }
+  });
+  const [tab, setTab] = useState<"search" | "stats" | "opinions" | "requests" | "notice" | "upload" | "print" | "settings" | "users">(() => {
+    if (typeof window === "undefined") return "search";
+    try {
+      const saved = window.localStorage.getItem(TAB_STORAGE_KEY);
+      return (saved as any) || "search";
+    } catch { return "search"; }
+  });
+
+  useEffect(() => {
+    try { window.localStorage.setItem(TAB_STORAGE_KEY, tab); } catch {}
+  }, [tab]);
+
+  useEffect(() => {
+    try { window.localStorage.setItem(AREA_STORAGE_KEY, activeAreaId); } catch {}
+  }, [activeAreaId]);
 
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
@@ -425,7 +444,7 @@ export default function DashboardPage() {
       if (p?.role === "manager") {
         const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", uid);
         const ids = (ma || []).map((x: any) => x.area_id); myAreaIdsRef.current = ids; setMyAreaIds(ids);
-        if (ids[0]) setActiveAreaId(ids[0]);
+        if (ids[0]) setActiveAreaId(prev => (prev && (prev === "all" ? false : ids.includes(prev)) ? prev : ids[0]));
       }
       await Promise.all([loadVoters(), loadUserActivity(uid), loadUploads(), loadUserDobRequests(uid), loadSiteSettings()]);
       if (p?.role === "admin" || p?.role === "manager") await loadAdminData();
@@ -520,17 +539,27 @@ export default function DashboardPage() {
   async function deleteOpinion(id: string) {
     if (!isAdmin && !isManager) return;
     showConfirm("এই অভিযোগ ডিলিট করবেন?", async () => {
-      const { error } = await supabase.from("opinions").delete().eq("id", id);
+      const { data, error } = await supabase.from("opinions").delete().eq("id", id).select("id");
       if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; }
-      setOpinions(prev => prev.filter(o => o.id !== id)); showToast("অভিযোগ ডিলিট হয়েছে");
+      if (!data || data.length === 0) {
+        showAlert("ডাটাবেস থেকে ডিলিট হয়নি (Supabase RLS DELETE পলিসি চেক করুন)।", "warning", "অনুমতি নেই");
+        return;
+      }
+      setOpinions(prev => prev.filter(o => o.id !== id));
+      showToast("অভিযোগ ডিলিট হয়েছে ✓");
     }, "danger", "অভিযোগ ডিলিট");
   }
   async function deleteRequestRow(reqId: string) {
     if (!isAdmin) return;
     showConfirm("এই রিকোয়েস্ট ডিলিট করবেন?", async () => {
-      const { error } = await supabase.from("delete_requests").delete().eq("id", reqId);
+      const { data, error } = await supabase.from("delete_requests").delete().eq("id", reqId).select("id");
       if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; }
-      setRequests(prev => prev.filter(r => r.id !== reqId)); showToast("রিকোয়েস্ট ডিলিট হয়েছে");
+      if (!data || data.length === 0) {
+        showAlert("ডাটাবেস থেকে ডিলিট হয়নি (Supabase RLS DELETE পলিসি চেক করুন)।", "warning", "অনুমতি নেই");
+        return;
+      }
+      setRequests(prev => prev.filter(r => r.id !== reqId));
+      showToast("রিকোয়েস্ট ডিলিট হয়েছে ✓");
     }, "danger", "রিকোয়েস্ট ডিলিট");
   }
 
@@ -872,8 +901,9 @@ export default function DashboardPage() {
           <div className="space-y-3">
             <h1 className="text-base font-bold text-slate-900">অভিযোগ ও মতামত ({toBn(opinions.length)})</h1>
             {opinions.length === 0 ? (
-              <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
-                এখনো কোনো অভিযোগ বা মতামত জমা পড়েনি।
+              <div className="bg-white border border-amber-200 rounded-xl p-6 text-center space-y-1.5 shadow-sm">
+                <p className="text-sm font-bold text-slate-800">বর্তমানে কোনো অভিযোগ বা মতামত নেই</p>
+                <p className="text-xs text-slate-500">হোম পেজ থেকে কেউ মতামত বা অভিযোগ পাঠালে এখানে দেখাবে।</p>
               </div>
             ) : (
               <div className="grid sm:grid-cols-2 gap-3">
