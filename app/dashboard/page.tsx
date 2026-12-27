@@ -168,7 +168,8 @@ async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial:
   return new Promise(resolve => { canvas.toBlob(blob => { if (blob) resolve(blob); }, "image/png", 0.95); });
 }
 function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+  ctx.beginPath(); ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const words = String(text).split(" "); const lines: string[] = []; let current = "";
@@ -358,29 +359,52 @@ export default function DashboardPage() {
     setUserActivities(actMap);
   }, []);
 
-  const loadProfile = useCallback(async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.user) return;
-    const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
-    if (p) { profileRef.current = p; setProfile(p); }
-  }, []);
-
   useEffect(() => {
-    (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) { setLoading(false); return; }
-      const { data: p } = await supabase.from("users").select("*").eq("id", session.user.id).single();
+    let active = true;
+
+    const initDashboard = async (userId?: string) => {
+      let uid = userId;
+      if (!uid) {
+        const { data: { session } } = await supabase.auth.getSession();
+        uid = session?.user?.id;
+        if (!uid) {
+          await new Promise((r) => setTimeout(r, 350));
+          const { data: retry } = await supabase.auth.getSession();
+          uid = retry.session?.user?.id;
+        }
+      }
+      if (!active) return;
+      if (!uid) { setLoading(false); return; }
+
+      const { data: p } = await supabase.from("users").select("*").eq("id", uid).single();
+      if (!active) return;
       profileRef.current = p; setProfile(p);
+
       const { data: areaList } = await supabase.from("areas").select("*").order("name");
+      if (!active) return;
       setAreas(areaList || []); if (areaList?.[0]) setUploadAreaId(areaList[0].id);
+
       if (p?.role === "manager") {
-        const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", session.user.id);
+        const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", uid);
         const ids = (ma || []).map((x: any) => x.area_id); myAreaIdsRef.current = ids; setMyAreaIds(ids);
         if (ids[0]) setActiveAreaId(ids[0]);
       }
-      await Promise.all([loadVoters(), loadUserActivity(session.user.id), loadUploads(), loadUserDobRequests(session.user.id), loadSiteSettings()]);
+      await Promise.all([loadVoters(), loadUserActivity(uid), loadUploads(), loadUserDobRequests(uid), loadSiteSettings()]);
       if (p?.role === "admin" || p?.role === "manager") await loadAdminData();
-    })();
+    };
+
+    initDashboard();
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      if (event === "SIGNED_IN" && session?.user?.id && !profileRef.current) {
+        initDashboard(session.user.id);
+      } else if (event === "SIGNED_OUT") {
+        profileRef.current = null; setProfile(null);
+      }
+    });
+
+    return () => { active = false; listener.subscription.unsubscribe(); };
   }, [loadVoters, loadUserActivity, loadUploads, loadUserDobRequests, loadAdminData, loadSiteSettings]);
 
   async function saveNotice(e: React.FormEvent) {
