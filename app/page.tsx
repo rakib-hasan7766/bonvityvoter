@@ -170,7 +170,8 @@ export default function Home() {
         .maybeSingle();
 
       const role = u?.role || "user";
-      if (isMaint && role !== "admin") {
+      const isAdminRole = role === "admin" || role === "super_admin";
+      if (isMaint && !isAdminRole) {
         await supabase.auth.signOut();
         if (active) {
           setIsLoggedIn(false);
@@ -181,7 +182,7 @@ export default function Home() {
 
       if (active) {
         setIsLoggedIn(true);
-        setIsAdminLoggedIn(role === "admin");
+        setIsAdminLoggedIn(isAdminRole);
       }
       return { loggedIn: true, role };
     };
@@ -206,7 +207,7 @@ export default function Home() {
       const params = new URLSearchParams(window.location.search);
       const wantsLogin = params.get("login") === "1";
 
-      if (isMaint && role !== "admin") {
+      if (isMaint && role !== "admin" && role !== "super_admin") {
         setMaintenanceLocked(true);
         if (wantsLogin) {
           setAuthModal("login");

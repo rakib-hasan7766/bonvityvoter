@@ -438,7 +438,7 @@ export function parseVoterExcel(
 }
 
 export type RelationType =
-  | "আপন ভাই / বোন"
+  | "সম্ভাব্য আপন ভাই / বোন"
   | "সম্ভাব্য বোন / ভাই"
   | "সম্ভাব্য ভাই / বোন"
   | "মা"
@@ -485,7 +485,7 @@ const RELATION_PRIORITY: Record<RelationType, number> = {
   বাবা: 1,
   মা: 2,
   "নির্বাচিত ভোটার": 3,
-  "আপন ভাই / বোন": 4,
+  "সম্ভাব্য আপন ভাই / বোন": 4,
   "স্বামী / স্ত্রী": 5,
   সন্তান: 6,
   "সম্ভাব্য বোন / ভাই": 7,
@@ -540,7 +540,7 @@ export function computeFamilyForTarget<T extends FamilyVoter>(
         : null;
 
     if (fatherMatch && motherMatch) {
-      pushRel(b, "আপন ভাই / বোন");
+      pushRel(b, "সম্ভাব্য আপন ভাই / বোন");
       continue;
     }
 

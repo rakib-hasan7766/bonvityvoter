@@ -12,7 +12,7 @@ import {
   PRINT_LAYOUT_STORAGE_KEY, loadPrintLayoutFromStorage,
 } from "@/lib/print-slip";
 import {
-  DEFAULT_SITE_SETTINGS, SiteSettingsData, parseSiteSettings, saveSiteSettings,
+  DEFAULT_SITE_SETTINGS, SiteSettingsData, fetchSiteSettings, parseSiteSettings, saveSiteSettings,
 } from "@/lib/site-settings";
 import PrintLayoutSection from "@/components/PrintLayoutSection";
 
@@ -105,7 +105,13 @@ function CustomSelect({
   );
 }
 
-function getTodayStr() { return new Date().toISOString().split("T")[0]; }
+// supabase-js resolves with an error object instead of throwing.
+async function must(query: PromiseLike<{ error: { message: string } | null }>) {
+  const { error } = await query;
+  if (error) throw new Error(error.message);
+}
+
+function getTodayStr() { return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date()); }
 function formatDateTimeBn(iso?: string | null) {
   if (!iso) return "সময় উল্লেখ নেই";
   try { return new Date(iso).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" }); }
@@ -123,7 +129,7 @@ function relationChipStyle(rel: RelationType): string {
     case "বাবা": return "bg-blue-600 text-white";
     case "মা": return "bg-purple-600 text-white";
     case "নির্বাচিত ভোটার": return "bg-emerald-900 text-white";
-    case "আপন ভাই / বোন": return "bg-emerald-600 text-white";
+    case "সম্ভাব্য আপন ভাই / বোন": return "bg-emerald-600 text-white";
     case "সম্ভাব্য ভাই / বোন": return "bg-amber-400 text-slate-900";
     case "সম্ভাব্য বোন / ভাই": return "bg-amber-400 text-slate-900";
     case "সন্তান": return "bg-teal-600 text-white";
@@ -401,7 +407,7 @@ export default function DashboardPage() {
     if (onlyAreas && onlyAreas.length === 0) { setAllVoters([]); if (!silent) setLoading(false); return; }
     const PAGE = 1000; let from = 0; let all: Voter[] = [];
     while (true) {
-      let q = supabase.from("voters").select("id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id").eq("is_deleted", false).order("serial_no", { ascending: true });
+      let q = supabase.from("voters").select("id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id").eq("is_deleted", false).order("serial_no", { ascending: true }).order("id");
       if (onlyAreas) q = q.in("area_id", onlyAreas);
       const { data, error } = await q.range(from, from + PAGE - 1);
       if (error || !data || data.length === 0) break;
@@ -411,7 +417,6 @@ export default function DashboardPage() {
     }
     if (all.length > 0) {
       setAllVoters(all);
-      try { const s = JSON.stringify(all); if (s.length < 4_000_000) localStorage.setItem("bonbheti_voters_cache", s); } catch {}
     }
     if (!silent) setLoading(false);
   }, []);
@@ -450,6 +455,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let active = true;
+    // Remove the voter list that earlier versions cached on this device.
+    try { window.localStorage.removeItem("bonbheti_voters_cache"); } catch {}
 
     const initDashboard = async (userId?: string) => {
       let uid = userId;
@@ -467,6 +474,11 @@ export default function DashboardPage() {
 
       const { data: p } = await supabase.from("users").select("*").eq("id", uid).single();
       if (!active) return;
+      if (p?.role !== "admin" && p?.role !== "super_admin") {
+        const settings = await fetchSiteSettings();
+        if (!active) return;
+        if (settings.maintenanceMode) { window.location.replace("/maintenance"); return; }
+      }
       profileRef.current = p; setProfile(p);
 
       const { data: areaList } = await supabase.from("areas").select("*").order("name");
@@ -546,10 +558,10 @@ export default function DashboardPage() {
     if (!isAdmin || wipeConfirmText.trim() !== "DELETE ALL") return;
     setWipingData(true);
     try {
-      await supabase.from("delete_requests").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-      await supabase.from("opinions").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-      await supabase.from("voters").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-      await supabase.from("uploads").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+      await must(supabase.from("delete_requests").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
+      await must(supabase.from("opinions").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
+      await must(supabase.from("voters").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
+      await must(supabase.from("uploads").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
       setWipeConfirmText("");
       await Promise.all([loadVoters(true), loadUploads(), loadAdminData()]);
       showToast("সব ভোটার, আপলোড, রিকোয়েস্ট ও অভিযোগ ডিলিট হয়েছে");
@@ -566,8 +578,9 @@ export default function DashboardPage() {
 
   async function markOpinionRead(id: string) {
     if (!isAdmin && !isManager) return;
-    const { error } = await supabase.from("opinions").update({ status: "read" }).eq("id", id);
-    if (!error) { setOpinions(prev => prev.map(o => (o.id === id ? { ...o, status: "read" } : o))); showToast("পঠিত মার্ক করা হয়েছে"); }
+    const { data, error } = await supabase.from("opinions").update({ status: "read" }).eq("id", id).select("id");
+    if (error || !data?.length) { showAlert("আপডেট হয়নি" + (error ? ": " + error.message : " (অনুমতি নেই)"), "error"); return; }
+    { setOpinions(prev => prev.map(o => (o.id === id ? { ...o, status: "read" } : o))); showToast("পঠিত মার্ক করা হয়েছে"); }
   }
   async function deleteOpinion(id: string) {
     if (!isAdmin && !isManager) return;
@@ -670,14 +683,15 @@ export default function DashboardPage() {
     const updater = (x: Voter): Voter => (x.id === v.id ? { ...x, is_starred: newVal } : x);
     setAllVoters(prev => prev.map(updater)); setResults(prev => prev.map(r => (r.voter.id === v.id ? { ...r, voter: updater(r.voter) } : r)));
     setModalStack(prev => prev.map(m => (m.voter.id === v.id ? { ...m, voter: updater(m.voter) } : m)));
-    await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
+    const { error } = await supabase.from("voters").update({ is_starred: newVal }).eq("id", v.id);
+    if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); loadVoters(true); }
   }
 
   function handleDeleteVoter(v: Voter) {
     if (isAdmin) {
-      showConfirm("এই ভোটার ডিলিট করবেন?", async () => { await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id); closeModal(); loadVoters(true); showToast("ভোটার ডিলিট হয়েছে"); }, "danger");
+      showConfirm("এই ভোটার ডিলিট করবেন?", async () => { const { error } = await supabase.from("voters").update({ is_deleted: true }).eq("id", v.id); if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; } closeModal(); loadVoters(true); showToast("ভোটার ডিলিট হয়েছে"); }, "danger");
     } else if (isManager) {
-      showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => { if (!reason.trim()) return; await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, request_type: "delete", reason: reason.trim() }); showAlert("ডিলিট রিকোয়েস্ট পাঠানো হয়েছে।", "success"); });
+      showPrompt("ডিলিট করার কারণ লিখুন:", async (reason) => { if (!reason.trim()) return; const { error } = await supabase.from("delete_requests").insert({ voter_id: v.id, requested_by: profile?.id, request_type: "delete", reason: reason.trim() }); if (error) { showAlert("রিকোয়েস্ট পাঠানো যায়নি: " + error.message, "error"); return; } showAlert("ডিলিট রিকোয়েস্ট পাঠানো হয়েছে।", "success"); });
     }
   }
 
@@ -715,21 +729,24 @@ export default function DashboardPage() {
         if (upErr) throw upErr;
 
         const parsed = await parseVoterExcel(file, uploadAreaId, uploadGender, upData.id);
+        let added = 0;
         for (let i = 0; i < parsed.length; i += 100) {
-          const { error } = await supabase
+          const { data: inserted, error } = await supabase
             .from("voters")
-            .upsert(parsed.slice(i, i + 100), { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
+            .upsert(parsed.slice(i, i + 100), { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true })
+            .select("id");
           if (error) throw error;
+          added += inserted?.length ?? 0;
         }
-        await supabase.from("uploads").update({ row_count: parsed.length }).eq("id", upData.id);
-        totalImported += parsed.length;
-        setUploadLogs(prev => [...prev, { name: file.name, status: `${toBn(parsed.length)} জন আপলোড হয়েছে`, ok: true }]);
+        await supabase.from("uploads").update({ row_count: added }).eq("id", upData.id);
+        totalImported += added;
+        setUploadLogs(prev => [...prev, { name: file.name, status: `নতুন ${toBn(added)} জন, আগে থেকে ছিল ${toBn(parsed.length - added)} জন`, ok: true }]);
       } catch (err: any) {
         setUploadLogs(prev => [...prev, { name: file.name, status: err?.message || "আপলোড ব্যর্থ", ok: false }]);
       }
     }
 
-    setUploadMsg(`✅ সম্পন্ন — মোট ${toBn(totalImported)} জন ভোটার আপলোড হয়েছে।`);
+    setUploadMsg(`✅ সম্পন্ন — মোট ${toBn(totalImported)} জন নতুন ভোটার যোগ হয়েছে।`);
     await Promise.all([loadVoters(true), loadUploads()]);
     setUploading(false);
   }, [uploadAreaId, uploadGender, profile?.id, loadVoters, loadUploads]);
@@ -743,7 +760,7 @@ export default function DashboardPage() {
 
   function deleteUpload(u: UploadRow) {
     if (!isAdmin) return;
-    showConfirm(`"${u.filename}" ডিলিট করবেন?`, async () => { setDeletingUploadId(u.id); await supabase.from("voters").delete().eq("upload_id", u.id); await supabase.from("uploads").delete().eq("id", u.id); setDeletingUploadId(null); await Promise.all([loadVoters(true), loadUploads()]); showToast("ডিলিট হয়েছে"); }, "danger");
+    showConfirm(`"${u.filename}" ডিলিট করবেন?`, async () => { setDeletingUploadId(u.id); try { await must(supabase.from("voters").delete().eq("upload_id", u.id)); await must(supabase.from("uploads").delete().eq("id", u.id)); showToast("ডিলিট হয়েছে"); } catch (err: any) { showAlert("ডিলিট ব্যর্থ: " + err.message, "error"); } finally { setDeletingUploadId(null); await Promise.all([loadVoters(true), loadUploads()]); } }, "danger");
   }
 
   async function updateUserRole(userId: string, newRole: string) {
@@ -770,12 +787,19 @@ export default function DashboardPage() {
   async function toggleManagerArea(managerId: string, areaId: string) { if (!isAdmin) return; const ex = managerAreas.find(m => m.manager_id === managerId && m.area_id === areaId); if (ex) await supabase.from("manager_areas").delete().eq("id", ex.id); else await supabase.from("manager_areas").insert({ manager_id: managerId, area_id: areaId }); await loadAdminData(); }
   async function handleAddArea(e: React.FormEvent) { e.preventDefault(); if (!isAdmin || !newAreaName.trim()) return; setAddingArea(true); await supabase.from("areas").insert({ name: newAreaName.trim(), union_name: "খরনা", district: "বগুড়া" }); setNewAreaName(""); setAddingArea(false); await loadAdminData(); showToast("এলাকা যোগ হয়েছে"); }
   function renameArea(area: any) { if (!isAdmin) return; showPrompt("নতুন নাম:", async (nm) => { if (!nm.trim()) return; await supabase.from("areas").update({ name: nm.trim() }).eq("id", area.id); await loadAdminData(); showToast("নাম পরিবর্তন হয়েছে"); }, area.name); }
-  function deleteArea(area: any) { if (!isAdmin) return; showConfirm(`"${area.name}" ডিলিট করবেন?`, async () => { await supabase.from("voters").delete().eq("area_id", area.id); await supabase.from("areas").delete().eq("id", area.id); await Promise.all([loadAdminData(), loadVoters(true)]); showToast("এলাকা ডিলিট হয়েছে"); }, "danger"); }
+  function deleteArea(area: any) { if (!isAdmin) return; showConfirm(`"${area.name}" ডিলিট করবেন?`, async () => { try { await must(supabase.from("voters").delete().eq("area_id", area.id)); await must(supabase.from("areas").delete().eq("id", area.id)); showToast("এলাকা ডিলিট হয়েছে"); } catch (err: any) { showAlert("ডিলিট ব্যর্থ: " + err.message, "error"); } finally { await Promise.all([loadAdminData(), loadVoters(true)]); } }, "danger"); }
   async function handleRequest(req: DeleteRequestRow, approve: boolean) {
     if (!isAdmin) return;
-    await supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id);
-    if (approve && req.request_type !== "dob_view") await supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id);
-    await Promise.all([loadAdminData(), loadVoters(true)]); showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
+    try {
+      // Delete first, so a failure leaves the request pending and it can be retried.
+      if (approve && req.request_type !== "dob_view") await must(supabase.from("voters").update({ is_deleted: true }).eq("id", req.voter_id));
+      await must(supabase.from("delete_requests").update({ status: approve ? "approved" : "rejected", reviewed_by: profile?.id, reviewed_at: new Date().toISOString() }).eq("id", req.id));
+      showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
+    } catch (err: any) {
+      showAlert("রিকোয়েস্ট আপডেট ব্যর্থ: " + err.message, "error");
+    } finally {
+      await Promise.all([loadAdminData(), loadVoters(true)]);
+    }
   }
 
   const stats = useMemo(() => {
@@ -790,7 +814,7 @@ export default function DashboardPage() {
   const slipLogVoters = useMemo(() => slipLogUserId ? allVoters.filter(v => v.slip_given && v.slip_given_by === slipLogUserId).sort((a, b) => (b.slip_given_at || "").localeCompare(a.slip_given_at || "")) : [], [allVoters, slipLogUserId]);
   const familyRelations: FamilyRelation<Voter>[] = useMemo(() => familyModalVoter ? computeFamilyForTarget(familyModalVoter, voters) : [], [familyModalVoter, voters]);
   const familyGen1 = useMemo(() => familyRelations.filter(r => r.relation === "বাবা" || r.relation === "মা"), [familyRelations]);
-  const familyGen2 = useMemo(() => familyRelations.filter(r => ["নির্বাচিত ভোটার", "আপন ভাই / বোন", "সম্ভাব্য ভাই / বোন", "সম্ভাব্য বোন / ভাই", "স্বামী / স্ত্রী"].includes(r.relation)), [familyRelations]);
+  const familyGen2 = useMemo(() => familyRelations.filter(r => ["নির্বাচিত ভোটার", "সম্ভাব্য আপন ভাই / বোন", "সম্ভাব্য ভাই / বোন", "সম্ভাব্য বোন / ভাই", "স্বামী / স্ত্রী"].includes(r.relation)), [familyRelations]);
   const familyGen3 = useMemo(() => familyRelations.filter(r => r.relation === "সন্তান"), [familyRelations]);
 
   if (loading || !profile) return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /></div>;
