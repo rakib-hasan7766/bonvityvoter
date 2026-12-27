@@ -140,6 +140,11 @@ export default function Home() {
   const [opinionPhone, setOpinionPhone] = useState("");
   const [opinionMessage, setOpinionMessage] = useState("");
   const [opinionSending, setOpinionSending] = useState(false);
+  const [opinionPopup, setOpinionPopup] = useState<{
+    type: "success" | "error";
+    title: string;
+    message: string;
+  } | null>(null);
 
   useEffect(() => {
     try {
@@ -285,7 +290,9 @@ export default function Home() {
     setAuthMsg("");
     try {
       if (authModal === "register") {
-        setAuthMsg("❌ এই পোর্টালে শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট অনুমোদিত; নতুন রেজিস্ট্রেশন বন্ধ আছে।");
+        setAuthMsg(
+          "❌ এই পোর্টালে শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট অনুমোদিত; নতুন রেজিস্ট্রেশন বন্ধ আছে।"
+        );
         return;
       }
 
@@ -309,6 +316,11 @@ export default function Home() {
         return;
       }
 
+      const { data: sessCheck } = await supabase.auth.getSession();
+      if (!sessCheck.session?.user) {
+        await supabase.auth.refreshSession();
+      }
+
       try {
         window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
       } catch {}
@@ -316,7 +328,7 @@ export default function Home() {
       setAuthMsg("✅ অ্যাডমিন লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
       setTimeout(() => {
         window.location.replace("/dashboard");
-      }, 450);
+      }, 500);
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
     } finally {
@@ -1288,9 +1300,18 @@ export default function Home() {
                 setOpinionName("");
                 setOpinionPhone("");
                 setOpinionMessage("");
-                alert("ধন্যবাদ! আপনার মতামত/অভিযোগ প্রার্থীর কাছে পাঠানো হয়েছে।");
+                setOpinionPopup({
+                  type: "success",
+                  title: "মতামত গ্রহণ করা হয়েছে",
+                  message:
+                    "ধন্যবাদ! আপনার মতামত ও অভিযোগ সরাসরি প্রার্থীর কাছে পৌঁছে গেছে।",
+                });
               } catch (err: any) {
-                alert("পাঠানো যায়নি: " + (err?.message || "আবার চেষ্টা করুন।"));
+                setOpinionPopup({
+                  type: "error",
+                  title: "পাঠানো যায়নি",
+                  message: err?.message || "আবার চেষ্টা করুন।",
+                });
               } finally {
                 setOpinionSending(false);
               }
@@ -1330,6 +1351,52 @@ export default function Home() {
           </form>
         </div>
       </section>
+
+      {/* ================= OPINION POPUP ================= */}
+      {opinionPopup && (
+        <div
+          className="fixed inset-0 z-[110] bg-[#02060E]/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setOpinionPopup(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl glass-card border border-emerald-400/25 overflow-hidden shadow-2xl"
+          >
+            <div
+              className={`p-5 flex items-center gap-3 ${
+                opinionPopup.type === "success"
+                  ? "bg-gradient-to-r from-emerald-600/90 to-emerald-800/90"
+                  : "bg-gradient-to-r from-rose-600/90 to-rose-800/90"
+              }`}
+            >
+              <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center text-xl font-black text-white shrink-0">
+                {opinionPopup.type === "success" ? "✓" : "✕"}
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-wider text-white/75 font-bold">
+                  বনভেটি • খরনা ইউনিয়ন
+                </p>
+                <h3 className="text-base font-extrabold text-white">
+                  {opinionPopup.title}
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                {opinionPopup.message}
+              </p>
+              <button
+                type="button"
+                onClick={() => setOpinionPopup(null)}
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer transition"
+              >
+                ঠিক আছে
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ================= FOOTER ================= */}
       <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
