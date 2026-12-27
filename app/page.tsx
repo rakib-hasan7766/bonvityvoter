@@ -209,6 +209,17 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (checkingGuard) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("login") === "1" && !isAdminLoggedIn) {
+        setAuthMsg("");
+        setAuthModal("login");
+      }
+    } catch {}
+  }, [checkingGuard, isAdminLoggedIn]);
+
+  useEffect(() => {
     (async () => {
       const { data } = await supabase.from("site_content").select("key,value");
       if (data) {
