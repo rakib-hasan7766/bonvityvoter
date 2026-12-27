@@ -437,16 +437,20 @@ export default function DashboardPage() {
     const today = getTodayStr();
     const roleNow = profileRef.current?.role;
     const isAdminNow = roleNow === "admin" || roleNow === "super_admin";
-    const [{ data: u }, { data: ma }, { data: rq }, { data: ar }, { data: act }, { data: op }] = await Promise.all([
+    const [{ data: u }, { data: ma }, { data: rq }, { data: ar }, { data: act }, { data: op }, { data: reads }] = await Promise.all([
       supabase.from("users").select("id,name,email,role,can_view_dob,dob_request_pending,daily_search_limit,daily_card_limit,created_at").order("created_at", { ascending: false }),
       supabase.from("manager_areas").select("*"),
       isAdminNow ? supabase.from("delete_requests").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
       supabase.from("areas").select("*").order("name"),
       isAdminNow ? supabase.from("user_daily_activity").select("*").eq("activity_date", today) : Promise.resolve({ data: [] }),
       supabase.from("opinions").select("*").order("created_at", { ascending: false }),
+      // RLS limits this to the signed-in user's own rows.
+      supabase.from("opinion_reads").select("opinion_id"),
     ]);
     const orderedAreas = applySavedAreaOrder(ar || []);
-    setAllUsers(u || []); setManagerAreas(ma || []); setRequests((rq as DeleteRequestRow[]) || []); setAreas(orderedAreas); setOpinions((op as OpinionRow[]) || []);
+    setAllUsers(u || []); setManagerAreas(ma || []); setRequests((rq as DeleteRequestRow[]) || []); setAreas(orderedAreas); 
+    const readIds = new Set((reads || []).map((r: any) => r.opinion_id));
+    setOpinions(((op as OpinionRow[]) || []).map(o => (readIds.has(o.id) ? { ...o, status: "read" } : o)));
     if (orderedAreas[0]) setUploadAreaId(prev => prev || orderedAreas[0].id);
     const actMap: Record<string, { search_count: number; card_open_count: number }> = {};
     (act || []).forEach((a: any) => { actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count }; });
@@ -577,13 +581,16 @@ export default function DashboardPage() {
   }
 
   async function markOpinionRead(id: string) {
-    if (!isAdmin && !isManager) return;
-    const { data, error } = await supabase.from("opinions").update({ status: "read" }).eq("id", id).select("id");
-    if (error || !data?.length) { showAlert("আপডেট হয়নি" + (error ? ": " + error.message : " (অনুমতি নেই)"), "error"); return; }
-    { setOpinions(prev => prev.map(o => (o.id === id ? { ...o, status: "read" } : o))); showToast("পঠিত মার্ক করা হয়েছে"); }
+    if ((!isAdmin && !isManager) || !profile?.id) return;
+    const { error } = await supabase
+      .from("opinion_reads")
+      .upsert({ opinion_id: id, user_id: profile.id }, { onConflict: "opinion_id,user_id", ignoreDuplicates: true });
+    if (error) { showAlert("আপডেট হয়নি: " + error.message, "error"); return; }
+    setOpinions(prev => prev.map(o => (o.id === id ? { ...o, status: "read" } : o)));
+    showToast("পঠিত মার্ক করা হয়েছে");
   }
   async function deleteOpinion(id: string) {
-    if (!isAdmin && !isManager) return;
+    if (!isAdmin) return;
     showConfirm("এই অভিযোগ ডিলিট করবেন?", async () => {
       const { data, error } = await supabase.from("opinions").delete().eq("id", id).select("id");
       if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; }
@@ -1020,7 +1027,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex gap-1.5 shrink-0">
                       {op.status !== "read" && <button type="button" onClick={() => markOpinionRead(op.id)} className="text-[11px] bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">পঠিত</button>}
-                      <button type="button" onClick={() => deleteOpinion(op.id)} className="text-[11px] bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">ডিলিট</button>
+                      {isAdmin && <button type="button" onClick={() => deleteOpinion(op.id)} className="text-[11px] bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">ডিলিট</button>}
                     </div>
                   </div>
                 ))}
