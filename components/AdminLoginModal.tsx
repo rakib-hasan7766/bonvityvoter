@@ -9,12 +9,14 @@ const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, �
 
 interface AdminLoginModalProps {
   mode: "login" | "register" | null;
+  lockClose?: boolean;
   onClose: () => void;
   onLoginSuccess: (info: { isAdmin: boolean }) => void;
 }
 
 export default function AdminLoginModal({
   mode,
+  lockClose = false,
   onClose,
   onLoginSuccess,
 }: AdminLoginModalProps) {
@@ -30,9 +32,9 @@ export default function AdminLoginModal({
   useEffect(() => {
     if (mode) {
       setTab(mode);
-      setMsg("");
+      setMsg(lockClose ? MAINTENANCE_MSG : "");
     }
-  }, [mode]);
+  }, [mode, lockClose]);
 
   useEffect(() => {
     try {
@@ -125,8 +127,12 @@ export default function AdminLoginModal({
 
   return (
     <div
-      className="fixed inset-0 z-[999] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
       onClick={() => {
+        if (lockClose) {
+          window.location.replace("/maintenance");
+          return;
+        }
         setMsg("");
         setShowPassword(false);
         onClose();
@@ -140,6 +146,10 @@ export default function AdminLoginModal({
           <button
             type="button"
             onClick={() => {
+              if (lockClose) {
+                window.location.replace("/maintenance");
+                return;
+              }
               setMsg("");
               setShowPassword(false);
               onClose();
@@ -168,7 +178,7 @@ export default function AdminLoginModal({
               type="button"
               onClick={() => {
                 setTab("login");
-                setMsg("");
+                setMsg(lockClose ? MAINTENANCE_MSG : "");
               }}
               className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 tab === "login"
@@ -182,7 +192,7 @@ export default function AdminLoginModal({
               type="button"
               onClick={() => {
                 setTab("register");
-                setMsg("");
+                setMsg(lockClose ? MAINTENANCE_MSG : "");
               }}
               className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 tab === "register"
@@ -221,7 +231,7 @@ export default function AdminLoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                placeholder="name@domain.com"
+                placeholder="admin@domain.com"
               />
             </div>
 
