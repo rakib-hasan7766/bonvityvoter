@@ -252,11 +252,15 @@ export default function DashboardPage() {
   const [uploadAreaId, setUploadAreaId] = useState("");
   const [uploadGender, setUploadGender] = useState<"male" | "female">("male");
   const [uploading, setUploading] = useState(false);
+  const [uploadDragActive, setUploadDragActive] = useState(false);
   const [uploadMsg, setUploadMsg] = useState("");
+  const [uploadLogs, setUploadLogs] = useState<{ name: string; status: string; ok: boolean }[]>([]);
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
 
   const [allUsers, setAllUsers] = useState<any[]>([]);
+  const [userSearch, setUserSearch] = useState("");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "user" | "manager" | "admin" | "super_admin">("all");
   const [managerAreas, setManagerAreas] = useState<any[]>([]);
   const [requests, setRequests] = useState<DeleteRequestRow[]>([]);
   const [opinions, setOpinions] = useState<OpinionRow[]>([]);
@@ -307,6 +311,16 @@ export default function DashboardPage() {
   const userMap = useMemo(() => { const m: Record<string, any> = {}; allUsers.forEach(u => (m[u.id] = u)); return m; }, [allUsers]);
   const visibleAreas = useMemo(() => { if (isManager) return areas.filter(a => myAreaIds.includes(a.id)); return areas; }, [areas, isManager, myAreaIds]);
   const voters = useMemo(() => { if (activeAreaId === "all") return allVoters; return allVoters.filter(v => v.area_id === activeAreaId); }, [allVoters, activeAreaId]);
+
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return allUsers.filter(u => {
+      const roleMatch = userRoleFilter === "all" || u.role === userRoleFilter;
+      if (!roleMatch) return false;
+      if (!q) return true;
+      return String(u.name || "").toLowerCase().includes(q) || String(u.email || "").toLowerCase().includes(q);
+    });
+  }, [allUsers, userSearch, userRoleFilter]);
 
   useEffect(() => {
     if (!isManager || visibleAreas.length === 0) return;
@@ -683,19 +697,48 @@ export default function DashboardPage() {
     await navigator.clipboard.writeText(text); showToast("তথ্য কপি হয়েছে ✓");
   }
 
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]; if (!file || !uploadAreaId) return; setUploading(true); setUploadMsg("ফাইল পড়া হচ্ছে...");
-    try {
-      const { data: upData, error: upErr } = await supabase.from("uploads").insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id }).select("id").single();
-      if (upErr) throw upErr;
-      const parsed = await parseVoterExcel(file, uploadAreaId, uploadGender, upData.id);
-      for (let i = 0; i < parsed.length; i += 100) {
-        const { error } = await supabase.from("voters").upsert(parsed.slice(i, i + 100), { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
-        if (error) throw error;
+  const processExcelFiles = useCallback(async (fileList: File[]) => {
+    const validFiles = fileList.filter(f => /\.(xlsx|xls)$/i.test(f.name));
+    if (validFiles.length === 0 || !uploadAreaId) return;
+    setUploading(true);
+    setUploadLogs([]);
+    setUploadMsg(`${toBn(validFiles.length)}টি ফাইল প্রসেস হচ্ছে...`);
+    let totalImported = 0;
+
+    for (const file of validFiles) {
+      try {
+        const { data: upData, error: upErr } = await supabase
+          .from("uploads")
+          .insert({ filename: file.name, area_id: uploadAreaId, gender: uploadGender, row_count: 0, uploaded_by: profile?.id })
+          .select("id")
+          .single();
+        if (upErr) throw upErr;
+
+        const parsed = await parseVoterExcel(file, uploadAreaId, uploadGender, upData.id);
+        for (let i = 0; i < parsed.length; i += 100) {
+          const { error } = await supabase
+            .from("voters")
+            .upsert(parsed.slice(i, i + 100), { onConflict: "area_id,gender,voter_no", ignoreDuplicates: true });
+          if (error) throw error;
+        }
+        await supabase.from("uploads").update({ row_count: parsed.length }).eq("id", upData.id);
+        totalImported += parsed.length;
+        setUploadLogs(prev => [...prev, { name: file.name, status: `${toBn(parsed.length)} জন আপলোড হয়েছে`, ok: true }]);
+      } catch (err: any) {
+        setUploadLogs(prev => [...prev, { name: file.name, status: err?.message || "আপলোড ব্যর্থ", ok: false }]);
       }
-      await supabase.from("uploads").update({ row_count: parsed.length }).eq("id", upData.id);
-      setUploadMsg(`✅ সফল — ${parsed.length} জন ভোটার আপলোড হয়েছে।`); await Promise.all([loadVoters(true), loadUploads()]);
-    } catch (err: any) { setUploadMsg("❌ আপলোড ব্যর্থ: " + (err?.message || "")); } finally { setUploading(false); e.target.value = ""; }
+    }
+
+    setUploadMsg(`✅ সম্পন্ন — মোট ${toBn(totalImported)} জন ভোটার আপলোড হয়েছে।`);
+    await Promise.all([loadVoters(true), loadUploads()]);
+    setUploading(false);
+  }, [uploadAreaId, uploadGender, profile?.id, loadVoters, loadUploads]);
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = e.target.files ? Array.from(e.target.files) : [];
+    e.target.value = "";
+    if (files.length === 0) return;
+    await processExcelFiles(files);
   }
 
   function deleteUpload(u: UploadRow) {
@@ -1027,16 +1070,40 @@ export default function DashboardPage() {
                 <CustomSelect title="এলাকা" value={uploadAreaId} onChange={setUploadAreaId} options={areas.map(a => ({ value: a.id, label: a.name }))} />
                 <CustomSelect title="লিঙ্গ" value={uploadGender} onChange={v => setUploadGender(v as any)} options={[{ value: "male", label: "পুরুষ" }, { value: "female", label: "মহিলা" }]} />
               </div>
-              <label className={`flex items-center justify-center border-2 border-dashed border-slate-300 rounded-xl py-6 cursor-pointer text-sm ${uploading ? "opacity-50" : ""}`}>
-                {uploading ? "প্রসেস হচ্ছে..." : "Excel ফাইল নির্বাচন করুন (.xlsx)"}
-                <input type="file" accept=".xlsx,.xls" disabled={uploading} onChange={handleFileUpload} className="hidden" />
+              <label
+                onDragOver={e => { e.preventDefault(); if (!uploading) setUploadDragActive(true); }}
+                onDragLeave={() => setUploadDragActive(false)}
+                onDrop={async e => {
+                  e.preventDefault();
+                  setUploadDragActive(false);
+                  if (uploading) return;
+                  const files = Array.from(e.dataTransfer.files || []);
+                  if (files.length > 0) await processExcelFiles(files);
+                }}
+                className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-7 px-4 cursor-pointer text-sm transition ${
+                  uploadDragActive ? "border-emerald-500 bg-emerald-50 text-emerald-800" : "border-slate-300 bg-slate-50/60 text-slate-700 hover:border-emerald-400"
+                } ${uploading ? "opacity-50 pointer-events-none" : ""}`}
+              >
+                <span className="font-bold">{uploading ? "ফাইলগুলো প্রসেস হচ্ছে..." : "Excel ফাইল Drag & Drop করুন বা ক্লিক করুন (.xlsx, .xls)"}</span>
+                <span className="text-[11px] text-slate-500 mt-1">একসাথে একাধিক ফাইল আপলোড করা যাবে</span>
+                <input type="file" accept=".xlsx,.xls" multiple disabled={uploading} onChange={handleFileUpload} className="hidden" />
               </label>
-              {uploadMsg && <div className="bg-slate-50 border rounded-lg p-2.5 text-xs">{uploadMsg}</div>}
+              {uploadMsg && <div className="bg-slate-50 border rounded-lg p-2.5 text-xs font-semibold">{uploadMsg}</div>}
+              {uploadLogs.length > 0 && (
+                <div className="space-y-1.5">
+                  {uploadLogs.map((l, i) => (
+                    <div key={`${l.name}-${i}`} className={`flex items-center justify-between text-xs px-3 py-2 rounded-lg border ${l.ok ? "bg-emerald-50 border-emerald-200 text-emerald-800" : "bg-rose-50 border-rose-200 text-rose-700"}`}>
+                      <span className="truncate font-medium">{l.name}</span>
+                      <span className="shrink-0 font-bold ml-2">{l.status}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="grid sm:grid-cols-2 gap-2.5">
               {uploads.map(u => (
                 <div key={u.id} className="bg-white border rounded-xl p-3 flex items-center justify-between gap-2">
-                  <div><p className="text-xs font-semibold break-all">{u.filename}</p><p className="text-[10px] text-slate-500">{areaMap[u.area_id] || "?"} • {toBn(u.row_count)} জন</p></div>
+                  <div><p className="text-xs font-semibold break-all">{u.filename}</p><p className="text-[10px] text-slate-500">{areaMap[u.area_id] || "?"} • {u.gender === "female" ? "মহিলা" : "পুরুষ"} • {toBn(u.row_count)} জন</p></div>
                   <button disabled={deletingUploadId === u.id} onClick={() => deleteUpload(u)} className="text-xs bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg cursor-pointer">ডিলিট</button>
                 </div>
               ))}
@@ -1125,46 +1192,94 @@ export default function DashboardPage() {
               ))}
             </div>
             {!isSuperAdmin && (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {allUsers.map(u => {
-                  const act = userActivities[u.id];
-                  return (
-                    <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
-                        <div className="w-36 shrink-0">
-                          <CustomSelect
-                            title="রোল"
-                            value={u.role}
-                            onChange={nr => updateUserRole(u.id, nr)}
-                            options={[
-                              { value: "user", label: "ইউজার" },
-                              { value: "manager", label: "ম্যানেজার" },
-                              { value: "admin", label: "অ্যাডমিন" },
-                              { value: "super_admin", label: "সুপার অ্যাডমিন" },
-                            ]}
-                          />
-                        </div>
-                      </div>
-                      {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
-                      {u.role === "user" && (
-                        <div className="space-y-2 border-t pt-2">
-                          <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
-                          <div className="grid grid-cols-2 gap-2">
-                            <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
-                            <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
-                          </div>
-                        </div>
-                      )}
-                      {u.role === "manager" && (
-                        <div className="flex flex-wrap gap-1.5 border-t pt-2">
-                          {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
-                        </div>
+              <>
+                <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-sm">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <p className="text-xs font-bold text-slate-800">
+                      ইউজার তালিকা ({toBn(filteredUsers.length)}/{toBn(allUsers.length)})
+                    </p>
+                    {userSearch && (
+                      <button type="button" onClick={() => setUserSearch("")} className="text-[11px] text-emerald-700 font-semibold cursor-pointer">
+                        ক্লিয়ার
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-2 relative">
+                      <input
+                        value={userSearch}
+                        onChange={e => setUserSearch(e.target.value)}
+                        placeholder="নাম বা ইমেইল দিয়ে ইউজার খুঁজুন..."
+                        className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 text-xs select-text focus:outline-none focus:border-emerald-600"
+                      />
+                      {userSearch && (
+                        <button type="button" onClick={() => setUserSearch("")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs cursor-pointer">
+                          ✕
+                        </button>
                       )}
                     </div>
-                  );
-                })}
-              </div>
+                    <CustomSelect
+                      title="রোল ফিল্টার"
+                      value={userRoleFilter}
+                      onChange={v => setUserRoleFilter(v as any)}
+                      options={[
+                        { value: "all", label: "সব রোল" },
+                        { value: "user", label: "ইউজার" },
+                        { value: "manager", label: "ম্যানেজার" },
+                        { value: "admin", label: "অ্যাডমিন" },
+                        { value: "super_admin", label: "সুপার অ্যাডমিন" },
+                      ]}
+                    />
+                  </div>
+                </div>
+
+                {filteredUsers.length === 0 ? (
+                  <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+                    এই নামে বা ইমেইলে কোনো ইউজার পাওয়া যায়নি।
+                  </div>
+                ) : (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {filteredUsers.map(u => {
+                      const act = userActivities[u.id];
+                      return (
+                        <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
+                            <div className="w-36 shrink-0">
+                              <CustomSelect
+                                title="রোল"
+                                value={u.role}
+                                onChange={nr => updateUserRole(u.id, nr)}
+                                options={[
+                                  { value: "user", label: "ইউজার" },
+                                  { value: "manager", label: "ম্যানেজার" },
+                                  { value: "admin", label: "অ্যাডমিন" },
+                                  { value: "super_admin", label: "সুপার অ্যাডমিন" },
+                                ]}
+                              />
+                            </div>
+                          </div>
+                          {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
+                          {u.role === "user" && (
+                            <div className="space-y-2 border-t pt-2">
+                              <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
+                              <div className="grid grid-cols-2 gap-2">
+                                <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                                <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                              </div>
+                            </div>
+                          )}
+                          {u.role === "manager" && (
+                            <div className="flex flex-wrap gap-1.5 border-t pt-2">
+                              {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
