@@ -59,6 +59,7 @@ const DEFAULT_GALLERY = [
   "https://images.unsplash.com/photo-1541544741938-0af808871cc0?w=600&q=80",
   "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 ];
+const AREA_ORDER_KEY = "bonbheti_area_order_v1";
 
 function CustomSelect({
   value, onChange, options, title, className = "",
@@ -129,6 +130,25 @@ function relationChipStyle(rel: RelationType): string {
   }
 }
 
+function applySavedAreaOrder(list: any[]): any[] {
+  if (typeof window === "undefined") return list;
+  try {
+    const raw = window.localStorage.getItem(AREA_ORDER_KEY);
+    if (!raw) return list;
+    const order = JSON.parse(raw) as string[];
+    if (!Array.isArray(order) || order.length === 0) return list;
+    const rank = new Map(order.map((id, i) => [id, i]));
+    return [...list].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id)! : 9999;
+      const rb = rank.has(b.id) ? rank.get(b.id)! : 9999;
+      if (ra !== rb) return ra - rb;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+  } catch {
+    return list;
+  }
+}
+
 async function generateVoterCardBlob(voter: Voter, areaName: string, hideSerial: boolean, dobText: string): Promise<Blob> {
   const W = 760, H = 960;
   const canvas = document.createElement("canvas");
@@ -180,13 +200,14 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
 export default function DashboardPage() {
   const [profile, setProfile] = useState<any>(null);
   const [areas, setAreas] = useState<any[]>([]);
+  const [draggedAreaId, setDraggedAreaId] = useState<string | null>(null);
   const [allVoters, setAllVoters] = useState<Voter[]>([]);
   const [loading, setLoading] = useState(true);
   const profileRef = useRef<any>(null);
   const myAreaIdsRef = useRef<string[]>([]);
 
   const [activeAreaId, setActiveAreaId] = useState<string>("all");
-  const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests" | "opinions" | "notice" | "print" | "settings">("search");
+  const [tab, setTab] = useState<"search" | "stats" | "opinions" | "requests" | "notice" | "upload" | "print" | "settings" | "users">("search");
 
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
@@ -272,6 +293,20 @@ export default function DashboardPage() {
     if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) setActiveAreaId(visibleAreas[0].id);
   }, [isManager, visibleAreas, activeAreaId]);
 
+  const persistAreaOrder = useCallback((nextAreas: any[]) => {
+    setAreas(nextAreas);
+    try { window.localStorage.setItem(AREA_ORDER_KEY, JSON.stringify(nextAreas.map(a => a.id))); } catch {}
+  }, []);
+
+  const moveAreaByIndex = useCallback((fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || toIdx >= areas.length) return;
+    const next = [...areas];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    persistAreaOrder(next);
+    showToast("এলাকার ক্রম আপডেট হয়েছে ✓");
+  }, [areas, persistAreaOrder]);
+
   const loadUserDobRequests = useCallback(async (userId: string) => {
     const { data, error } = await supabase.from("delete_requests").select("voter_id,status,request_type").eq("requested_by", userId).eq("request_type", "dob_view");
     if (error || !data) return;
@@ -353,7 +388,9 @@ export default function DashboardPage() {
       roleNow === "admin" ? supabase.from("user_daily_activity").select("*").eq("activity_date", today) : Promise.resolve({ data: [] }),
       supabase.from("opinions").select("*").order("created_at", { ascending: false }),
     ]);
-    setAllUsers(u || []); setManagerAreas(ma || []); setRequests((rq as DeleteRequestRow[]) || []); setAreas(ar || []); setOpinions((op as OpinionRow[]) || []);
+    const orderedAreas = applySavedAreaOrder(ar || []);
+    setAllUsers(u || []); setManagerAreas(ma || []); setRequests((rq as DeleteRequestRow[]) || []); setAreas(orderedAreas); setOpinions((op as OpinionRow[]) || []);
+    if (orderedAreas[0]) setUploadAreaId(prev => prev || orderedAreas[0].id);
     const actMap: Record<string, { search_count: number; card_open_count: number }> = {};
     (act || []).forEach((a: any) => { actMap[a.user_id] = { search_count: a.search_count, card_open_count: a.card_open_count }; });
     setUserActivities(actMap);
@@ -382,7 +419,8 @@ export default function DashboardPage() {
 
       const { data: areaList } = await supabase.from("areas").select("*").order("name");
       if (!active) return;
-      setAreas(areaList || []); if (areaList?.[0]) setUploadAreaId(areaList[0].id);
+      const orderedAreas = applySavedAreaOrder(areaList || []);
+      setAreas(orderedAreas); if (orderedAreas[0]) setUploadAreaId(orderedAreas[0].id);
 
       if (p?.role === "manager") {
         const { data: ma } = await supabase.from("manager_areas").select("area_id").eq("manager_id", uid);
@@ -475,12 +513,12 @@ export default function DashboardPage() {
   }
 
   async function markOpinionRead(id: string) {
-    if (!isAdmin) return;
+    if (!isAdmin && !isManager) return;
     const { error } = await supabase.from("opinions").update({ status: "read" }).eq("id", id);
     if (!error) { setOpinions(prev => prev.map(o => (o.id === id ? { ...o, status: "read" } : o))); showToast("পঠিত মার্ক করা হয়েছে"); }
   }
   async function deleteOpinion(id: string) {
-    if (!isAdmin) return;
+    if (!isAdmin && !isManager) return;
     showConfirm("এই অভিযোগ ডিলিট করবেন?", async () => {
       const { error } = await supabase.from("opinions").delete().eq("id", id);
       if (error) { showAlert("ডিলিট ব্যর্থ: " + error.message, "error"); return; }
@@ -646,19 +684,25 @@ export default function DashboardPage() {
   const familyGen2 = useMemo(() => familyRelations.filter(r => ["নির্বাচিত ভোটার", "আপন ভাই / বোন", "সম্ভাব্য ভাই / বোন", "সম্ভাব্য বোন / ভাই", "স্বামী / স্ত্রী"].includes(r.relation)), [familyRelations]);
   const familyGen3 = useMemo(() => familyRelations.filter(r => r.relation === "সন্তান"), [familyRelations]);
 
-  if (loading || !profile) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  if (loading || !profile) return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /></div>;
 
   const pendingReqCount = requests.filter(r => r.status === "pending").length;
   const unreadOpinionCount = opinions.filter(o => o.status !== "read").length;
   const totalAdminBadge = pendingReqCount + unreadOpinionCount;
   const activeAreaName = activeAreaId === "all" ? "সব এলাকা" : (areaMap[activeAreaId] || "এলাকা");
   const sampleVoter = allVoters[0] || { id: "sample", serial_no: "৫১৩", name: "মোঃ রাকিবুল হাসান", gender: "male" as const, father_husband_name: "মোঃ গোলাম মোস্তফা", mother_name: "মোছাঃ এলেখা বিবি", occupation: "ছাত্র/ছাত্রী", birth_date: "০৬/০২/১৯৯৯", address_full: "বনভেটি মধ্য পাড়া, খরনা ইউনিয়ন", ward_name: "মধ্য" };
+
+  const menuTabs = [
+    { k: "search", label: "ভোটার সার্চ", badge: 0, show: true },
+    { k: "stats", label: "পরিসংখ্যান", badge: 0, show: isAdmin || isManager },
+    { k: "opinions", label: "অভিযোগ", badge: unreadOpinionCount, show: isAdmin || isManager },
+    { k: "requests", label: "রিকোয়েস্ট", badge: pendingReqCount, show: isAdmin },
+    { k: "notice", label: "নোটিশ ও ছবি", badge: 0, show: isAdmin },
+    { k: "upload", label: "এক্সেল আপলোড", badge: 0, show: isAdmin },
+    { k: "print", label: "প্রিন্ট লেআউট", badge: 0, show: isAdmin },
+    { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0, show: isAdmin },
+    { k: "users", label: "ইউজার ও এলাকা", badge: 0, show: isAdmin },
+  ].filter(t => t.show);
 
   const renderFamilyCard = (v: Voter, relation: RelationType) => (
     <div key={`${relation}-${v.id}`} onClick={() => openVoterCard(v)} className={`bg-white ${relation === "নির্বাচিত ভোটার" ? "border-2 border-emerald-600" : v.slip_given ? "border-2 border-emerald-500" : "border border-slate-200"} rounded-2xl p-3 shadow-sm space-y-2 cursor-pointer`}>
@@ -685,12 +729,12 @@ export default function DashboardPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 pb-20">
+    <div className="min-h-screen bg-slate-50 text-slate-800 pb-20 overflow-x-hidden select-none" style={{ touchAction: "manipulation" }}>
       <header className="sticky top-0 z-40 bg-emerald-900 text-white shadow">
-        <div className="max-w-5xl mx-auto px-3 h-14 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Link href="/" className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 shrink-0"><svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5m6-6-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" /></svg></Link>
-            <div className="min-w-0"><p className="text-xs font-semibold truncate">{profile.name || profile.email}</p><p className="text-[10px] text-emerald-200 uppercase">{role}</p></div>
+            <div className="min-w-0"><p className="text-xs sm:text-sm font-semibold truncate">{profile.name || profile.email}</p><p className="text-[10px] text-emerald-200 uppercase">{role}</p></div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {(isAdmin || isManager) && (
@@ -699,31 +743,23 @@ export default function DashboardPage() {
                 {(isAdmin ? totalAdminBadge : unreadOpinionCount) > 0 && <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">{toBn(isAdmin ? totalAdminBadge : unreadOpinionCount)}</span>}
               </button>
             )}
-            <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer">লগ আউট</button>
+            <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }} className="text-[11px] sm:text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg cursor-pointer">লগ আউট</button>
           </div>
         </div>
       </header>
 
       <div className="bg-emerald-950 text-white sticky top-14 z-30 border-b border-emerald-800">
-        <div className="max-w-5xl mx-auto px-3 py-2 flex items-center gap-2 overflow-x-auto">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
           <span className="text-[11px] text-emerald-300 font-semibold shrink-0">এলাকা:</span>
-          {(isAdmin || isUser) && <button onClick={() => setActiveAreaId("all")} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold ${activeAreaId === "all" ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>সব এলাকা</button>}
-          {visibleAreas.map(a => <button key={a.id} onClick={() => setActiveAreaId(a.id)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold ${activeAreaId === a.id ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>{a.name}</button>)}
+          {(isAdmin || isUser) && <button onClick={() => setActiveAreaId("all")} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${activeAreaId === "all" ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>সব এলাকা</button>}
+          {visibleAreas.map(a => <button key={a.id} onClick={() => setActiveAreaId(a.id)} className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${activeAreaId === a.id ? "bg-white text-emerald-950" : "bg-emerald-900 text-emerald-100"}`}>{a.name}</button>)}
         </div>
       </div>
 
       <div className="bg-white border-b border-slate-200 sticky top-[6.1rem] z-20">
-        <div className="max-w-5xl mx-auto px-2 flex gap-1 overflow-x-auto">
-          {[
-            { k: "search", label: "ভোটার সার্চ", badge: 0 },
-            ...((isAdmin || isManager) ? [{ k: "stats", label: "পরিসংখ্যান", badge: 0 }, { k: "opinions", label: "অভিযোগ", badge: unreadOpinionCount }] : []),
-            ...(isAdmin ? [
-              { k: "upload", label: "এক্সেল আপলোড", badge: 0 }, { k: "users", label: "ইউজার ও এলাকা", badge: 0 },
-              { k: "requests", label: "নতুন রিকোয়েস্ট", badge: pendingReqCount }, { k: "notice", label: "নোটিশ ও ছবি", badge: 0 },
-              { k: "print", label: "প্রিন্ট লেআউট", badge: 0 }, { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0 },
-            ] : []),
-          ].map(t => (
-            <button key={t.k} onClick={() => setTab(t.k as any)} className={`px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 flex gap-1 sm:gap-2 overflow-x-auto">
+          {menuTabs.map(t => (
+            <button key={t.k} onClick={() => setTab(t.k as any)} className={`px-3 sm:px-4 py-2.5 text-xs sm:text-[13px] font-semibold border-b-2 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>
               <span>{t.label}</span>
               {t.badge > 0 && <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none">{t.k === "settings" ? "ON" : toBn(t.badge)}</span>}
             </button>
@@ -731,31 +767,31 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <main className="max-w-5xl mx-auto px-3 py-4">
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-5">
         {tab === "search" && (
           <div className="space-y-4">
             <div className="flex items-start justify-between gap-2 flex-wrap">
-              <div><h1 className="text-base font-bold text-slate-900">ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span></h1><p className="text-[11px] text-slate-500">মোট {toBn(voters.length)} জন ভোটার</p></div>
+              <div><h1 className="text-base sm:text-lg font-bold text-slate-900">ভোটার অনুসন্ধান — <span className="text-emerald-700">{activeAreaName}</span></h1><p className="text-[11px] text-slate-500">মোট {toBn(voters.length)} জন ভোটার</p></div>
               {isUser && <div className="flex gap-1.5"><span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md font-semibold">সার্চ {toBn(Math.max(0, dailySearchLimit - todayCount))}/{toBn(dailySearchLimit)}</span><span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-semibold">কার্ড {toBn(Math.max(0, dailyCardLimit - cardOpens))}/{toBn(dailyCardLimit)}</span></div>}
             </div>
-            <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-3 shadow-sm">
+            <div className="bg-white border border-slate-200 rounded-xl p-3 sm:p-4 space-y-3 shadow-sm">
               <form onSubmit={e => { e.preventDefault(); performSearch(); }} className="flex gap-2">
                 <div className="flex-1 relative min-w-0">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">🔍</span>
-                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক..." className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-8 py-2.5 text-sm" />
-                  {query && <button type="button" onClick={() => { setQuery(""); setSearched(false); setResults([]); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400">✕</button>}
+                  <input value={query} onChange={e => setQuery(e.target.value)} placeholder="নাম, পিতা/মাতা, ঠিকানা, ক্রমিক..." className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-8 pr-8 py-2.5 text-sm select-text" />
+                  {query && <button type="button" onClick={() => { setQuery(""); setSearched(false); setResults([]); }} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer">✕</button>}
                 </div>
-                <button type="submit" className="bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-semibold text-sm">খুঁজুন</button>
+                <button type="submit" className="bg-emerald-600 text-white px-5 py-2.5 rounded-lg font-semibold text-sm cursor-pointer">খুঁজুন</button>
               </form>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <CustomSelect title="কোথায় খুঁজবেন?" value={searchField} onChange={v => setSearchField(v as any)} options={[{ value: "all", label: "সব তথ্য" }, { value: "name", label: "নাম" }, { value: "father", label: "পিতা/স্বামী" }, { value: "mother", label: "মাতা" }, { value: "address", label: "ঠিকানা" }, { value: "serial", label: "ক্রমিক" }]} />
                 <CustomSelect title="লিঙ্গ" value={genderFilter} onChange={v => setGenderFilter(v as any)} options={[{ value: "all", label: "সব লিঙ্গ" }, { value: "male", label: "পুরুষ" }, { value: "female", label: "মহিলা" }]} />
                 <CustomSelect title="স্লিপ স্ট্যাটাস" value={slipFilter} onChange={v => setSlipFilter(v as any)} options={[{ value: "all", label: "সব ভোটার" }, { value: "given", label: "স্লিপ দেওয়া হয়েছে" }]} />
-                <button type="button" onClick={() => { setQuery(""); setSlipFilter("all"); setSearched(false); setResults([]); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold">রিসেট</button>
+                <button type="button" onClick={() => { setQuery(""); setSlipFilter("all"); setSearched(false); setResults([]); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold cursor-pointer">রিসেট</button>
               </div>
             </div>
             {searched && (
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {results.map(({ voter: v, score }) => (
                   <div key={v.id} onClick={() => openVoterCard(v)} className={`bg-white ${v.slip_given ? "border-2 border-emerald-500" : v.is_starred ? "border-2 border-amber-500" : "border border-slate-200"} rounded-xl p-3 shadow-sm space-y-2 cursor-pointer`}>
                     <div className="flex items-center justify-between gap-2">
@@ -814,75 +850,105 @@ export default function DashboardPage() {
                 return <div key={a.id}><div className="flex justify-between text-xs mb-1"><span className="font-medium">{a.name}</span><span>{toBn(a.given)}/{toBn(a.total)} ({pct}%)</span></div><div className="h-2.5 bg-slate-100 rounded-full overflow-hidden"><div className="h-full bg-emerald-600" style={{ width: `${pct}%` }} /></div></div>;
               })}
             </div>
-            {(isAdmin || isManager) && (
-              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
-                <h2 className="text-sm font-bold text-slate-900 mb-1">কার কতজন স্লিপ দিয়েছে</h2>
-                <p className="text-[11px] text-slate-500 mb-3">কার্ডে ট্যাপ করলে কোন সময়ে কাকে স্লিপ দিয়েছে তার লগ দেখাবে।</p>
-                <div className="grid sm:grid-cols-2 gap-2 text-xs">
-                  {Object.entries(stats.userGivenMap).sort((a, b) => b[1] - a[1]).map(([uid, cnt]) => {
-                    const u = allUsers.find(x => x.id === uid);
-                    return (
-                      <button key={uid} type="button" onClick={() => setSlipLogUserId(uid)} className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl px-3.5 py-3 text-left cursor-pointer">
-                        <div className="min-w-0"><p className="font-bold text-slate-800 truncate">{u?.name || u?.email || "ইউজার"}</p><p className="text-[10px] text-emerald-700">লগ দেখুন →</p></div>
-                        <span className="font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">{toBn(cnt)} জন</span>
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+              <h2 className="text-sm font-bold text-slate-900 mb-1">কার কতজন স্লিপ দিয়েছে</h2>
+              <p className="text-[11px] text-slate-500 mb-3">কার্ডে ট্যাপ করলে কোন সময়ে কাকে স্লিপ দিয়েছে তার লগ দেখাবে।</p>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                {Object.entries(stats.userGivenMap).sort((a, b) => b[1] - a[1]).map(([uid, cnt]) => {
+                  const u = allUsers.find(x => x.id === uid);
+                  return (
+                    <button key={uid} type="button" onClick={() => setSlipLogUserId(uid)} className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl px-3.5 py-3 text-left cursor-pointer">
+                      <div className="min-w-0"><p className="font-bold text-slate-800 truncate">{u?.name || u?.email || "ইউজার"}</p><p className="text-[10px] text-emerald-700">লগ দেখুন →</p></div>
+                      <span className="font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">{toBn(cnt)} জন</span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
+            </div>
           </div>
         )}
 
         {tab === "opinions" && (isAdmin || isManager) && (
           <div className="space-y-3">
             <h1 className="text-base font-bold text-slate-900">অভিযোগ ও মতামত ({toBn(opinions.length)})</h1>
-            {opinions.map(op => (
-              <div key={op.id} className={`bg-white rounded-xl p-3.5 shadow-sm border ${op.status !== "read" ? "border-amber-400" : "border-slate-200"} flex items-start justify-between gap-2`}>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap"><p className="text-sm font-bold">{op.name}</p>{op.phone && <span className="text-[11px] text-slate-500">📞 {op.phone}</span>}<span className={`text-[10px] px-2 py-0.5 rounded font-bold ${op.status !== "read" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{op.status !== "read" ? "নতুন" : "পঠিত"}</span></div>
-                  <p className="text-xs text-slate-700 mt-1.5 whitespace-pre-line">{op.message}</p>
-                  <p className="text-[10px] text-slate-400 mt-1.5">{formatDateTimeBn(op.created_at)}</p>
-                </div>
-                {isAdmin && (
-                  <div className="flex gap-1.5 shrink-0">
-                    {op.status !== "read" && <button type="button" onClick={() => markOpinionRead(op.id)} className="text-[11px] bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">পঠিত</button>}
-                    <button type="button" onClick={() => deleteOpinion(op.id)} className="text-[11px] bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">ডিলিট</button>
-                  </div>
-                )}
+            {opinions.length === 0 ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+                এখনো কোনো অভিযোগ বা মতামত জমা পড়েনি।
               </div>
-            ))}
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {opinions.map(op => (
+                  <div key={op.id} className={`bg-white rounded-xl p-3.5 shadow-sm border ${op.status !== "read" ? "border-amber-400" : "border-slate-200"} flex items-start justify-between gap-2`}>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap"><p className="text-sm font-bold">{op.name}</p>{op.phone && <span className="text-[11px] text-slate-500">📞 {op.phone}</span>}<span className={`text-[10px] px-2 py-0.5 rounded font-bold ${op.status !== "read" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{op.status !== "read" ? "নতুন" : "পঠিত"}</span></div>
+                      <p className="text-xs text-slate-700 mt-1.5 whitespace-pre-line select-text">{op.message}</p>
+                      <p className="text-[10px] text-slate-400 mt-1.5">{formatDateTimeBn(op.created_at)}</p>
+                    </div>
+                    <div className="flex gap-1.5 shrink-0">
+                      {op.status !== "read" && <button type="button" onClick={() => markOpinionRead(op.id)} className="text-[11px] bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">পঠিত</button>}
+                      <button type="button" onClick={() => deleteOpinion(op.id)} className="text-[11px] bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">ডিলিট</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
         {tab === "requests" && isAdmin && (
           <div className="space-y-3">
-            <h1 className="text-base font-bold text-slate-900">নতুন রিকোয়েস্ট ({toBn(requests.length)})</h1>
-            {requests.map(req => {
-              const v = voterMap[req.voter_id]; const requester = userMap[req.requested_by];
-              return (
-                <div key={req.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
-                  <div className="flex justify-between items-start gap-2">
-                    <div>
-                      <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${req.request_type === "dob_view" ? "bg-sky-100 text-sky-800" : "bg-rose-100 text-rose-800"}`}>{req.request_type === "dob_view" ? "জন্ম তারিখ অনুমতি" : "ডিলিট রিকোয়েস্ট"}</span>
-                      <p className="text-[11px] text-slate-500 mt-1">ভোটার: {v ? `${v.name} (#${toBn(v.serial_no)})` : req.voter_id.slice(0, 8)}</p>
-                      {requester && <p className="text-[10px] text-slate-400">ইউজার: {requester.name || requester.email}</p>}
-                      <p className="text-sm text-slate-800 mt-1">{req.reason}</p>
+            <h1 className="text-base font-bold text-slate-900">রিকোয়েস্ট ({toBn(requests.length)})</h1>
+            {requests.length === 0 ? (
+              <div className="bg-white border border-amber-200 rounded-xl p-6 text-center space-y-1.5 shadow-sm">
+                <p className="text-sm font-bold text-slate-800">বর্তমানে কোনো পেন্ডিং বা পুরোনো রিকোয়েস্ট নেই</p>
+                <p className="text-xs text-slate-500">ম্যানেজার বা ইউজাররা ডিলিট অথবা জন্ম তারিখ দেখার অনুমতি চাইলে এখানে দেখাবে।</p>
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {requests.map(req => {
+                  const v = voterMap[req.voter_id]; const requester = userMap[req.requested_by];
+                  return (
+                    <div key={req.id} className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2">
+                      <div className="flex justify-between items-start gap-2">
+                        <div>
+                          <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${req.request_type === "dob_view" ? "bg-sky-100 text-sky-800" : "bg-rose-100 text-rose-800"}`}>{req.request_type === "dob_view" ? "জন্ম তারিখ অনুমতি" : "ডিলিট রিকোয়েস্ট"}</span>
+                          <p className="text-[11px] text-slate-500 mt-1">ভোটার: {v ? `${v.name} (#${toBn(v.serial_no)})` : req.voter_id.slice(0, 8)}</p>
+                          {requester && <p className="text-[10px] text-slate-400">ইউজার: {requester.name || requester.email}</p>}
+                          <p className="text-sm text-slate-800 mt-1">{req.reason}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] px-2 py-0.5 rounded border bg-slate-50">{req.status}</span>
+                          <button type="button" onClick={() => deleteRequestRow(req.id)} className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-1 rounded font-semibold cursor-pointer">ডিলিট</button>
+                        </div>
+                      </div>
+                      {req.status === "pending" && (
+                        <div className="flex gap-2">
+                          <button onClick={() => handleRequest(req, true)} className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold cursor-pointer">অনুমোদন</button>
+                          <button onClick={() => handleRequest(req, false)} className="flex-1 bg-slate-100 text-slate-700 border py-2 rounded-lg text-xs font-semibold cursor-pointer">প্রত্যাখ্যান</button>
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[10px] px-2 py-0.5 rounded border bg-slate-50">{req.status}</span>
-                      <button type="button" onClick={() => deleteRequestRow(req.id)} className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-1 rounded font-semibold cursor-pointer">ডিলিট</button>
-                    </div>
-                  </div>
-                  {req.status === "pending" && (
-                    <div className="flex gap-2">
-                      <button onClick={() => handleRequest(req, true)} className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold cursor-pointer">অনুমোদন</button>
-                      <button onClick={() => handleRequest(req, false)} className="flex-1 bg-slate-100 text-slate-700 border py-2 rounded-lg text-xs font-semibold cursor-pointer">প্রত্যাখ্যান</button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "notice" && isAdmin && (
+          <div className="grid lg:grid-cols-2 gap-4">
+            <form onSubmit={saveNotice} className="bg-white border rounded-xl p-4 space-y-3">
+              <label className="flex items-center justify-between bg-slate-50 border rounded-xl px-3 py-2.5"><span className="text-xs font-bold">নোটিশ চালু রাখুন</span><input type="checkbox" checked={noticeEnabled} onChange={e => setNoticeEnabled(e.target.checked)} /></label>
+              <input value={noticeTitle} onChange={e => setNoticeTitle(e.target.value)} placeholder="নোটিশের শিরোনাম" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
+              <textarea rows={4} value={noticeBody} onChange={e => setNoticeBody(e.target.value)} placeholder="বিস্তারিত..." className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
+              <button type="submit" disabled={savingNotice} className="w-full bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer">{savingNotice ? "সেভ হচ্ছে..." : "নোটিশ সেভ করুন"}</button>
+            </form>
+            <form onSubmit={saveSiteImages} className="bg-white border rounded-xl p-4 space-y-3">
+              <input value={heroImageUrl} onChange={e => setHeroImageUrl(e.target.value)} placeholder="হিরো ছবির লিংক" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs select-text" />
+              <input value={aboutImageUrl} onChange={e => setAboutImageUrl(e.target.value)} placeholder="প্রার্থীর ছবির লিংক" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs select-text" />
+              <div className="grid sm:grid-cols-2 gap-3">{[0, 1, 2, 3].map(idx => <input key={idx} value={galleryUrls[idx] || ""} onChange={e => setGalleryUrls(prev => prev.map((x, i) => (i === idx ? e.target.value : x)))} placeholder={`গ্যালারি ছবি ${toBn(idx + 1)}`} className="bg-slate-50 border rounded-lg px-3 py-2 text-xs select-text" />)}</div>
+              <button type="submit" disabled={savingImages} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer">{savingImages ? "সেভ হচ্ছে..." : "ছবির লিংক সেভ করুন"}</button>
+            </form>
           </div>
         )}
 
@@ -900,73 +966,14 @@ export default function DashboardPage() {
               </label>
               {uploadMsg && <div className="bg-slate-50 border rounded-lg p-2.5 text-xs">{uploadMsg}</div>}
             </div>
-            {uploads.map(u => (
-              <div key={u.id} className="bg-white border rounded-xl p-3 flex items-center justify-between gap-2">
-                <div><p className="text-xs font-semibold break-all">{u.filename}</p><p className="text-[10px] text-slate-500">{areaMap[u.area_id] || "?"} • {toBn(u.row_count)} জন</p></div>
-                <button disabled={deletingUploadId === u.id} onClick={() => deleteUpload(u)} className="text-xs bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg">ডিলিট</button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {tab === "users" && isAdmin && (
-          <div className="space-y-4">
-            <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
-            <form onSubmit={handleAddArea} className="bg-white border rounded-xl p-3 flex gap-2">
-              <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="নতুন এলাকার নাম..." className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm" />
-              <button type="submit" disabled={addingArea} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold">+ যোগ করুন</button>
-            </form>
-            <div className="bg-white border rounded-xl p-3 space-y-1.5">
-              {areas.map(a => (
-                <div key={a.id} className="flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2">
-                  <span className="text-xs font-semibold">{a.name}</span>
-                  <div className="flex gap-1"><button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded">এডিট</button><button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded">ডিলিট</button></div>
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              {uploads.map(u => (
+                <div key={u.id} className="bg-white border rounded-xl p-3 flex items-center justify-between gap-2">
+                  <div><p className="text-xs font-semibold break-all">{u.filename}</p><p className="text-[10px] text-slate-500">{areaMap[u.area_id] || "?"} • {toBn(u.row_count)} জন</p></div>
+                  <button disabled={deletingUploadId === u.id} onClick={() => deleteUpload(u)} className="text-xs bg-rose-50 text-rose-600 border border-rose-200 px-2.5 py-1.5 rounded-lg cursor-pointer">ডিলিট</button>
                 </div>
               ))}
             </div>
-            {allUsers.map(u => {
-              const act = userActivities[u.id];
-              return (
-                <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
-                    <div className="w-32 shrink-0"><CustomSelect title="রোল" value={u.role} onChange={nr => updateUserRole(u.id, nr)} options={[{ value: "user", label: "ইউজার" }, { value: "manager", label: "ম্যানেজার" }, { value: "admin", label: "অ্যাডমিন" }]} /></div>
-                  </div>
-                  {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
-                  {u.role === "user" && (
-                    <div className="space-y-2 border-t pt-2">
-                      <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
-                      <div className="grid grid-cols-2 gap-2">
-                        <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs" />
-                        <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs" />
-                      </div>
-                    </div>
-                  )}
-                  {u.role === "manager" && (
-                    <div className="flex flex-wrap gap-1.5 border-t pt-2">
-                      {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {tab === "notice" && isAdmin && (
-          <div className="space-y-4">
-            <form onSubmit={saveNotice} className="bg-white border rounded-xl p-4 space-y-3">
-              <label className="flex items-center justify-between bg-slate-50 border rounded-xl px-3 py-2.5"><span className="text-xs font-bold">নোটিশ চালু রাখুন</span><input type="checkbox" checked={noticeEnabled} onChange={e => setNoticeEnabled(e.target.checked)} /></label>
-              <input value={noticeTitle} onChange={e => setNoticeTitle(e.target.value)} placeholder="নোটিশের শিরোনাম" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm" />
-              <textarea rows={4} value={noticeBody} onChange={e => setNoticeBody(e.target.value)} placeholder="বিস্তারিত..." className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm" />
-              <button type="submit" disabled={savingNotice} className="w-full bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-bold">{savingNotice ? "সেভ হচ্ছে..." : "নোটিশ সেভ করুন"}</button>
-            </form>
-            <form onSubmit={saveSiteImages} className="bg-white border rounded-xl p-4 space-y-3">
-              <input value={heroImageUrl} onChange={e => setHeroImageUrl(e.target.value)} placeholder="হিরো ছবির লিংক" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs" />
-              <input value={aboutImageUrl} onChange={e => setAboutImageUrl(e.target.value)} placeholder="প্রার্থীর ছবির লিংক" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-xs" />
-              <div className="grid sm:grid-cols-2 gap-3">{[0, 1, 2, 3].map(idx => <input key={idx} value={galleryUrls[idx] || ""} onChange={e => setGalleryUrls(prev => prev.map((x, i) => (i === idx ? e.target.value : x)))} placeholder={`গ্যালারি ছবি ${toBn(idx + 1)}`} className="bg-slate-50 border rounded-lg px-3 py-2 text-xs" />)}</div>
-              <button type="submit" disabled={savingImages} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">{savingImages ? "সেভ হচ্ছে..." : "ছবির লিংক সেভ করুন"}</button>
-            </form>
           </div>
         )}
 
@@ -982,8 +989,8 @@ export default function DashboardPage() {
                 <div><p className="text-xs font-extrabold text-amber-950">মেইনটেন্যান্স মোড (ON / OFF)</p><p className="text-[10px] text-amber-800">চালু করলে `/maintenance` পেজ সক্রিয় হবে</p></div>
                 <input type="checkbox" checked={siteSettings.maintenanceMode} onChange={e => setSiteSettings(s => ({ ...s, maintenanceMode: e.target.checked }))} className="w-4 h-4 accent-amber-600" />
               </label>
-              <input value={siteSettings.maintenanceTitle} onChange={e => setSiteSettings(s => ({ ...s, maintenanceTitle: e.target.value }))} placeholder="মেইনটেন্যান্স শিরোনাম" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm" />
-              <textarea rows={3} value={siteSettings.maintenanceMessage} onChange={e => setSiteSettings(s => ({ ...s, maintenanceMessage: e.target.value }))} placeholder="মেইনটেন্যান্স বার্তা" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm" />
+              <input value={siteSettings.maintenanceTitle} onChange={e => setSiteSettings(s => ({ ...s, maintenanceTitle: e.target.value }))} placeholder="মেইনটেন্যান্স শিরোনাম" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
+              <textarea rows={3} value={siteSettings.maintenanceMessage} onChange={e => setSiteSettings(s => ({ ...s, maintenanceMessage: e.target.value }))} placeholder="মেইনটেন্যান্স বার্তা" className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
               <div className="grid sm:grid-cols-3 gap-2 text-xs">
                 <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2"><input type="checkbox" checked={siteSettings.allowUserSearch} onChange={e => setSiteSettings(s => ({ ...s, allowUserSearch: e.target.checked }))} /><span>ইউজার সার্চ</span></label>
                 <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2"><input type="checkbox" checked={siteSettings.allowUserCardOpen} onChange={e => setSiteSettings(s => ({ ...s, allowUserCardOpen: e.target.checked }))} /><span>কার্ড ওপেন</span></label>
@@ -998,9 +1005,77 @@ export default function DashboardPage() {
             <div className="bg-rose-50/70 border border-rose-300 rounded-2xl p-4 space-y-3">
               <div><h2 className="text-sm font-extrabold text-rose-900">Danger Zone — All Data Delete</h2><p className="text-xs text-rose-700 mt-0.5">সব ভোটার, আপলোড হিস্ট্রি, রিকোয়েস্ট ও অভিযোগ স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে <strong>DELETE ALL</strong> লিখুন।</p></div>
               <div className="flex gap-2">
-                <input value={wipeConfirmText} onChange={e => setWipeConfirmText(e.target.value)} placeholder="DELETE ALL লিখুন" className="flex-1 bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-semibold" />
+                <input value={wipeConfirmText} onChange={e => setWipeConfirmText(e.target.value)} placeholder="DELETE ALL লিখুন" className="flex-1 bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-semibold select-text" />
                 <button type="button" disabled={wipingData || wipeConfirmText.trim() !== "DELETE ALL"} onClick={handleWipeAllData} className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer">{wipingData ? "মুছছে..." : "All Data Delete"}</button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {tab === "users" && isAdmin && (
+          <div className="space-y-4">
+            <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
+            <form onSubmit={handleAddArea} className="bg-white border rounded-xl p-3 flex gap-2">
+              <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="নতুন এলাকার নাম..." className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
+              <button type="submit" disabled={addingArea} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">+ যোগ করুন</button>
+            </form>
+            <div className="bg-white border rounded-xl p-3 space-y-1.5">
+              <p className="text-[11px] font-bold text-slate-500 mb-1">এলাকার তালিকা (Drag & Drop করে সাজান)</p>
+              {areas.map((a, idx) => (
+                <div
+                  key={a.id}
+                  draggable
+                  onDragStart={() => setDraggedAreaId(a.id)}
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={() => {
+                    if (!draggedAreaId || draggedAreaId === a.id) return;
+                    const fromIdx = areas.findIndex(x => x.id === draggedAreaId);
+                    moveAreaByIndex(fromIdx, idx);
+                    setDraggedAreaId(null);
+                  }}
+                  onDragEnd={() => setDraggedAreaId(null)}
+                  className={`flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2 transition ${draggedAreaId === a.id ? "opacity-60 border-emerald-500 bg-emerald-50" : "border-slate-200"}`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-slate-400 cursor-grab active:cursor-grabbing text-sm" title="Drag & Drop">⋮⋮</span>
+                    <span className="text-xs font-semibold truncate">{a.name}</span>
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    <button type="button" disabled={idx === 0} onClick={() => moveAreaByIndex(idx, idx - 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▲</button>
+                    <button type="button" disabled={idx === areas.length - 1} onClick={() => moveAreaByIndex(idx, idx + 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▼</button>
+                    <button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded cursor-pointer">এডিট</button>
+                    <button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded cursor-pointer">ডিলিট</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {allUsers.map(u => {
+                const act = userActivities[u.id];
+                return (
+                  <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
+                      <div className="w-32 shrink-0"><CustomSelect title="রোল" value={u.role} onChange={nr => updateUserRole(u.id, nr)} options={[{ value: "user", label: "ইউজার" }, { value: "manager", label: "ম্যানেজার" }, { value: "admin", label: "অ্যাডমিন" }]} /></div>
+                    </div>
+                    {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
+                    {u.role === "user" && (
+                      <div className="space-y-2 border-t pt-2">
+                        <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                          <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                        </div>
+                      </div>
+                    )}
+                    {u.role === "manager" && (
+                      <div className="flex flex-wrap gap-1.5 border-t pt-2">
+                        {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
@@ -1069,10 +1144,10 @@ function DialogModal({ dialog, onClose }: { dialog: DialogState; onClose: () => 
         <div className={`bg-gradient-to-br ${v.grad} text-white p-5 flex items-center gap-3`}><div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center text-2xl font-bold">{v.icon}</div><p className="font-bold text-base">{dialog.title || "বার্তা"}</p></div>
         <div className="p-5">
           <p className="text-sm text-slate-700 whitespace-pre-line">{dialog.message}</p>
-          {dialog.type === "prompt" && <input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder={dialog.placeholder || "লিখুন..."} className="w-full mt-4 bg-slate-50 border rounded-xl px-4 py-2.5 text-sm" />}
+          {dialog.type === "prompt" && <input autoFocus value={value} onChange={e => setValue(e.target.value)} placeholder={dialog.placeholder || "লিখুন..."} className="w-full mt-4 bg-slate-50 border rounded-xl px-4 py-2.5 text-sm select-text" />}
           <div className="flex gap-2 mt-5">
-            {dialog.type !== "alert" && <button onClick={() => { onClose(); dialog.onCancel?.(); }} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm">বাতিল</button>}
-            <button onClick={() => { onClose(); dialog.onOk?.(dialog.type === "prompt" ? value : undefined); }} className={`flex-1 py-2.5 rounded-xl text-white font-bold text-sm ${v.btn}`}>{dialog.type === "confirm" ? "হ্যাঁ" : "ঠিক আছে"}</button>
+            {dialog.type !== "alert" && <button onClick={() => { onClose(); dialog.onCancel?.(); }} className="flex-1 py-2.5 rounded-xl bg-slate-100 font-bold text-sm cursor-pointer">বাতিল</button>}
+            <button onClick={() => { onClose(); dialog.onOk?.(dialog.type === "prompt" ? value : undefined); }} className={`flex-1 py-2.5 rounded-xl text-white font-bold text-sm cursor-pointer ${v.btn}`}>{dialog.type === "confirm" ? "হ্যাঁ" : "ঠিক আছে"}</button>
           </div>
         </div>
       </div>
