@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchSiteSettings } from "@/lib/site-settings";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -120,10 +121,12 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [checkingGuard, setCheckingGuard] = useState(true);
 
   const [notice, setNotice] = useState<NoticeData>(DEFAULT_NOTICE);
   const [noticeSeen, setNoticeSeen] = useState(true);
+  const [showNoticeBell, setShowNoticeBell] = useState(true);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -133,6 +136,11 @@ export default function Home() {
   const [authMsg, setAuthMsg] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
 
+  const [opinionName, setOpinionName] = useState("");
+  const [opinionPhone, setOpinionPhone] = useState("");
+  const [opinionMessage, setOpinionMessage] = useState("");
+  const [opinionSending, setOpinionSending] = useState(false);
+
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(REMEMBER_KEY);
@@ -141,16 +149,51 @@ export default function Home() {
 
     let active = true;
 
+    const verifyAdminSession = async (userId: string | undefined) => {
+      if (!userId) {
+        if (active) setIsAdminLoggedIn(false);
+        return false;
+      }
+      const { data: u } = await supabase
+        .from("users")
+        .select("role")
+        .eq("id", userId)
+        .maybeSingle();
+      if (u?.role === "admin") {
+        if (active) setIsAdminLoggedIn(true);
+        return true;
+      }
+      await supabase.auth.signOut();
+      if (active) setIsAdminLoggedIn(false);
+      return false;
+    };
+
     (async () => {
-      const { data } = await supabase.auth.getSession();
+      const [{ data: sessionData }, settings] = await Promise.all([
+        supabase.auth.getSession(),
+        fetchSiteSettings(),
+      ]);
       if (!active) return;
-      setIsLoggedIn(Boolean(data.session?.user));
+
+      setShowNoticeBell(settings.showNoticeBellOnHome);
+      const isAdmin = await verifyAdminSession(sessionData.session?.user?.id);
+      if (!active) return;
+
+      if (settings.maintenanceMode && !isAdmin) {
+        window.location.replace("/maintenance");
+        return;
+      }
+      setCheckingGuard(false);
     })();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!active) return;
-        setIsLoggedIn(Boolean(session?.user));
+        if (!session?.user) {
+          setIsAdminLoggedIn(false);
+          return;
+        }
+        verifyAdminSession(session.user.id);
       }
     );
 
@@ -234,7 +277,7 @@ export default function Home() {
     );
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [c]);
+  }, [c, checkingGuard]);
 
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,27 +285,38 @@ export default function Home() {
     setAuthMsg("");
     try {
       if (authModal === "register") {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { name: fullName } },
-        });
-        if (error) throw error;
-        setAuthMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল ভেরিফাই করুন অথবা লগইন করুন।");
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
-        if (error) throw error;
-        try {
-          window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
-        } catch {}
-        setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
-        setTimeout(() => {
-          window.location.replace("/dashboard");
-        }, 450);
+        setAuthMsg("❌ এই পোর্টালে শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট অনুমোদিত; নতুন রেজিস্ট্রেশন বন্ধ আছে।");
+        return;
       }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) throw error;
+
+      const userId = data.user?.id;
+      const { data: u, error: roleErr } = await supabase
+        .from("users")
+        .select("role")
+        .eq("id", userId || "")
+        .maybeSingle();
+
+      if (roleErr || u?.role !== "admin") {
+        await supabase.auth.signOut();
+        setIsAdminLoggedIn(false);
+        setAuthMsg("❌ শুধুমাত্র অ্যাডমিন এই পোর্টালে লগইন করতে পারবেন।");
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
+      } catch {}
+      setIsAdminLoggedIn(true);
+      setAuthMsg("✅ অ্যাডমিন লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+      setTimeout(() => {
+        window.location.replace("/dashboard");
+      }, 450);
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
     } finally {
@@ -323,7 +377,17 @@ export default function Home() {
     },
   ];
 
-  const showNoticeButton = Boolean(notice.enabled && notice.title && !noticeSeen);
+  const showNoticeButton = Boolean(
+    showNoticeBell && notice.enabled && notice.title && !noticeSeen
+  );
+
+  if (checkingGuard) {
+    return (
+      <main className="min-h-screen bg-[#050A14] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+      </main>
+    );
+  }
 
   return (
     <main className="bg-[#050A14] text-white overflow-x-hidden selection:bg-emerald-500/30">
@@ -391,7 +455,7 @@ export default function Home() {
               </button>
             )}
 
-            {isLoggedIn ? (
+            {isAdminLoggedIn ? (
               <a
                 href="/dashboard"
                 className="ml-1.5 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
@@ -406,7 +470,7 @@ export default function Home() {
                 }}
                 className="ml-1.5 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
               >
-                লগইন / রেজিস্টার
+                অ্যাডমিন লগইন
               </button>
             )}
             <a
@@ -429,7 +493,7 @@ export default function Home() {
                 <span>নোটিশ</span>
               </button>
             )}
-            {isLoggedIn ? (
+            {isAdminLoggedIn ? (
               <a
                 href="/dashboard"
                 className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
@@ -512,7 +576,7 @@ export default function Home() {
               </button>
             )}
             <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
-              {isLoggedIn ? (
+              {isAdminLoggedIn ? (
                 <a
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
@@ -525,11 +589,11 @@ export default function Home() {
                   onClick={() => {
                     setMenuOpen(false);
                     setAuthMsg("");
-                    setAuthModal("register");
+                    setAuthModal("login");
                   }}
                   className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
                 >
-                  নতুন রেজিস্ট্রেশন
+                  অ্যাডমিন লগইন
                 </button>
               )}
               <a
@@ -544,7 +608,7 @@ export default function Home() {
         )}
       </header>
 
-      {/* ================= AUTH MODAL ================= */}
+      {/* ================= AUTH MODAL (ADMIN ONLY) ================= */}
       {authModal && (
         <div
           className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
@@ -581,19 +645,19 @@ export default function Home() {
               <div className="relative z-10 space-y-3">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-                  অফিসিয়াল অ্যাক্সেস
+                  শুধুমাত্র অ্যাডমিন
                 </span>
                 <h4 className="text-xl font-black text-white leading-snug">
-                  ভোটার তথ্য ও মাঠপর্যায়ের সমন্বয়
+                  অ্যাডমিন কন্ট্রোল প্যানেল গেটওয়ে
                 </h4>
                 <p className="text-xs text-slate-300/90 leading-relaxed">
-                  একবার লগইন করলে সেশন সংরক্ষিত থাকবে। অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ গেটওয়ে।
+                  নিরাপত্তার স্বার্থে অ্যাডমিন ছাড়া অন্য কোনো অ্যাকাউন্ট থেকে লগইন অনুমোদিত নয়।
                 </p>
               </div>
 
               <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
                 <span>বনভেটি • খরনা ইউনিয়ন</span>
-                <span className="text-emerald-300 font-semibold">SSL সুরক্ষিত</span>
+                <span className="text-emerald-300 font-semibold">Admin Only</span>
               </div>
             </div>
 
@@ -616,7 +680,7 @@ export default function Home() {
                 <div>
                   <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
                   <p className="text-[10px] text-emerald-300">
-                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
+                    শুধুমাত্র অ্যাডমিন লগইন
                   </p>
                 </div>
               </div>
@@ -634,13 +698,13 @@ export default function Home() {
                       : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  সাইন ইন
+                  অ্যাডমিন সাইন ইন
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setAuthModal("register");
-                    setAuthMsg("");
+                    setAuthMsg("❌ নতুন রেজিস্ট্রেশন বন্ধ আছে।");
                   }}
                   className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     authModal === "register"
@@ -648,17 +712,17 @@ export default function Home() {
                       : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  রেজিস্টার
+                  রেজিস্টার (বন্ধ)
                 </button>
               </div>
 
               <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                {authModal === "login" ? "স্বাগতম আবারও" : "নতুন সদস্য অ্যাকাউন্ট"}
+                {authModal === "login" ? "অ্যাডমিন লগইন" : "রেজিস্ট্রেশন নিষিদ্ধ"}
               </h3>
               <p className="text-xs text-slate-400 mt-1 mb-5">
                 {authModal === "login"
-                  ? "বনভেটি (খরনা ইউনিয়ন) ড্যাশবোর্ডে প্রবেশ করতে আপনার ইমেইল ও পাসওয়ার্ড দিন।"
-                  : "তথ্য যাচাইয়ের পর আপনার রোল ও এলাকার অ্যাক্সেস সক্রিয় হবে।"}
+                  ? "ড্যাশবোর্ডে প্রবেশ করতে অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিন।"
+                  : "শুধুমাত্র অ্যাডমিন অ্যাকাউন্ট দিয়ে প্রবেশ করা যাবে।"}
               </p>
 
               <form onSubmit={handleAuth} className="space-y-3.5">
@@ -668,18 +732,17 @@ export default function Home() {
                       পুরো নাম
                     </label>
                     <input
-                      required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                      placeholder="যেমন: মো. রাকিব হাসান"
+                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
+                      placeholder="রেজিস্ট্রেশন বন্ধ"
                     />
                   </div>
                 )}
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                    ইমেইল ঠিকানা
+                    অ্যাডমিন ইমেইল
                   </label>
                   <input
                     required
@@ -688,7 +751,7 @@ export default function Home() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                    placeholder="name@domain.com"
+                    placeholder="admin@domain.com"
                   />
                 </div>
 
@@ -731,7 +794,7 @@ export default function Home() {
                       />
                       <span>লগইন মনে রাখুন</span>
                     </label>
-                    <span className="text-slate-500">রোল: Admin / Manager / User</span>
+                    <span className="text-amber-300/90 font-semibold">রোল: Admin Only</span>
                   </div>
                 )}
 
@@ -756,7 +819,7 @@ export default function Home() {
                     ? "যাচাই করা হচ্ছে..."
                     : authModal === "login"
                     ? "ড্যাশবোর্ডে প্রবেশ করুন →"
-                    : "অ্যাকাউন্ট তৈরি করুন →"}
+                    : "রেজিস্ট্রেশন বন্ধ"}
                 </button>
               </form>
             </div>
@@ -840,7 +903,7 @@ export default function Home() {
                 <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
-                ১০+ বছর জনসেবা
+                ১৫+ বছর জনসেবা
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
@@ -902,7 +965,7 @@ export default function Home() {
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
-              <Counter target={3} />
+              <Counter target={9} />
             </p>
             <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
               খরনা ইউনিয়ন ওয়ার্ড
@@ -1087,238 +1150,69 @@ export default function Home() {
                 {idx === 0 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
                     <rect x="0" y="52" width="160" height="38" fill="#0F172A" />
-                    <line
-                      x1="0"
-                      y1="52"
-                      x2="160"
-                      y2="52"
-                      stroke="#34D399"
-                      strokeWidth="1.5"
-                      opacity="0.5"
-                    />
-                    <line
-                      x1="12"
-                      y1="72"
-                      x2="38"
-                      y2="72"
-                      stroke="#FBBF24"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeDasharray="10 10"
-                      className="anim-dash"
-                    />
-                    <line
-                      x1="58"
-                      y1="72"
-                      x2="84"
-                      y2="72"
-                      stroke="#FBBF24"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeDasharray="10 10"
-                      className="anim-dash"
-                    />
-                    <line
-                      x1="104"
-                      y1="72"
-                      x2="130"
-                      y2="72"
-                      stroke="#FBBF24"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeDasharray="10 10"
-                      className="anim-dash"
-                    />
+                    <line x1="0" y1="52" x2="160" y2="52" stroke="#34D399" strokeWidth="1.5" opacity="0.5" />
+                    <line x1="12" y1="72" x2="38" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
+                    <line x1="58" y1="72" x2="84" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
+                    <line x1="104" y1="72" x2="130" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
                     <g className="anim-car" transform="translate(46,32)">
                       <rect x="0" y="10" width="36" height="12" rx="5" fill="#10B981" />
                       <rect x="6" y="3" width="18" height="9" rx="3" fill="#34D399" />
-                      <circle
-                        cx="9"
-                        cy="23"
-                        r="3.5"
-                        fill="#020617"
-                        stroke="#FBBF24"
-                        strokeWidth="1"
-                      />
-                      <circle
-                        cx="27"
-                        cy="23"
-                        r="3.5"
-                        fill="#020617"
-                        stroke="#FBBF24"
-                        strokeWidth="1"
-                      />
+                      <circle cx="9" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
+                      <circle cx="27" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
                       <circle cx="36" cy="16" r="2" fill="#FEF08A" className="animate-pulse" />
                     </g>
                   </svg>
                 )}
-
                 {idx === 1 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path
-                      d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150"
-                      fill="none"
-                      stroke="#34D399"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="anim-ecg"
-                    />
+                    <path d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150" fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="anim-ecg" />
                     <g className="anim-heart" transform="translate(80,25)">
-                      <path
-                        d="M0 6 C-6 -4 -20 -2 -20 10 C-20 20 0 30 0 30 C0 30 20 20 20 10 C20 -2 6 -4 0 6 Z"
-                        fill="#F43F5E"
-                      />
+                      <path d="M0 6 C-6 -4 -20 -2 -20 10 C-20 20 0 30 0 30 C0 30 20 20 20 10 C20 -2 6 -4 0 6 Z" fill="#F43F5E" />
                       <rect x="-3" y="6" width="6" height="14" rx="1.5" fill="#fff" />
                       <rect x="-7" y="10" width="14" height="6" rx="1.5" fill="#fff" />
                     </g>
                   </svg>
                 )}
-
                 {idx === 2 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <g className="anim-star" transform="translate(130,22)">
-                      <circle cx="0" cy="0" r="3" fill="#FBBF24" />
-                    </g>
-                    <g
-                      className="anim-star"
-                      style={{ animationDelay: "0.7s" }}
-                      transform="translate(28,20)"
-                    >
-                      <circle cx="0" cy="0" r="2.5" fill="#34D399" />
-                    </g>
+                    <g className="anim-star" transform="translate(130,22)"><circle cx="0" cy="0" r="3" fill="#FBBF24" /></g>
+                    <g className="anim-star" style={{ animationDelay: "0.7s" }} transform="translate(28,20)"><circle cx="0" cy="0" r="2.5" fill="#34D399" /></g>
                     <g className="anim-book" transform="translate(80,48)">
-                      <path
-                        d="M-42,-20 Q-20,-25 0,-15 L0,24 Q-20,14 -42,19 Z"
-                        fill="#F59E0B"
-                      />
-                      <path
-                        d="M42,-20 Q20,-25 0,-15 L0,24 Q20,14 42,19 Z"
-                        fill="#FBBF24"
-                      />
+                      <path d="M-42,-20 Q-20,-25 0,-15 L0,24 Q-20,14 -42,19 Z" fill="#F59E0B" />
+                      <path d="M42,-20 Q20,-25 0,-15 L0,24 Q20,14 42,19 Z" fill="#FBBF24" />
                       <line x1="0" y1="-15" x2="0" y2="24" stroke="#78350F" strokeWidth="2" />
-                      <line
-                        x1="-32"
-                        y1="-6"
-                        x2="-10"
-                        y2="-4"
-                        stroke="#fff"
-                        strokeWidth="2"
-                        opacity="0.8"
-                      />
-                      <line
-                        x1="10"
-                        y1="-4"
-                        x2="32"
-                        y2="-6"
-                        stroke="#fff"
-                        strokeWidth="2"
-                        opacity="0.8"
-                      />
+                      <line x1="-32" y1="-6" x2="-10" y2="-4" stroke="#fff" strokeWidth="2" opacity="0.8" />
+                      <line x1="10" y1="-4" x2="32" y2="-6" stroke="#fff" strokeWidth="2" opacity="0.8" />
                     </g>
                   </svg>
                 )}
-
                 {idx === 3 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <ellipse
-                      cx="80"
-                      cy="74"
-                      rx="26"
-                      ry="6"
-                      fill="none"
-                      stroke="#38BDF8"
-                      strokeWidth="1.8"
-                      className="anim-ripple"
-                    />
-                    <ellipse
-                      cx="80"
-                      cy="74"
-                      rx="26"
-                      ry="6"
-                      fill="none"
-                      stroke="#38BDF8"
-                      strokeWidth="1.2"
-                      className="anim-ripple"
-                      style={{ animationDelay: "1s" }}
-                    />
+                    <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.8" className="anim-ripple" />
+                    <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.2" className="anim-ripple" style={{ animationDelay: "1s" }} />
                     <g className="anim-drop" transform="translate(80,42)">
-                      <path
-                        d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z"
-                        fill="#38BDF8"
-                      />
-                      <path
-                        d="M-4 -8 C-6 2 -2 8 2 11"
-                        stroke="#E0F2FE"
-                        strokeWidth="2.5"
-                        fill="none"
-                        strokeLinecap="round"
-                      />
+                      <path d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z" fill="#38BDF8" />
+                      <path d="M-4 -8 C-6 2 -2 8 2 11" stroke="#E0F2FE" strokeWidth="2.5" fill="none" strokeLinecap="round" />
                     </g>
                   </svg>
                 )}
-
                 {idx === 4 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <circle
-                      cx="80"
-                      cy="45"
-                      r="34"
-                      fill="none"
-                      stroke="#A855F7"
-                      strokeWidth="1.2"
-                      strokeDasharray="6 8"
-                      opacity="0.4"
-                      className="anim-radar"
-                    />
+                    <circle cx="80" cy="45" r="34" fill="none" stroke="#A855F7" strokeWidth="1.2" strokeDasharray="6 8" opacity="0.4" className="anim-radar" />
                     <g className="anim-shield" transform="translate(80,45)">
-                      <path
-                        d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z"
-                        fill="#10B981"
-                        stroke="#6EE7B7"
-                        strokeWidth="1.8"
-                      />
-                      <path
-                        d="M-11 1 L-3 10 L13 -8"
-                        fill="none"
-                        stroke="#fff"
-                        strokeWidth="3.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
+                      <path d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z" fill="#10B981" stroke="#6EE7B7" strokeWidth="1.8" />
+                      <path d="M-11 1 L-3 10 L13 -8" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
                     </g>
                   </svg>
                 )}
-
                 {idx === 5 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path
-                      d="M18 45 Q42 28 68 45"
-                      fill="none"
-                      stroke="#818CF8"
-                      strokeWidth="2"
-                      strokeDasharray="4 4"
-                      opacity="0.6"
-                    />
+                    <path d="M18 45 Q42 28 68 45" fill="none" stroke="#818CF8" strokeWidth="2" strokeDasharray="4 4" opacity="0.6" />
                     <ellipse cx="98" cy="76" rx="16" ry="4" fill="#000" opacity="0.4" />
                     <g className="anim-ball" transform="translate(98,44)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="21"
-                        fill="#6366F1"
-                        stroke="#A5B4FC"
-                        strokeWidth="1.5"
-                      />
-                      <polygon
-                        points="0,-9 9,-3 6,8 -6,8 -9,-3"
-                        fill="#0F172A"
-                      />
-                      <path
-                        d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3"
-                        stroke="#0F172A"
-                        strokeWidth="2"
-                      />
+                      <circle cx="0" cy="0" r="21" fill="#6366F1" stroke="#A5B4FC" strokeWidth="1.5" />
+                      <polygon points="0,-9 9,-3 6,8 -6,8 -9,-3" fill="#0F172A" />
+                      <path d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3" stroke="#0F172A" strokeWidth="2" />
                     </g>
                   </svg>
                 )}
@@ -1379,19 +1273,41 @@ export default function Home() {
           </p>
 
           <form
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
-              alert("ধন্যবাদ! আপনার মতামত গ্রহণ করা হয়েছে।");
+              if (!opinionName.trim() || !opinionMessage.trim()) return;
+              setOpinionSending(true);
+              try {
+                const { error } = await supabase.from("opinions").insert({
+                  name: opinionName.trim(),
+                  phone: opinionPhone.trim() || null,
+                  message: opinionMessage.trim(),
+                  status: "unread",
+                });
+                if (error) throw error;
+                setOpinionName("");
+                setOpinionPhone("");
+                setOpinionMessage("");
+                alert("ধন্যবাদ! আপনার মতামত/অভিযোগ প্রার্থীর কাছে পাঠানো হয়েছে।");
+              } catch (err: any) {
+                alert("পাঠানো যায়নি: " + (err?.message || "আবার চেষ্টা করুন।"));
+              } finally {
+                setOpinionSending(false);
+              }
             }}
             className="mt-6 text-left space-y-3"
           >
             <div className="grid sm:grid-cols-2 gap-3">
               <input
                 required
+                value={opinionName}
+                onChange={(e) => setOpinionName(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
                 placeholder="আপনার নাম"
               />
               <input
+                value={opinionPhone}
+                onChange={(e) => setOpinionPhone(e.target.value)}
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
                 placeholder="মোবাইল (ঐচ্ছিক)"
               />
@@ -1399,14 +1315,17 @@ export default function Home() {
             <textarea
               required
               rows={3}
+              value={opinionMessage}
+              onChange={(e) => setOpinionMessage(e.target.value)}
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
               placeholder="আপনার মতামত..."
             />
             <button
               type="submit"
-              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
+              disabled={opinionSending}
+              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-60 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
             >
-              পাঠান
+              {opinionSending ? "পাঠানো হচ্ছে..." : "পাঠান"}
             </button>
           </form>
         </div>
@@ -1456,7 +1375,7 @@ export default function Home() {
           </div>
           <div>
             <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
-            {isLoggedIn ? (
+            {isAdminLoggedIn ? (
               <a
                 href="/dashboard"
                 className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
@@ -1464,26 +1383,15 @@ export default function Home() {
                 ড্যাশবোর্ডে যান →
               </a>
             ) : (
-              <>
-                <button
-                  onClick={() => {
-                    setAuthMsg("");
-                    setAuthModal("login");
-                  }}
-                  className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
-                >
-                  লগইন করুন →
-                </button>
-                <button
-                  onClick={() => {
-                    setAuthMsg("");
-                    setAuthModal("register");
-                  }}
-                  className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
-                >
-                  রেজিস্ট্রেশন করুন →
-                </button>
-              </>
+              <button
+                onClick={() => {
+                  setAuthMsg("");
+                  setAuthModal("login");
+                }}
+                className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
+              >
+                অ্যাডমিন লগইন →
+              </button>
             )}
           </div>
         </div>
