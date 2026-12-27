@@ -27,6 +27,7 @@ import {
   DashboardTabKey,
   canChangeUserRole,
   canDeleteOpinions,
+  canExportBackup,
   canManageAreas,
   canManageNotice,
   canManagePrintLayout,
@@ -35,6 +36,7 @@ import {
   canManageUsers,
   canUploadVoters,
   canViewOpinions,
+  canViewRecycleBin,
   canViewStats,
   canWipeAllData,
   getAllowedDashboardTabs,
@@ -44,8 +46,10 @@ import {
   isUserRole,
   normalizeRole,
 } from "@/lib/roles";
+import { downloadVoterExcelBackup } from "@/lib/excel-backup";
 import {
   AreaRow,
+  DeleteBatchRow,
   DeleteRequestRow,
   ManagerAreaRow,
   ModalState,
@@ -77,6 +81,7 @@ import { NoticeTab } from "./tabs/NoticeTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { UsersTab } from "./tabs/UsersTab";
+import { RecycleBinTab } from "./tabs/RecycleBinTab";
 import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
@@ -195,6 +200,10 @@ export default function DashboardPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [wipeConfirmText, setWipeConfirmText] = useState("");
   const [wipingData, setWipingData] = useState(false);
+  const [deleteBatches, setDeleteBatches] = useState<DeleteBatchRow[]>([]);
+  const [busyBatchId, setBusyBatchId] = useState<string | null>(null);
+  const [purgingExpired, setPurgingExpired] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -453,7 +462,7 @@ export default function DashboardPage() {
       if (data.length < PAGE) break;
       from += PAGE;
     }
-    if (all.length > 0) {
+    if (all.length > 0 || from === 0) {
       setAllVoters(all);
     }
     if (!silent) setLoading(false);
@@ -479,6 +488,7 @@ export default function DashboardPage() {
     const { data } = await supabase
       .from("uploads")
       .select("*")
+      .is("deleted_at", null)
       .order("uploaded_at", { ascending: false });
     setUploads((data as UploadRow[]) || []);
   }, []);
@@ -494,6 +504,7 @@ export default function DashboardPage() {
       { data: act },
       { data: op },
       { data: reads },
+      { data: batches },
     ] = await Promise.all([
       supabase
         .from("users")
@@ -506,9 +517,10 @@ export default function DashboardPage() {
         ? supabase
             .from("delete_requests")
             .select("*")
+            .is("deleted_at", null)
             .order("created_at", { ascending: false })
         : Promise.resolve({ data: [] }),
-      supabase.from("areas").select("*").order("name"),
+      supabase.from("areas").select("*").is("deleted_at", null).order("name"),
       isAdminNow
         ? supabase
             .from("user_daily_activity")
@@ -518,15 +530,23 @@ export default function DashboardPage() {
       supabase
         .from("opinions")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: false }),
       // RLS limits this to the signed-in user's own rows.
       supabase.from("opinion_reads").select("opinion_id"),
+      isAdminNow
+        ? supabase
+            .from("delete_batches")
+            .select("*")
+            .order("deleted_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
     ]);
     const orderedAreas = applySavedAreaOrder((ar as AreaRow[]) || []);
     setAllUsers((u as UserProfile[]) || []);
     setManagerAreas((ma as ManagerAreaRow[]) || []);
     setRequests((rq as DeleteRequestRow[]) || []);
     setAreas(orderedAreas);
+    setDeleteBatches((batches as DeleteBatchRow[]) || []);
     const readIds = new Set(
       (reads || []).map((r: { opinion_id: string }) => r.opinion_id)
     );
@@ -601,6 +621,7 @@ export default function DashboardPage() {
       const { data: areaList } = await supabase
         .from("areas")
         .select("*")
+        .is("deleted_at", null)
         .order("name");
       if (!active) return;
       const orderedAreas = applySavedAreaOrder((areaList as AreaRow[]) || []);
@@ -771,42 +792,92 @@ export default function DashboardPage() {
     }
   }
 
+  async function handleExportBackup(areaId: string) {
+    if (!canExportBackup(role)) return;
+    setExportingBackup(true);
+    try {
+      const { count } = await downloadVoterExcelBackup({ areaId, areaMap });
+      showToast(`Excel ব্যাকআপ ডাউনলোড হয়েছে (${toBn(count)} জন) ✓`);
+    } catch (err: any) {
+      showAlert("ব্যাকআপ ডাউনলোড ব্যর্থ: " + (err?.message || ""), "error");
+    } finally {
+      setExportingBackup(false);
+    }
+  }
+
   async function handleWipeAllData() {
     if (!canWipeAllData(role) || wipeConfirmText.trim() !== "DELETE ALL")
       return;
     setWipingData(true);
     try {
-      await must(
-        supabase
-          .from("delete_requests")
-          .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000")
-      );
-      await must(
-        supabase
-          .from("opinions")
-          .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000")
-      );
-      await must(
-        supabase
-          .from("voters")
-          .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000")
-      );
-      await must(
-        supabase
-          .from("uploads")
-          .delete()
-          .neq("id", "00000000-0000-0000-0000-000000000000")
-      );
+      await downloadVoterExcelBackup({ areaId: "all", areaMap });
+      const { error } = await supabase.rpc("soft_delete_all_data");
+      if (error) throw new Error(error.message);
       setWipeConfirmText("");
       await Promise.all([loadVoters(true), loadUploads(), loadAdminData()]);
-      showToast("সব ভোটার, আপলোড, রিকোয়েস্ট ও অভিযোগ ডিলিট হয়েছে");
+      showToast(
+        "ব্যাকআপ ডাউনলোড হয়েছে এবং সব ডেটা রিসাইকেল বিনে পাঠানো হয়েছে ✓"
+      );
     } catch (err: any) {
       showAlert("All Data Delete ব্যর্থ: " + (err?.message || ""), "error");
     } finally {
       setWipingData(false);
+    }
+  }
+
+  async function handleRestoreBatch(batch: DeleteBatchRow) {
+    if (!canViewRecycleBin(role)) return;
+    setBusyBatchId(batch.id);
+    try {
+      const { error } = await supabase.rpc("restore_delete_batch", {
+        p_batch_id: batch.id,
+      });
+      if (error) throw new Error(error.message);
+      await Promise.all([loadVoters(true), loadUploads(), loadAdminData()]);
+      showToast("ডেটা সফলভাবে ফেরত আনা হয়েছে ✓");
+    } catch (err: any) {
+      showAlert("ফেরত আনা ব্যর্থ: " + (err?.message || ""), "error");
+    } finally {
+      setBusyBatchId(null);
+    }
+  }
+
+  function handlePurgeBatch(batch: DeleteBatchRow) {
+    if (!canViewRecycleBin(role)) return;
+    showConfirm(
+      `"${batch.label}" স্থায়ীভাবে মুছে ফেলবেন? এরপর আর ফেরানো যাবে না।`,
+      async () => {
+        setBusyBatchId(batch.id);
+        try {
+          const { error } = await supabase.rpc("purge_delete_batch", {
+            p_batch_id: batch.id,
+          });
+          if (error) throw new Error(error.message);
+          await loadAdminData();
+          showToast("স্থায়ীভাবে ডিলিট হয়েছে ✓");
+        } catch (err: any) {
+          showAlert("স্থায়ী ডিলিট ব্যর্থ: " + (err?.message || ""), "error");
+        } finally {
+          setBusyBatchId(null);
+        }
+      },
+      "danger",
+      "স্থায়ী ডিলিট"
+    );
+  }
+
+  async function handlePurgeExpiredBatches() {
+    if (!canViewRecycleBin(role)) return;
+    setPurgingExpired(true);
+    try {
+      const { error } = await supabase.rpc("purge_expired_delete_batches");
+      if (error) throw new Error(error.message);
+      await loadAdminData();
+      showToast("মেয়াদোত্তীর্ণ ব্যাচ পরিষ্কার হয়েছে ✓");
+    } catch (err: any) {
+      showAlert("পরিষ্কার ব্যর্থ: " + (err?.message || ""), "error");
+    } finally {
+      setPurgingExpired(false);
     }
   }
 
@@ -1315,14 +1386,16 @@ export default function DashboardPage() {
       async () => {
         setDeletingUploadId(u.id);
         try {
-          await must(supabase.from("voters").delete().eq("upload_id", u.id));
-          await must(supabase.from("uploads").delete().eq("id", u.id));
-          showToast("ডিলিট হয়েছে");
+          const { error } = await supabase.rpc("soft_delete_upload", {
+            p_upload_id: u.id,
+          });
+          if (error) throw new Error(error.message);
+          showToast("রিসাইকেল বিনে পাঠানো হয়েছে ✓");
         } catch (err: any) {
           showAlert("ডিলিট ব্যর্থ: " + err.message, "error");
         } finally {
           setDeletingUploadId(null);
-          await Promise.all([loadVoters(true), loadUploads()]);
+          await Promise.all([loadVoters(true), loadUploads(), loadAdminData()]);
         }
       },
       "danger"
@@ -1460,13 +1533,15 @@ export default function DashboardPage() {
       `"${area.name}" ডিলিট করবেন?`,
       async () => {
         try {
-          await must(supabase.from("voters").delete().eq("area_id", area.id));
-          await must(supabase.from("areas").delete().eq("id", area.id));
-          showToast("এলাকা ডিলিট হয়েছে");
+          const { error } = await supabase.rpc("soft_delete_area", {
+            p_area_id: area.id,
+          });
+          if (error) throw new Error(error.message);
+          showToast("এলাকা রিসাইকেল বিনে পাঠানো হয়েছে ✓");
         } catch (err: any) {
           showAlert("ডিলিট ব্যর্থ: " + err.message, "error");
         } finally {
-          await Promise.all([loadAdminData(), loadVoters(true)]);
+          await Promise.all([loadAdminData(), loadVoters(true), loadUploads()]);
         }
       },
       "danger"
@@ -1645,6 +1720,12 @@ export default function DashboardPage() {
       label: "ইউজার ও এলাকা",
       badge: 0,
       show: isAdmin,
+    },
+    {
+      k: "recycle",
+      label: "রিসাইকেল বিন",
+      badge: deleteBatches.filter((b) => !b.restored_at).length,
+      show: canViewRecycleBin(role),
     },
   ];
   const visibleTabs = menuTabs.filter((t) => t.show);
@@ -1895,11 +1976,28 @@ export default function DashboardPage() {
             setSiteSettings={setSiteSettings}
             savingSettings={savingSettings}
             onSaveSettings={handleSaveSiteSettings}
+            canExportBackup={canExportBackup(role)}
+            areas={areas}
+            exportingBackup={exportingBackup}
+            onExportBackup={handleExportBackup}
             canWipeAll={canWipeAllData(role)}
             wipeConfirmText={wipeConfirmText}
             setWipeConfirmText={setWipeConfirmText}
             wipingData={wipingData}
             onWipeAllData={handleWipeAllData}
+          />
+        )}
+
+        {tab === "recycle" && canViewRecycleBin(role) && (
+          <RecycleBinTab
+            batches={deleteBatches}
+            userMap={userMap}
+            isSuperAdmin={isSuperAdmin}
+            busyBatchId={busyBatchId}
+            purgingExpired={purgingExpired}
+            onRestore={handleRestoreBatch}
+            onPurge={handlePurgeBatch}
+            onPurgeExpired={handlePurgeExpiredBatches}
           />
         )}
 

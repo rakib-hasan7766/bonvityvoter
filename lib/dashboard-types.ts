@@ -76,3 +76,19 @@ export interface ManagerAreaRow {
 export type ModalState =
   | { type: "voter"; voter: Voter }
   | { type: "family"; voter: Voter };
+
+export interface DeleteBatchRow {
+  id: string;
+  batch_type: "all_data" | "area" | "upload" | "voter" | string;
+  label: string;
+  deleted_by?: string | null;
+  deleted_at: string;
+  expires_at: string;
+  voter_count: number;
+  area_count: number;
+  upload_count: number;
+  opinion_count: number;
+  request_count: number;
+  restored_at?: string | null;
+  restored_by?: string | null;
+}
