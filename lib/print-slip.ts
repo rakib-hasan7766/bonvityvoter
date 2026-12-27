@@ -8,6 +8,56 @@ export type SlipFieldKey =
   | "ward_name"
   | "address_full";
 
+export type FontStyleId =
+  | "hind_siliguri"
+  | "noto_sans_bengali"
+  | "tiro_bangla"
+  | "mina"
+  | "inter_clean";
+
+export const FONT_STYLE_OPTIONS: {
+  id: FontStyleId;
+  label: string;
+  cssFamily: string;
+  googleHref: string;
+}[] = [
+  {
+    id: "hind_siliguri",
+    label: "Hind Siliguri (ক্লিন বাংলা)",
+    cssFamily: "'Hind Siliguri', sans-serif",
+    googleHref:
+      "https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700;800&display=swap",
+  },
+  {
+    id: "noto_sans_bengali",
+    label: "Noto Sans Bengali (মডার্ন)",
+    cssFamily: "'Noto Sans Bengali', sans-serif",
+    googleHref:
+      "https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600;700;800&display=swap",
+  },
+  {
+    id: "tiro_bangla",
+    label: "Tiro Bangla (এডিটোরিয়াল)",
+    cssFamily: "'Tiro Bangla', serif",
+    googleHref:
+      "https://fonts.googleapis.com/css2?family=Tiro+Bangla:ital@0;1&display=swap",
+  },
+  {
+    id: "mina",
+    label: "Mina (সফট ক্যাম্পেইন)",
+    cssFamily: "'Mina', sans-serif",
+    googleHref:
+      "https://fonts.googleapis.com/css2?family=Mina:wght@400;700&display=swap",
+  },
+  {
+    id: "inter_clean",
+    label: "Inter + Hind Siliguri",
+    cssFamily: "'Inter', 'Hind Siliguri', sans-serif",
+    googleHref:
+      "https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Hind+Siliguri:wght@400;600;700;800&display=swap",
+  },
+];
+
 export interface PrintLayoutConfig {
   headerTitle: string;
   candidateLine: string;
@@ -16,11 +66,14 @@ export interface PrintLayoutConfig {
   logoUrl: string;
   showLogo: boolean;
   watermarkText: string;
+  watermarkImageUrl: string;
+  watermarkMode: "text" | "image" | "both";
   showWatermark: boolean;
-  watermarkOpacity: number; // 0.04 - 0.25
-  accentColor: string; // hex
+  watermarkOpacity: number;
+  fontStyle: FontStyleId;
+  accentColor: string;
   borderStyle: "dashed" | "solid" | "double";
-  fontScale: number; // 0.85 - 1.25
+  fontScale: number;
   showSerialBadge: boolean;
   showFooter: boolean;
   fieldOrder: SlipFieldKey[];
@@ -36,8 +89,11 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
   logoUrl: "",
   showLogo: true,
   watermarkText: "বনভেটি",
+  watermarkImageUrl: "",
+  watermarkMode: "text",
   showWatermark: true,
-  watermarkOpacity: 0.08,
+  watermarkOpacity: 0.09,
+  fontStyle: "hind_siliguri",
   accentColor: "#059669",
   borderStyle: "dashed",
   fontScale: 1,
@@ -74,12 +130,18 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
   },
 };
 
-export const PRINT_LAYOUT_STORAGE_KEY = "bonbheti_print_layout_v1";
+export const PRINT_LAYOUT_STORAGE_KEY = "bonbheti_print_layout_v2";
+
+export function getFontStyleMeta(id?: string) {
+  return FONT_STYLE_OPTIONS.find(f => f.id === id) || FONT_STYLE_OPTIONS[0];
+}
 
 export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
   if (typeof window === "undefined") return DEFAULT_PRINT_LAYOUT;
   try {
-    const raw = window.localStorage.getItem(PRINT_LAYOUT_STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(PRINT_LAYOUT_STORAGE_KEY) ||
+      window.localStorage.getItem("bonbheti_print_layout_v1");
     if (!raw) return DEFAULT_PRINT_LAYOUT;
     const parsed = JSON.parse(raw);
     return {
@@ -93,9 +155,10 @@ export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
         ...DEFAULT_PRINT_LAYOUT.fieldLabels,
         ...(parsed?.fieldLabels || {}),
       },
-      fieldOrder: Array.isArray(parsed?.fieldOrder) && parsed.fieldOrder.length
-        ? parsed.fieldOrder
-        : DEFAULT_PRINT_LAYOUT.fieldOrder,
+      fieldOrder:
+        Array.isArray(parsed?.fieldOrder) && parsed.fieldOrder.length
+          ? parsed.fieldOrder
+          : DEFAULT_PRINT_LAYOUT.fieldOrder,
     };
   } catch {
     return DEFAULT_PRINT_LAYOUT;
@@ -110,17 +173,12 @@ export function printVoterSlip(
   const w = window.open("", "_blank", "width=440,height=680");
   if (!w) return;
 
+  const base = loadPrintLayoutFromStorage();
   const cfg: PrintLayoutConfig = {
-    ...loadPrintLayoutFromStorage(),
+    ...base,
     ...(customLayout || {}),
-    visibleFields: {
-      ...loadPrintLayoutFromStorage().visibleFields,
-      ...(customLayout?.visibleFields || {}),
-    },
-    fieldLabels: {
-      ...loadPrintLayoutFromStorage().fieldLabels,
-      ...(customLayout?.fieldLabels || {}),
-    },
+    visibleFields: { ...base.visibleFields, ...(customLayout?.visibleFields || {}) },
+    fieldLabels: { ...base.fieldLabels, ...(customLayout?.fieldLabels || {}) },
   };
 
   const esc = (s: any) =>
@@ -128,9 +186,10 @@ export function printVoterSlip(
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string)
     );
 
+  const fontMeta = getFontStyleMeta(cfg.fontStyle);
   const safeColor = /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor) ? cfg.accentColor : "#059669";
-  const scale = Math.min(1.25, Math.max(0.85, Number(cfg.fontScale) || 1));
-  const wmOpacity = Math.min(0.25, Math.max(0.03, Number(cfg.watermarkOpacity) || 0.08));
+  const scale = Math.min(1.4, Math.max(0.75, Number(cfg.fontScale) || 1));
+  const wmOpacity = Math.min(0.35, Math.max(0.03, Number(cfg.watermarkOpacity) || 0.09));
 
   const rowsHtml = cfg.fieldOrder
     .filter(k => k !== "serial_no" && cfg.visibleFields[k])
@@ -146,9 +205,21 @@ export function printVoterSlip(
       ? `<img src="${esc(cfg.logoUrl)}" alt="logo" class="logo" />`
       : "";
 
+  const showWmText =
+    cfg.showWatermark &&
+    (cfg.watermarkMode === "text" || cfg.watermarkMode === "both") &&
+    cfg.watermarkText;
+  const showWmImg =
+    cfg.showWatermark &&
+    (cfg.watermarkMode === "image" || cfg.watermarkMode === "both") &&
+    cfg.watermarkImageUrl;
+
   const watermarkHtml =
-    cfg.showWatermark && cfg.watermarkText
-      ? `<div class="watermark">${esc(cfg.watermarkText)}</div>`
+    showWmText || showWmImg
+      ? `<div class="watermark">
+          ${showWmImg ? `<img src="${esc(cfg.watermarkImageUrl)}" alt="watermark" class="wm-img" />` : ""}
+          ${showWmText ? `<span class="wm-text">${esc(cfg.watermarkText)}</span>` : ""}
+        </div>`
       : "";
 
   const serialHtml =
@@ -158,11 +229,11 @@ export function printVoterSlip(
 
   const html = `<!DOCTYPE html>
 <html lang="bn"><head><meta charset="UTF-8" /><title>ভোটার স্লিপ</title>
-<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link href="${fontMeta.googleHref}" rel="stylesheet">
 <style>
 @page { size: ${size === "A4" ? "A4" : `${size} auto`}; margin: ${size === "A4" ? "12mm" : "2mm"}; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Hind Siliguri', sans-serif; color: #0f172a; background: #fff; }
+body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
 .slip {
   position: relative;
   overflow: hidden;
@@ -176,17 +247,18 @@ body { font-family: 'Hind Siliguri', sans-serif; color: #0f172a; background: #ff
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: ${size === "A4" ? "64px" : "28px"};
-  font-weight: 800;
-  color: ${safeColor};
+  gap: 6px;
   opacity: ${wmOpacity};
-  transform: rotate(-24deg);
+  transform: rotate(-22deg);
   pointer-events: none;
   user-select: none;
   z-index: 0;
 }
+.wm-text { font-size: ${size === "A4" ? "64px" : "28px"}; font-weight: 800; color: ${safeColor}; }
+.wm-img { max-width: ${size === "A4" ? "65%" : "72%"}; max-height: ${size === "A4" ? "45%" : "55%"}; object-fit: contain; }
 .content { position: relative; z-index: 1; }
 .head { text-align: center; border-bottom: 1px dashed #94a3b8; padding-bottom: 6px; margin-bottom: 6px; }
 .logo { max-height: ${size === "A4" ? "46px" : "24px"}; max-width: 100%; object-fit: contain; margin: 0 auto 4px; display: block; }
@@ -194,7 +266,7 @@ body { font-family: 'Hind Siliguri', sans-serif; color: #0f172a; background: #ff
 .head p { font-size: ${Math.round((size === "A4" ? 12 : 9) * scale)}px; color: #475569; }
 .slogan { font-size: ${Math.round((size === "A4" ? 12 : 9) * scale)}px; color: ${safeColor}; font-weight: 700; margin-top: 2px; }
 .row { display: flex; justify-content: space-between; font-size: ${Math.round((size === "A4" ? 14 : 10) * scale)}px; padding: 3px 0; border-bottom: 1px dotted #e2e8f0; gap: 8px; }
-.row span:first-child { color: #64748b; shrink: 0; }
+.row span:first-child { color: #64748b; }
 .row span:last-child { font-weight: 700; text-align: right; max-width: 68%; }
 .serial { font-size: ${Math.round((size === "A4" ? 22 : 15) * scale)}px; font-weight: 800; color: ${safeColor}; text-align: center; margin: 5px 0; }
 .foot { text-align: center; margin-top: 7px; padding-top: 6px; border-top: 1px dashed #94a3b8; }
