@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
+import AdminLoginModal from "@/components/AdminLoginModal";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -38,9 +39,7 @@ const DEFAULT_NOTICE: NoticeData = {
   updated_at: "",
 };
 
-const REMEMBER_KEY = "kharna_remember_session";
 const NOTICE_SEEN_KEY = "bonbheti_seen_notice_version";
-const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, এখন লগইন করা যাবে না।";
 
 function BrandMark() {
   return (
@@ -131,14 +130,6 @@ export default function Home() {
   const [noticeSeen, setNoticeSeen] = useState(true);
   const [showNoticeBell, setShowNoticeBell] = useState(true);
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [rememberSession, setRememberSession] = useState(true);
-  const [fullName, setFullName] = useState("");
-  const [authMsg, setAuthMsg] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-
   const [opinionName, setOpinionName] = useState("");
   const [opinionPhone, setOpinionPhone] = useState("");
   const [opinionMessage, setOpinionMessage] = useState("");
@@ -153,11 +144,8 @@ export default function Home() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("login") === "1") {
-        setAuthMsg("");
         setAuthModal("login");
       }
-      const saved = window.localStorage.getItem(REMEMBER_KEY);
-      if (saved === "0") setRememberSession(false);
     } catch {}
 
     let active = true;
@@ -290,19 +278,6 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (!authModal) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setAuthModal(null);
-        setAuthMsg("");
-        setShowPassword(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [authModal]);
-
-  useEffect(() => {
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((e) => {
@@ -317,75 +292,6 @@ export default function Home() {
     document.querySelectorAll(".reveal").forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, [c, checkingGuard]);
-
-  const handleAuth = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthLoading(true);
-    setAuthMsg("");
-    try {
-      const latestSettings = await fetchSiteSettings();
-      const isMaint = Boolean(latestSettings.maintenanceMode);
-      setMaintenanceMode(isMaint);
-
-      if (authModal === "register") {
-        if (isMaint) {
-          setAuthMsg(MAINTENANCE_MSG);
-          return;
-        }
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
-          options: { data: { name: fullName } },
-        });
-        if (error) throw error;
-        setAuthMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
-        return;
-      }
-
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) throw error;
-
-      const userId = data.user?.id;
-      const { data: u } = await supabase
-        .from("users")
-        .select("role")
-        .eq("id", userId || "")
-        .maybeSingle();
-
-      const role = u?.role || "user";
-
-      if (isMaint && role !== "admin") {
-        await supabase.auth.signOut();
-        setIsLoggedIn(false);
-        setIsAdminLoggedIn(false);
-        setAuthMsg(MAINTENANCE_MSG);
-        return;
-      }
-
-      const { data: sessCheck } = await supabase.auth.getSession();
-      if (!sessCheck.session?.user) {
-        await supabase.auth.refreshSession();
-      }
-
-      try {
-        window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
-      } catch {}
-
-      setIsLoggedIn(true);
-      setIsAdminLoggedIn(role === "admin");
-      setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
-      setTimeout(() => {
-        window.location.replace("/dashboard");
-      }, 450);
-    } catch (err: any) {
-      setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
   const renderTitle = (text: string) => {
     const parts = text.split("পাশে");
@@ -527,10 +433,7 @@ export default function Home() {
               </a>
             ) : (
               <button
-                onClick={() => {
-                  setAuthMsg("");
-                  setAuthModal("login");
-                }}
+                onClick={() => setAuthModal("login")}
                 className="ml-1.5 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
               >
                 লগইন / রেজিস্টার
@@ -565,10 +468,7 @@ export default function Home() {
               </a>
             ) : (
               <button
-                onClick={() => {
-                  setAuthMsg("");
-                  setAuthModal("login");
-                }}
+                onClick={() => setAuthModal("login")}
                 className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
               >
                 লগইন
@@ -651,7 +551,6 @@ export default function Home() {
                 <button
                   onClick={() => {
                     setMenuOpen(false);
-                    setAuthMsg("");
                     setAuthModal("register");
                   }}
                   className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
@@ -670,228 +569,6 @@ export default function Home() {
           </div>
         )}
       </header>
-
-      {/* ================= AUTH MODAL ================= */}
-      {authModal && (
-        <div
-          className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
-          onClick={() => {
-            setAuthModal(null);
-            setAuthMsg("");
-            setShowPassword(false);
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl glass-card border border-emerald-400/20 shadow-[0_30px_90px_-15px_rgba(0,0,0,0.9)] overflow-hidden grid md:grid-cols-12 relative"
-          >
-            <div className="hidden md:flex md:col-span-5 flex-col justify-between p-6 relative overflow-hidden bg-gradient-to-b from-emerald-950/90 via-[#061816] to-[#050A14] border-r border-emerald-400/15">
-              <img
-                src={c.hero_image}
-                alt="মোঃ আব্দুল করিম"
-                className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#050A14] via-emerald-950/65 to-transparent" />
-
-              <div className="relative z-10 flex items-center gap-2.5">
-                <BrandMark />
-                <div className="leading-tight">
-                  <p className="text-xs font-extrabold text-white tracking-wide">
-                    বনভেটি পোর্টাল
-                  </p>
-                  <p className="text-[10px] text-emerald-300/90">
-                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
-                  </p>
-                </div>
-              </div>
-
-              <div className="relative z-10 space-y-3">
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 rounded-full">
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-                  {maintenanceMode ? "মেইনটেন্যান্স সক্রিয়" : "অফিসিয়াল অ্যাক্সেস"}
-                </span>
-                <h4 className="text-xl font-black text-white leading-snug">
-                  ভোটার তথ্য ও মাঠপর্যায়ের সমন্বয়
-                </h4>
-                <p className="text-xs text-slate-300/90 leading-relaxed">
-                  {maintenanceMode
-                    ? "মেইনটেন্যান্স চলাকালীন শুধুমাত্র অ্যাডমিন প্রবেশ করতে পারবেন।"
-                    : "অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ গেটওয়ে।"}
-                </p>
-              </div>
-
-              <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
-                <span>বনভেটি • খরনা ইউনিয়ন</span>
-                <span className="text-emerald-300 font-semibold">SSL সুরক্ষিত</span>
-              </div>
-            </div>
-
-            <div className="md:col-span-7 p-6 sm:p-8 relative bg-[#050A14]/90">
-              <button
-                type="button"
-                onClick={() => {
-                  setAuthModal(null);
-                  setAuthMsg("");
-                  setShowPassword(false);
-                }}
-                aria-label="বন্ধ করুন"
-                className="absolute top-4 right-4 w-9 h-9 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer"
-              >
-                ✕
-              </button>
-
-              <div className="flex items-center gap-2.5 md:hidden mb-4">
-                <BrandMark />
-                <div>
-                  <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
-                  <p className="text-[10px] text-emerald-300">
-                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
-                  </p>
-                </div>
-              </div>
-
-              <div className="inline-flex p-1 rounded-2xl bg-white/[0.05] border border-white/10 mb-5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthModal("login");
-                    setAuthMsg("");
-                  }}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    authModal === "login"
-                      ? "bg-emerald-500 text-slate-950 shadow-sm"
-                      : "text-slate-300 hover:text-white"
-                  }`}
-                >
-                  সাইন ইন
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthModal("register");
-                    setAuthMsg("");
-                  }}
-                  className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    authModal === "register"
-                      ? "bg-amber-400 text-slate-950 shadow-sm"
-                      : "text-slate-300 hover:text-white"
-                  }`}
-                >
-                  রেজিস্টার
-                </button>
-              </div>
-
-              <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                {authModal === "login" ? "স্বাগতম আবারও" : "নতুন সদস্য অ্যাকাউন্ট"}
-              </h3>
-              <p className="text-xs text-slate-400 mt-1 mb-5">
-                {authModal === "login"
-                  ? "ড্যাশবোর্ডে প্রবেশ করতে আপনার ইমেইল ও পাসওয়ার্ড দিন।"
-                  : "তথ্য যাচাইয়ের পর আপনার রোল ও এলাকার অ্যাক্সেস সক্রিয় হবে।"}
-              </p>
-
-              <form onSubmit={handleAuth} className="space-y-3.5">
-                {authModal === "register" && (
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                      পুরো নাম
-                    </label>
-                    <input
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                      placeholder="যেমন: মো. রাকিব হাসান"
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                    ইমেইল ঠিকানা
-                  </label>
-                  <input
-                    required
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                    placeholder="name@domain.com"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                    পাসওয়ার্ড
-                  </label>
-                  <div className="relative">
-                    <input
-                      required
-                      type={showPassword ? "text" : "password"}
-                      autoComplete={
-                        authModal === "login"
-                          ? "current-password"
-                          : "new-password"
-                      }
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                      placeholder="••••••••"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-300 hover:text-emerald-300 px-2 py-1 rounded-lg cursor-pointer"
-                    >
-                      {showPassword ? "লুকান" : "দেখুন"}
-                    </button>
-                  </div>
-                </div>
-
-                {authModal === "login" && (
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 pt-0.5">
-                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={rememberSession}
-                        onChange={(e) => setRememberSession(e.target.checked)}
-                        className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0"
-                      />
-                      <span>লগইন মনে রাখুন</span>
-                    </label>
-                    <span className="text-slate-500">রোল: Admin / Manager / User</span>
-                  </div>
-                )}
-
-                {authMsg && (
-                  <div
-                    className={`text-xs rounded-xl px-3.5 py-2.5 border ${
-                      authMsg.startsWith("✅")
-                        ? "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
-                        : "bg-rose-500/10 border-rose-400/30 text-rose-200"
-                    }`}
-                  >
-                    {authMsg}
-                  </div>
-                )}
-
-                <button
-                  disabled={authLoading}
-                  type="submit"
-                  className="w-full mt-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-60 text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer"
-                >
-                  {authLoading
-                    ? "যাচাই করা হচ্ছে..."
-                    : authModal === "login"
-                    ? "ড্যাশবোর্ডে প্রবেশ করুন →"
-                    : "অ্যাকাউন্ট তৈরি করুন →"}
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ================= HERO ================= */}
       <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
@@ -1452,6 +1129,16 @@ export default function Home() {
         </div>
       )}
 
+      {/* ================= SEPARATE LOGIN MODAL ================= */}
+      <AdminLoginModal
+        mode={authModal}
+        onClose={() => setAuthModal(null)}
+        onLoginSuccess={({ isAdmin }) => {
+          setIsLoggedIn(true);
+          setIsAdminLoggedIn(isAdmin);
+        }}
+      />
+
       {/* ================= FOOTER ================= */}
       <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
         <div className="max-w-6xl mx-auto px-5 grid md:grid-cols-4 gap-8">
@@ -1506,19 +1193,13 @@ export default function Home() {
             ) : (
               <>
                 <button
-                  onClick={() => {
-                    setAuthMsg("");
-                    setAuthModal("login");
-                  }}
+                  onClick={() => setAuthModal("login")}
                   className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
                 >
                   লগইন করুন →
                 </button>
                 <button
-                  onClick={() => {
-                    setAuthMsg("");
-                    setAuthModal("register");
-                  }}
+                  onClick={() => setAuthModal("register")}
                   className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
                 >
                   রেজিস্ট্রেশন করুন →
