@@ -1,0 +1,78 @@
+export interface Voter {
+  id: string;
+  serial_no: string;
+  name: string;
+  gender: "male" | "female";
+  father_husband_name: string;
+  mother_name: string;
+  occupation: string;
+  birth_date: string;
+  age: number | null;
+  address_full: string;
+  area_id: string;
+  ward_name: string;
+  family_id: string;
+  slip_given: boolean;
+  slip_given_at?: string | null;
+  slip_given_by?: string | null;
+  is_starred: boolean;
+  upload_id?: string;
+}
+
+export interface UploadRow {
+  id: string;
+  filename: string;
+  area_id: string;
+  gender: string;
+  row_count: number;
+  uploaded_by: string;
+  uploaded_at: string;
+}
+
+export interface DeleteRequestRow {
+  id: string;
+  voter_id: string;
+  requested_by: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected";
+  request_type?: "delete" | "dob_view" | string;
+  created_at?: string;
+}
+
+export interface OpinionRow {
+  id: string;
+  name: string;
+  phone?: string | null;
+  message: string;
+  status: "unread" | "read" | string;
+  created_at: string;
+}
+
+export interface AreaRow {
+  id: string;
+  name: string;
+  union_name?: string | null;
+  district?: string | null;
+}
+
+export interface UserProfile {
+  id: string;
+  name?: string | null;
+  email?: string | null;
+  role: string;
+  can_view_dob?: boolean;
+  dob_request_pending?: boolean;
+  daily_search_limit?: number | null;
+  daily_card_limit?: number | null;
+  created_at?: string;
+}
+
+export interface ManagerAreaRow {
+  id: string;
+  manager_id: string;
+  area_id: string;
+}
+
+export type ModalState =
+  | { type: "voter"; voter: Voter }
+  | { type: "family"; voter: Voter };
