@@ -46,6 +46,11 @@ type ModalState =
   | { type: "voter"; voter: Voter }
   | { type: "family"; voter: Voter };
 
+const DEFAULT_HERO_IMAGE =
+  "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&q=80";
+const DEFAULT_ABOUT_IMAGE =
+  "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&q=80";
+
 function CustomSelect({
   value, onChange, options, title, className = "",
 }: {
@@ -169,7 +174,7 @@ async function generateVoterCardBlob(
     y += 68;
   }
   ctx.textAlign = "center"; ctx.fillStyle = "#fbbf24"; ctx.font = "bold 21px 'Hind Siliguri', sans-serif";
-  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি ইউনিয়ন", W / 2, H - 44);
+  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি, খরনা ইউনিয়ন", W / 2, H - 44);
   return new Promise(resolve => { canvas.toBlob(blob => { if (blob) resolve(blob); }, "image/png", 0.95); });
 }
 
@@ -199,7 +204,7 @@ export default function DashboardPage() {
   const myAreaIdsRef = useRef<string[]>([]);
 
   const [activeAreaId, setActiveAreaId] = useState<string>("all");
-  const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests">("search");
+  const [tab, setTab] = useState<"search" | "stats" | "upload" | "users" | "requests" | "notice">("search");
 
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
@@ -211,7 +216,6 @@ export default function DashboardPage() {
   const todayCountRef = useRef(0);
   const cardOpensRef = useRef(0);
 
-  // নরমাল ইউজারের জন্য নির্দিষ্ট ভোটারের DOB রিকোয়েস্ট ও অনুমোদন
   const [pendingDobVoterIds, setPendingDobVoterIds] = useState<string[]>([]);
   const [approvedDobVoterIds, setApprovedDobVoterIds] = useState<string[]>([]);
 
@@ -234,6 +238,16 @@ export default function DashboardPage() {
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
   const [userActivities, setUserActivities] = useState<Record<string, { search_count: number; card_open_count: number }>>({});
+
+  // Notice & Site Images (Admin)
+  const [noticeEnabled, setNoticeEnabled] = useState(false);
+  const [noticeTitle, setNoticeTitle] = useState("");
+  const [noticeBody, setNoticeBody] = useState("");
+  const [savingNotice, setSavingNotice] = useState(false);
+
+  const [heroImageUrl, setHeroImageUrl] = useState(DEFAULT_HERO_IMAGE);
+  const [aboutImageUrl, setAboutImageUrl] = useState(DEFAULT_ABOUT_IMAGE);
+  const [savingImages, setSavingImages] = useState(false);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -291,6 +305,28 @@ export default function DashboardPage() {
     });
     setPendingDobVoterIds(Array.from(new Set(pending)));
     setApprovedDobVoterIds(Array.from(new Set(approved)));
+  }, []);
+
+  const loadSiteSettings = useCallback(async () => {
+    const { data } = await supabase
+      .from("site_content")
+      .select("key,value")
+      .in("key", ["notice_data", "hero_image", "about_image"]);
+    if (!data) return;
+    data.forEach((row: any) => {
+      if (row.key === "notice_data" && row.value) {
+        try {
+          const parsed = JSON.parse(row.value);
+          setNoticeEnabled(Boolean(parsed.enabled));
+          setNoticeTitle(parsed.title || "");
+          setNoticeBody(parsed.body || "");
+        } catch {}
+      } else if (row.key === "hero_image" && row.value) {
+        setHeroImageUrl(row.value);
+      } else if (row.key === "about_image" && row.value) {
+        setAboutImageUrl(row.value);
+      }
+    });
   }, []);
 
   const loadVoters = useCallback(async (silent = false) => {
@@ -387,9 +423,11 @@ export default function DashboardPage() {
         loadUploads(),
         loadUserDobRequests(session.user.id),
       ]);
-      if (p?.role === "admin") await loadAdminData();
+      if (p?.role === "admin") {
+        await Promise.all([loadAdminData(), loadSiteSettings()]);
+      }
     })();
-  }, [loadVoters, loadUserActivity, loadUploads, loadUserDobRequests, loadAdminData]);
+  }, [loadVoters, loadUserActivity, loadUploads, loadUserDobRequests, loadAdminData, loadSiteSettings]);
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -402,6 +440,54 @@ export default function DashboardPage() {
     }, 30000);
     return () => clearInterval(timer);
   }, [isAdmin, isManager, loadVoters, loadUploads, loadUserDobRequests, loadProfile]);
+
+  async function saveNotice(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setSavingNotice(true);
+    try {
+      const payload = JSON.stringify({
+        enabled: noticeEnabled,
+        title: noticeTitle.trim(),
+        body: noticeBody.trim(),
+        updated_at: new Date().toISOString(),
+      });
+      const { error } = await supabase
+        .from("site_content")
+        .upsert({ key: "notice_data", value: payload }, { onConflict: "key" });
+      if (error) throw error;
+      showToast(noticeEnabled ? "নোটিশ প্রকাশিত হয়েছে ✓" : "নোটিশ বন্ধ করা হয়েছে");
+    } catch (err: any) {
+      showAlert("নোটিশ সেভ ব্যর্থ: " + (err?.message || "অজানা সমস্যা"), "error");
+    } finally {
+      setSavingNotice(false);
+    }
+  }
+
+  async function saveSiteImages(e: React.FormEvent) {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setSavingImages(true);
+    try {
+      const hero = heroImageUrl.trim() || DEFAULT_HERO_IMAGE;
+      const about = aboutImageUrl.trim() || DEFAULT_ABOUT_IMAGE;
+      const { error } = await supabase.from("site_content").upsert(
+        [
+          { key: "hero_image", value: hero },
+          { key: "about_image", value: about },
+        ],
+        { onConflict: "key" }
+      );
+      if (error) throw error;
+      setHeroImageUrl(hero);
+      setAboutImageUrl(about);
+      showToast("হিরো ও প্রার্থীর ছবি আপডেট হয়েছে ✓");
+    } catch (err: any) {
+      showAlert("ছবি সেভ ব্যর্থ: " + (err?.message || "অজানা সমস্যা"), "error");
+    } finally {
+      setSavingImages(false);
+    }
+  }
 
   async function recordActivity(field: "search_count" | "card_open_count") {
     if (!profile?.id) return;
@@ -477,7 +563,6 @@ export default function DashboardPage() {
 
   function openFamilyFromVoter(v: Voter) { pushModal({ type: "family", voter: v }); }
 
-  // নির্দিষ্ট ভোটারের জন্ম তারিখ দেখার জন্য অ্যাডমিনের কাছে রিকোয়েস্ট পাঠানো
   async function requestDobForVoter(v: Voter) {
     if (!profile?.id || hasGlobalDob) return;
     if (approvedDobVoterIds.includes(v.id)) return;
@@ -576,7 +661,7 @@ export default function DashboardPage() {
     const areaName = areaMap[v.area_id] || "বনভেটি";
     const canSee = canViewVoterDob(v.id);
     const dobStr = formatDob(v.birth_date, canSee);
-    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি ২০২৫)`;
+    const text = `নাম: ${v.name}\nপিতা/স্বামী: ${v.father_husband_name}\nমাতা: ${v.mother_name}\nপেশা: ${v.occupation}\nজন্ম: ${dobStr}\nপাড়া: ${v.ward_name}\nঠিকানা: ${v.address_full}\nএলাকা: ${areaName}\n— প্রার্থী: মোঃ আব্দুল করিম (বনভেটি, খরনা ইউনিয়ন)`;
     try {
       if (typeof navigator !== "undefined" && (navigator as any).share) {
         try {
@@ -696,7 +781,7 @@ export default function DashboardPage() {
     if (areas.some(a => a.name === name)) { showAlert("এই নামে এলাকা আগেই আছে", "warning"); return; }
     setAddingArea(true);
     try {
-      const { data, error } = await supabase.from("areas").insert({ name, union_name: "বনভেটি", district: "বগুড়া" }).select("id").single();
+      const { data, error } = await supabase.from("areas").insert({ name, union_name: "খরনা", district: "বগুড়া" }).select("id").single();
       if (error) throw error;
       setNewAreaName(""); await loadAdminData();
       if (data?.id) setUploadAreaId(data.id);
@@ -989,6 +1074,7 @@ export default function DashboardPage() {
               { k: "upload", label: "এক্সেল আপলোড" },
               { k: "users", label: "ইউজার ও এলাকা" },
               { k: "requests", label: `নতুন রিকোয়েস্ট${pendingCount ? ` (${toBn(pendingCount)})` : ""}` },
+              { k: "notice", label: "নোটিশ ও ছবি" },
             ] : []),
           ].map(t => (
             <button key={t.k} onClick={() => setTab(t.k as any)} className={`px-3 py-2.5 text-xs font-medium border-b-2 whitespace-nowrap transition-colors ${tab === t.k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800"}`}>{t.label}</button>
@@ -1382,6 +1468,102 @@ export default function DashboardPage() {
                 );
               })}
             </div>
+          </div>
+        )}
+
+        {tab === "notice" && isAdmin && (
+          <div className="space-y-5">
+            <h1 className="text-base font-bold text-slate-900">নোটিশ ও ছবি ম্যানেজমেন্ট</h1>
+
+            <form onSubmit={saveNotice} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+              <p className="text-sm font-bold text-slate-900">হোম পেজ নোটিশ</p>
+              <label className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 cursor-pointer">
+                <span className="text-xs font-bold text-slate-800">হোম পেজে নোটিশ চালু রাখুন</span>
+                <input
+                  type="checkbox"
+                  checked={noticeEnabled}
+                  onChange={e => setNoticeEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-600"
+                />
+              </label>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">নোটিশের শিরোনাম</label>
+                <input
+                  value={noticeTitle}
+                  onChange={e => setNoticeTitle(e.target.value)}
+                  placeholder="যেমন: আগামী শুক্রবার মতবিনিময় সভা"
+                  className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">বিস্তারিত বিবরণ</label>
+                <textarea
+                  rows={4}
+                  value={noticeBody}
+                  onChange={e => setNoticeBody(e.target.value)}
+                  placeholder="সময়, স্থান ও বিস্তারিত লিখুন..."
+                  className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingNotice}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-xs font-bold"
+              >
+                {savingNotice ? "সেভ হচ্ছে..." : "নোটিশ সেভ ও প্রকাশ করুন"}
+              </button>
+            </form>
+
+            <form onSubmit={saveSiteImages} className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
+              <p className="text-sm font-bold text-slate-900">হিরো ছবি ও প্রার্থীর ছবি পরিবর্তন</p>
+
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold text-slate-600">হিরো ছবির লিংক (Hero Image)</label>
+                  <input
+                    value={heroImageUrl}
+                    onChange={e => setHeroImageUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
+                  />
+                  <div className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                    <img
+                      src={heroImageUrl || DEFAULT_HERO_IMAGE}
+                      alt="Hero preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[11px] font-semibold text-slate-600">প্রার্থীর ছবির লিংক (About / Candidate Pic)</label>
+                  <input
+                    value={aboutImageUrl}
+                    onChange={e => setAboutImageUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-emerald-600"
+                  />
+                  <div className="aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+                    <img
+                      src={aboutImageUrl || DEFAULT_ABOUT_IMAGE}
+                      alt="Candidate preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingImages}
+                className="w-full bg-slate-900 hover:bg-emerald-700 disabled:opacity-50 text-white py-2.5 rounded-xl text-xs font-bold transition-colors"
+              >
+                {savingImages ? "সেভ হচ্ছে..." : "ছবির লিংক সেভ করুন"}
+              </button>
+            </form>
           </div>
         )}
       </main>
