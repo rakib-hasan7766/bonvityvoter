@@ -9,7 +9,8 @@ export type DashboardTabKey =
   | "upload"
   | "print"
   | "settings"
-  | "users";
+  | "users"
+  | "recycle";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
@@ -135,6 +136,14 @@ export function canChangeUserRole(
   return getAssignableRoles(actorRole).includes(next);
 }
 
+export function canViewRecycleBin(role?: string | null): boolean {
+  return isAdminRole(role);
+}
+
+export function canExportBackup(role?: string | null): boolean {
+  return isAdminRole(role);
+}
+
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
   if (r === "user") return ["search"];
@@ -149,5 +158,6 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
     "print",
     "settings",
     "users",
+    "recycle",
   ];
 }

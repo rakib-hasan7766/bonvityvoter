@@ -1,7 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
+import { CustomSelect } from "@/components/ui/CustomSelect";
+import { AreaRow } from "@/lib/dashboard-types";
 import { SiteSettingsData } from "@/lib/site-settings";
 
 export function SettingsTab({
@@ -9,6 +11,10 @@ export function SettingsTab({
   setSiteSettings,
   savingSettings,
   onSaveSettings,
+  canExportBackup,
+  areas,
+  exportingBackup,
+  onExportBackup,
   canWipeAll,
   wipeConfirmText,
   setWipeConfirmText,
@@ -19,12 +25,18 @@ export function SettingsTab({
   setSiteSettings: React.Dispatch<React.SetStateAction<SiteSettingsData>>;
   savingSettings: boolean;
   onSaveSettings: (e: React.FormEvent) => void;
+  canExportBackup: boolean;
+  areas: AreaRow[];
+  exportingBackup: boolean;
+  onExportBackup: (areaId: string) => void;
   canWipeAll: boolean;
   wipeConfirmText: string;
   setWipeConfirmText: (v: string) => void;
   wipingData: boolean;
   onWipeAllData: () => void;
 }) {
+  const [backupAreaId, setBackupAreaId] = useState("all");
+
   return (
     <div className="space-y-5">
       <h1 className="text-base font-bold text-slate-900">
@@ -136,6 +148,41 @@ export function SettingsTab({
         </div>
       </form>
 
+      {canExportBackup && (
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-slate-900">
+              Excel ব্যাকআপ ডাউনলোড
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              পুরুষ, মহিলা ও সারসংক্ষেপ আলাদা শিটে, স্লিপ স্ট্যাটাসসহ `.xlsx`
+              ফাইল ডাউনলোড হবে।
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-3 gap-2">
+            <div className="sm:col-span-2">
+              <CustomSelect
+                title="ব্যাকআপের এলাকা"
+                value={backupAreaId}
+                onChange={setBackupAreaId}
+                options={[
+                  { value: "all", label: "সব এলাকা" },
+                  ...areas.map((a) => ({ value: a.id, label: a.name })),
+                ]}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={exportingBackup}
+              onClick={() => onExportBackup(backupAreaId)}
+              className="bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+            >
+              {exportingBackup ? "তৈরি হচ্ছে..." : "Excel ডাউনলোড"}
+            </button>
+          </div>
+        </div>
+      )}
+
       {canWipeAll && (
         <div className="bg-rose-50/70 border border-rose-300 rounded-2xl p-4 space-y-3">
           <div>
@@ -143,8 +190,9 @@ export function SettingsTab({
               Danger Zone — All Data Delete
             </h2>
             <p className="text-xs text-rose-700 mt-0.5">
-              সব ভোটার, আপলোড হিস্ট্রি, রিকোয়েস্ট ও অভিযোগ স্থায়ীভাবে মুছে
-              যাবে। নিশ্চিত করতে <strong>DELETE ALL</strong> লিখুন।
+              ডিলিটের আগে স্বয়ংক্রিয়ভাবে পূর্ণ Excel ব্যাকআপ ডাউনলোড হবে, এবং
+              সব ডেটা ৩০ দিনের জন্য রিসাইকেল বিনে যাবে। নিশ্চিত করতে{" "}
+              <strong>DELETE ALL</strong> লিখুন।
             </p>
           </div>
           <div className="flex gap-2">
@@ -160,7 +208,7 @@ export function SettingsTab({
               onClick={onWipeAllData}
               className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
             >
-              {wipingData ? "মুছছে..." : "All Data Delete"}
+              {wipingData ? "কাজ চলছে..." : "All Data Delete"}
             </button>
           </div>
         </div>
