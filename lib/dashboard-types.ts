@@ -44,8 +44,14 @@ export interface OpinionRow {
   name: string;
   phone?: string | null;
   message: string;
-  status: "unread" | "read" | string;
+  status: "নতুন" | "চলছে" | "সমাধান" | "unread" | "read" | string;
+  tracking_code?: string | null;
+  assigned_to?: string | null;
+  admin_reply?: string | null;
+  user_id?: string | null;
   created_at: string;
+  updated_at?: string | null;
+  is_read?: boolean;
 }
 
 export interface AreaRow {

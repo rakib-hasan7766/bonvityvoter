@@ -35,6 +35,7 @@ import {
   canManageSettings,
   canManageUsers,
   canUploadVoters,
+  canViewMyOpinions,
   canViewOpinions,
   canViewRecycleBin,
   canViewStats,
@@ -82,6 +83,7 @@ import {
 import { SearchTab, WardStat } from "./tabs/SearchTab";
 import { StatsTab } from "./tabs/StatsTab";
 import { OpinionsTab } from "./tabs/OpinionsTab";
+import { MyOpinionsTab } from "./tabs/MyOpinionsTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
 import { UploadTab } from "./tabs/UploadTab";
@@ -182,6 +184,7 @@ export default function DashboardPage() {
   const [managerAreas, setManagerAreas] = useState<ManagerAreaRow[]>([]);
   const [requests, setRequests] = useState<DeleteRequestRow[]>([]);
   const [opinions, setOpinions] = useState<OpinionRow[]>([]);
+  const [myOpinions, setMyOpinions] = useState<OpinionRow[]>([]);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
@@ -561,9 +564,10 @@ export default function DashboardPage() {
       (reads || []).map((r: { opinion_id: string }) => r.opinion_id)
     );
     setOpinions(
-      ((op as OpinionRow[]) || []).map((o) =>
-        readIds.has(o.id) ? { ...o, status: "read" } : o
-      )
+      ((op as OpinionRow[]) || []).map((o) => ({
+        ...o,
+        is_read: readIds.has(o.id),
+      }))
     );
     if (orderedAreas[0]) setUploadAreaId((prev) => prev || orderedAreas[0].id);
     const actMap: Record<
@@ -663,6 +667,11 @@ export default function DashboardPage() {
       ]);
       if (isAdminRole(p?.role) || isManagerRole(p?.role)) {
         await loadAdminData();
+      } else {
+        const { data: myOps } = await supabase.rpc("get_my_opinions");
+        if (active && Array.isArray(myOps)) {
+          setMyOpinions(myOps as OpinionRow[]);
+        }
       }
     };
 
@@ -918,9 +927,40 @@ export default function DashboardPage() {
       return;
     }
     setOpinions((prev) =>
-      prev.map((o) => (o.id === id ? { ...o, status: "read" } : o))
+      prev.map((o) => (o.id === id ? { ...o, is_read: true } : o))
     );
     showToast("পঠিত মার্ক করা হয়েছে");
+  }
+
+  async function updateOpinionTracking(
+    id: string,
+    patch: {
+      status?: "নতুন" | "চলছে" | "সমাধান";
+      assigned_to?: string | null;
+      admin_reply?: string;
+    }
+  ) {
+    if (!isAdmin && !isManager) return;
+    const { data, error } = await supabase.rpc("update_opinion_tracking", {
+      p_opinion_id: id,
+      p_status: patch.status ?? null,
+      p_assigned_to: patch.assigned_to ?? null,
+      p_clear_assigned: patch.assigned_to === null,
+      p_admin_reply:
+        patch.admin_reply !== undefined ? patch.admin_reply : null,
+    });
+    if (error) {
+      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    if (data) {
+      setOpinions((prev) =>
+        prev.map((o) =>
+          o.id === id ? { ...(data as OpinionRow), is_read: o.is_read } : o
+        )
+      );
+      showToast("অভিযোগ আপডেট হয়েছে ✓");
+    }
   }
 
   async function deleteOpinion(id: string) {
@@ -1805,7 +1845,12 @@ export default function DashboardPage() {
   }
 
   const pendingReqCount = requests.filter((r) => r.status === "pending").length;
-  const unreadOpinionCount = opinions.filter((o) => o.status !== "read").length;
+  const unreadOpinionCount = opinions.filter(
+    (o) => !o.is_read && (isAdmin || o.assigned_to === profile.id)
+  ).length;
+  const staffUsers = allUsers.filter((u) =>
+    ["manager", "admin", "super_admin"].includes(u.role)
+  );
   const totalAdminBadge = pendingReqCount + unreadOpinionCount;
   const activeAreaName =
     activeAreaId === "all" ? "সব এলাকা" : areaMap[activeAreaId] || "এলাকা";
@@ -1829,6 +1874,12 @@ export default function DashboardPage() {
     show: boolean;
   }[] = [
     { k: "search", label: "ভোটার সার্চ", badge: 0, show: true },
+    {
+      k: "my_opinions",
+      label: "আমার অভিযোগ",
+      badge: myOpinions.length,
+      show: canViewMyOpinions(role),
+    },
     { k: "stats", label: "পরিসংখ্যান", badge: 0, show: canViewStats(role) },
     {
       k: "opinions",
@@ -2079,12 +2130,21 @@ export default function DashboardPage() {
           />
         )}
 
+        {tab === "my_opinions" && canViewMyOpinions(role) && (
+          <MyOpinionsTab opinions={myOpinions} />
+        )}
+
         {tab === "opinions" && canViewOpinions(role) && (
           <OpinionsTab
             opinions={opinions}
+            isAdmin={isAdmin}
+            currentUserId={profile.id}
+            staffUsers={staffUsers}
+            userMap={userMap}
             canDelete={canDeleteOpinions(role)}
             onMarkRead={markOpinionRead}
             onDelete={deleteOpinion}
+            onUpdateTracking={updateOpinionTracking}
           />
         )}
 

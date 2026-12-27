@@ -139,6 +139,19 @@ export default function Home() {
     type: "success" | "error";
     title: string;
     message: string;
+    trackingCode?: string;
+  } | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [lookupCode, setLookupCode] = useState("");
+  const [lookupPhone, setLookupPhone] = useState("");
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [lookupResult, setLookupResult] = useState<{
+    tracking_code: string;
+    status: string;
+    admin_reply?: string | null;
+    created_at?: string;
+    updated_at?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -1043,21 +1056,22 @@ export default function Home() {
               if (!opinionName.trim() || !opinionMessage.trim()) return;
               setOpinionSending(true);
               try {
-                const { error } = await supabase.from("opinions").insert({
-                  name: opinionName.trim(),
-                  phone: opinionPhone.trim() || null,
-                  message: opinionMessage.trim(),
-                  status: "unread",
+                const { data, error } = await supabase.rpc("submit_opinion", {
+                  p_name: opinionName.trim(),
+                  p_phone: opinionPhone.trim() || null,
+                  p_message: opinionMessage.trim(),
                 });
                 if (error) throw error;
                 setOpinionName("");
                 setOpinionPhone("");
                 setOpinionMessage("");
+                setCopiedCode(false);
                 setOpinionPopup({
                   type: "success",
                   title: "মতামত গ্রহণ করা হয়েছে",
                   message:
-                    "ধন্যবাদ! আপনার মতামত ও অভিযোগ সরাসরি প্রার্থীর কাছে পৌঁছে গেছে।",
+                    "ধন্যবাদ! আপনার মতামত ও অভিযোগ সরাসরি প্রার্থীর কাছে পৌঁছে গেছে। নিচের ট্র্যাকিং নম্বরটি সংরক্ষণ করুন।",
+                  trackingCode: data?.tracking_code || undefined,
                 });
               } catch (err: any) {
                 setOpinionPopup({
@@ -1102,6 +1116,113 @@ export default function Home() {
               {opinionSending ? "পাঠানো হচ্ছে..." : "পাঠান"}
             </button>
           </form>
+
+          {/* অভিযোগের অবস্থা দেখুন */}
+          <div className="mt-8 pt-6 border-t border-white/10 text-left space-y-3">
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-white">
+                অভিযোগের অবস্থা দেখুন
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                ট্র্যাকিং নম্বর (এবং মোবাইল নম্বর দিয়ে থাকলে সেটি) দিন।
+              </p>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!lookupCode.trim()) return;
+                setLookupLoading(true);
+                setLookupError("");
+                setLookupResult(null);
+                try {
+                  const { data, error } = await supabase.rpc(
+                    "lookup_opinion_status",
+                    {
+                      p_tracking_code: lookupCode.trim(),
+                      p_phone: lookupPhone.trim() || null,
+                    }
+                  );
+                  if (error) throw error;
+                  if (!data?.found) {
+                    setLookupError(
+                      data?.phone_required
+                        ? "সঠিক মোবাইল নম্বর দিন।"
+                        : "এই ট্র্যাকিং নম্বরে কোনো অভিযোগ পাওয়া যায়নি।"
+                    );
+                  } else {
+                    setLookupResult(data);
+                  }
+                } catch (err: any) {
+                  setLookupError(err?.message || "খোঁজা যায়নি, আবার চেষ্টা করুন।");
+                } finally {
+                  setLookupLoading(false);
+                }
+              }}
+              className="grid sm:grid-cols-3 gap-2"
+            >
+              <input
+                required
+                value={lookupCode}
+                onChange={(e) => setLookupCode(e.target.value)}
+                placeholder="যেমন: BV-7K3Q9"
+                className="bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm uppercase focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                value={lookupPhone}
+                onChange={(e) => setLookupPhone(e.target.value)}
+                placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
+                className="bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                type="submit"
+                disabled={lookupLoading}
+                className="bg-white/10 hover:bg-white/20 border border-white/15 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+              >
+                {lookupLoading ? "খুঁজছে..." : "অবস্থা দেখুন"}
+              </button>
+            </form>
+
+            {lookupError && (
+              <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl px-3.5 py-2.5">
+                {lookupError}
+              </p>
+            )}
+
+            {lookupResult && (
+              <div className="bg-white/5 border border-emerald-400/25 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-extrabold text-emerald-300 tracking-wider">
+                    {lookupResult.tracking_code}
+                  </span>
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+                      lookupResult.status === "সমাধান"
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                        : lookupResult.status === "চলছে"
+                        ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
+                        : "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                    }`}
+                  >
+                    {lookupResult.status}
+                  </span>
+                </div>
+                {lookupResult.admin_reply ? (
+                  <div className="bg-emerald-950/50 border border-emerald-400/20 rounded-xl p-3">
+                    <p className="text-[11px] text-emerald-300 font-bold">
+                      উত্তর:
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-100 mt-1 whitespace-pre-line">
+                      {lookupResult.admin_reply}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400">
+                    এখনও কোনো উত্তর যুক্ত হয়নি।
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
@@ -1139,6 +1260,33 @@ export default function Home() {
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 {opinionPopup.message}
               </p>
+              {opinionPopup.trackingCode && (
+                <div className="bg-emerald-950/60 border border-emerald-400/30 rounded-2xl p-3 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] text-emerald-300 font-bold uppercase">
+                      ট্র্যাকিং নম্বর
+                    </p>
+                    <p className="text-base font-black text-white tracking-wider">
+                      {opinionPopup.trackingCode}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!opinionPopup.trackingCode) return;
+                      try {
+                        await navigator.clipboard.writeText(
+                          opinionPopup.trackingCode
+                        );
+                        setCopiedCode(true);
+                      } catch {}
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-bold cursor-pointer"
+                  >
+                    {copiedCode ? "কপি হয়েছে ✓" : "কপি করুন"}
+                  </button>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setOpinionPopup(null)}

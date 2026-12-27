@@ -10,7 +10,8 @@ export type DashboardTabKey =
   | "print"
   | "settings"
   | "users"
-  | "recycle";
+  | "recycle"
+  | "my_opinions";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
@@ -144,9 +145,13 @@ export function canExportBackup(role?: string | null): boolean {
   return isAdminRole(role);
 }
 
+export function canViewMyOpinions(role?: string | null): boolean {
+  return isUserRole(role);
+}
+
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
-  if (r === "user") return ["search"];
+  if (r === "user") return ["search", "my_opinions"];
   if (r === "manager") return ["search", "stats", "opinions"];
   return [
     "search",
