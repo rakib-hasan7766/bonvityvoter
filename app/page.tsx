@@ -23,7 +23,22 @@ const DEFAULT: Record<string, string> = {
     "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 };
 
+interface NoticeData {
+  enabled: boolean;
+  title: string;
+  body: string;
+  updated_at: string;
+}
+
+const DEFAULT_NOTICE: NoticeData = {
+  enabled: false,
+  title: "",
+  body: "",
+  updated_at: "",
+};
+
 const REMEMBER_KEY = "kharna_remember_session";
+const NOTICE_SEEN_KEY = "bonbheti_seen_notice_version";
 
 function BrandMark() {
   return (
@@ -107,6 +122,9 @@ export default function Home() {
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
 
+  const [notice, setNotice] = useState<NoticeData>(DEFAULT_NOTICE);
+  const [noticeSeen, setNoticeSeen] = useState(true);
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -126,17 +144,13 @@ export default function Home() {
     (async () => {
       const { data } = await supabase.auth.getSession();
       if (!active) return;
-      if (data.session?.user) {
-        setIsLoggedIn(true);
-        window.location.replace("/dashboard");
-      }
+      setIsLoggedIn(Boolean(data.session?.user));
     })();
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         if (!active) return;
-        const logged = Boolean(session?.user);
-        setIsLoggedIn(logged);
+        setIsLoggedIn(Boolean(session?.user));
       }
     );
 
@@ -155,9 +169,36 @@ export default function Home() {
           if (x.value) map[x.key] = x.value;
         });
         setC(map);
+
+        if (map.notice_data) {
+          try {
+            const parsed = JSON.parse(map.notice_data) as NoticeData;
+            setNotice(parsed);
+            if (parsed.enabled && parsed.title) {
+              const seenVer =
+                typeof window !== "undefined"
+                  ? window.localStorage.getItem(NOTICE_SEEN_KEY)
+                  : null;
+              setNoticeSeen(seenVer === parsed.updated_at);
+            } else {
+              setNoticeSeen(true);
+            }
+          } catch {}
+        }
       }
     })();
   }, []);
+
+  const handleNoticeClick = () => {
+    if (notice.updated_at) {
+      try {
+        window.localStorage.setItem(NOTICE_SEEN_KEY, notice.updated_at);
+      } catch {}
+    }
+    setNoticeSeen(true);
+    const el = document.getElementById("notice");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20);
@@ -282,6 +323,8 @@ export default function Home() {
     },
   ];
 
+  const showNoticeButton = Boolean(notice.enabled && notice.title && !noticeSeen);
+
   return (
     <main className="bg-[#050A14] text-white overflow-x-hidden selection:bg-emerald-500/30">
       {/* ================= NAVBAR ================= */}
@@ -335,10 +378,23 @@ export default function Home() {
             >
               গ্যালারি
             </a>
+
+            {showNoticeButton && (
+              <button
+                type="button"
+                onClick={handleNoticeClick}
+                title="নতুন নোটিশ দেখুন"
+                className="notice-wiggle ml-1.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-300 hover:bg-amber-400/25 transition-all font-bold cursor-pointer shrink-0"
+              >
+                <span>🔔</span>
+                <span>নোটিশ</span>
+              </button>
+            )}
+
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="ml-2 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
+                className="ml-1.5 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
               >
                 ড্যাশবোর্ড →
               </a>
@@ -348,7 +404,7 @@ export default function Home() {
                   setAuthMsg("");
                   setAuthModal("login");
                 }}
-                className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
+                className="ml-1.5 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
               >
                 লগইন / রেজিস্টার
               </button>
@@ -361,7 +417,18 @@ export default function Home() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-1.5 md:hidden">
+            {showNoticeButton && (
+              <button
+                type="button"
+                onClick={handleNoticeClick}
+                title="নতুন নোটিশ দেখুন"
+                className="notice-wiggle inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 text-amber-300 cursor-pointer"
+              >
+                <span>🔔</span>
+                <span>নোটিশ</span>
+              </button>
+            )}
             {isLoggedIn ? (
               <a
                 href="/dashboard"
@@ -432,6 +499,18 @@ export default function Home() {
             >
               <span>🖼️</span> গ্যালারি
             </a>
+            {notice.enabled && notice.title && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  handleNoticeClick();
+                }}
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-300 hover:bg-amber-400/10 cursor-pointer"
+              >
+                <span>🔔</span> নোটিশ
+              </button>
+            )}
             <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
               {isLoggedIn ? (
                 <a
@@ -465,7 +544,7 @@ export default function Home() {
         )}
       </header>
 
-      {/* ================= AUTH MODAL (Website-Matched Dark Emerald Glass) ================= */}
+      {/* ================= AUTH MODAL ================= */}
       {authModal && (
         <div
           className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
@@ -820,6 +899,37 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* ================= NOTICE SECTION ================= */}
+      {notice.enabled && notice.title && (
+        <section id="notice" className="max-w-5xl mx-auto px-4 pt-8 scroll-mt-24">
+          <div className="glass-card rounded-2xl border border-amber-400/30 bg-gradient-to-r from-amber-500/10 via-[#071422] to-emerald-500/10 p-4 sm:p-5 flex items-start gap-3.5 shadow-xl">
+            <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-lg shrink-0">
+              📢
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-950 px-2 py-0.5 rounded-md">
+                  জরুরি নোটিশ
+                </span>
+                {notice.updated_at && (
+                  <span className="text-[10px] text-slate-400">
+                    {new Date(notice.updated_at).toLocaleDateString("bn-BD")}
+                  </span>
+                )}
+              </div>
+              <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5">
+                {notice.title}
+              </h3>
+              {notice.body && (
+                <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed whitespace-pre-line">
+                  {notice.body}
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ================= STORY & BIOGRAPHY ================= */}
       <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
