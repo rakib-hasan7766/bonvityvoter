@@ -95,6 +95,24 @@ h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
 }
 .nav-link:hover::after, .nav-link.active::after { transform: scaleX(1); }
 
+/* ===== NOTICE BUTTON WIGGLE (GPU friendly) ===== */
+@keyframes noticeWiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  14% { transform: rotate(-10deg) scale(1.06); }
+  28% { transform: rotate(10deg) scale(1.06); }
+  42% { transform: rotate(-6deg) scale(1.03); }
+  56% { transform: rotate(6deg) scale(1.03); }
+  70% { transform: rotate(0deg) scale(1); }
+}
+.notice-wiggle {
+  animation: noticeWiggle 1.3s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform;
+}
+.notice-wiggle:hover {
+  animation-play-state: paused;
+}
+
 /* ===== SVG CARTOON ANIMATIONS (GPU friendly) ===== */
 @keyframes carDrive { 0%,100%{transform:translateX(0)} 50%{transform:translateX(9px)} }
 @keyframes roadDash { from{stroke-dashoffset:24} to{stroke-dashoffset:0} }
@@ -119,3 +137,21 @@ h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
 .anim-shield { animation: shieldPulse 2.2s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
 .anim-radar { animation: radarRotate 6s linear infinite; transform-origin:center; transform-box:fill-box; }
 .anim-ball { animation: ballSpin 3s linear infinite; transform-origin:center; transform-box:fill-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-wiggle,
+  .shimmer,
+  .anim-car,
+  .anim-dash,
+  .anim-heart,
+  .anim-ecg,
+  .anim-book,
+  .anim-star,
+  .anim-drop,
+  .anim-ripple,
+  .anim-shield,
+  .anim-radar,
+  .anim-ball {
+    animation: none !important;
+  }
+}
