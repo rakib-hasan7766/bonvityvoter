@@ -407,6 +407,12 @@ export default function DashboardPage() {
     return () => { active = false; listener.subscription.unsubscribe(); };
   }, [loadVoters, loadUserActivity, loadUploads, loadUserDobRequests, loadAdminData, loadSiteSettings]);
 
+  useEffect(() => {
+    if (!loading && !profile) {
+      window.location.replace("/?login=1");
+    }
+  }, [loading, profile]);
+
   async function saveNotice(e: React.FormEvent) {
     e.preventDefault(); if (!isAdmin) return; setSavingNotice(true);
     try {
@@ -640,8 +646,13 @@ export default function DashboardPage() {
   const familyGen2 = useMemo(() => familyRelations.filter(r => ["নির্বাচিত ভোটার", "আপন ভাই / বোন", "সম্ভাব্য ভাই / বোন", "সম্ভাব্য বোন / ভাই", "স্বামী / স্ত্রী"].includes(r.relation)), [familyRelations]);
   const familyGen3 = useMemo(() => familyRelations.filter(r => r.relation === "সন্তান"), [familyRelations]);
 
-  if (loading) return <div className="min-h-screen bg-slate-50 flex items-center justify-center"><div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" /></div>;
-  if (!profile) return <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 p-4"><p className="text-sm text-slate-600">প্রথমে লগইন করুন</p><Link href="/" className="bg-emerald-600 text-white px-5 py-2 rounded-lg text-sm font-semibold">হোমে ফিরুন</Link></div>;
+  if (loading || !profile) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   const pendingReqCount = requests.filter(r => r.status === "pending").length;
   const unreadOpinionCount = opinions.filter(o => o.status !== "read").length;
