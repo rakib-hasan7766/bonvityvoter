@@ -227,6 +227,18 @@ export function printVoterSlip(
       ? `<div class="serial">${esc(cfg.fieldLabels.serial_no || "ক্রমিক নং")}: ${esc(voter.serial_no)}</div>`
       : "";
 
+  const headerSloganHtml =
+    !cfg.showFooter && cfg.slogan
+      ? `<div class="slogan">${esc(cfg.slogan)}</div>`
+      : "";
+
+  const footerHtml = cfg.showFooter
+    ? `<div class="foot">
+        ${cfg.slogan ? `<p>${esc(cfg.slogan)}</p>` : ""}
+        <small>${esc(cfg.electionDateText)}</small>
+      </div>`
+    : "";
+
   const html = `<!DOCTYPE html>
 <html lang="bn"><head><meta charset="UTF-8" /><title>ভোটার স্লিপ</title>
 <link href="${fontMeta.googleHref}" rel="stylesheet">
@@ -280,15 +292,11 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
       ${logoHtml}
       <h1>${esc(cfg.headerTitle)}</h1>
       <p>${esc(cfg.candidateLine)}</p>
-      ${cfg.slogan ? `<div class="slogan">${esc(cfg.slogan)}</div>` : ""}
+      ${headerSloganHtml}
     </div>
     ${serialHtml}
     ${rowsHtml}
-    ${
-      cfg.showFooter
-        ? `<div class="foot"><p>${esc(cfg.slogan || "আপনার মূল্যবান ভোট দিন")}</p><small>${esc(cfg.electionDateText)}</small></div>`
-        : ""
-    }
+    ${footerHtml}
   </div>
 </div>
 <script>window.onload = () => window.print();</script>
