@@ -3,9 +3,17 @@
 import React from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { AreaRow, ManagerAreaRow, UserProfile } from "@/lib/dashboard-types";
+import {
+  ROLE_LABELS,
+  UserRole,
+  canEditTargetUserRole,
+  getAssignableRoles,
+  normalizeRole,
+} from "@/lib/roles";
 import { toBn } from "@/lib/voter-utils";
 
 export function UsersTab({
+  currentUserRole,
   canManageUsers,
   canManageAreas,
   activeAreaName,
@@ -34,6 +42,7 @@ export function UsersTab({
   onApproveDob,
   onRejectDob,
 }: {
+  currentUserRole: UserRole;
   canManageUsers: boolean;
   canManageAreas: boolean;
   activeAreaName: string;
@@ -243,17 +252,23 @@ export function UsersTab({
                         </p>
                       </div>
                       <div className="w-36 shrink-0">
-                        <CustomSelect
-                          title="রোল"
-                          value={u.role}
-                          onChange={(nr) => onUpdateUserRole(u.id, nr)}
-                          options={[
-                            { value: "user", label: "ইউজার" },
-                            { value: "manager", label: "ম্যানেজার" },
-                            { value: "admin", label: "অ্যাডমিন" },
-                            { value: "super_admin", label: "সুপার অ্যাডমিন" },
-                          ]}
-                        />
+                        {canEditTargetUserRole(currentUserRole, u.role) ? (
+                          <CustomSelect
+                            title="রোল"
+                            value={u.role}
+                            onChange={(nr) => onUpdateUserRole(u.id, nr)}
+                            options={getAssignableRoles(currentUserRole).map(
+                              (r) => ({
+                                value: r,
+                                label: ROLE_LABELS[r],
+                              })
+                            )}
+                          />
+                        ) : (
+                          <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 text-center">
+                            {ROLE_LABELS[normalizeRole(u.role)]}
+                          </div>
+                        )}
                       </div>
                     </div>
                     {u.dob_request_pending && (
