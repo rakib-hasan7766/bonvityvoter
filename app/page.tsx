@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 const DEFAULT: Record<string, string> = {
-  hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি",
+  hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
   hero_title: "বনভেটির মানুষের পাশে, সদা সর্বদা",
   hero_subtitle:
-    "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ বনভেটির জন্য।",
+    "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ বনভেটি ও খরনা ইউনিয়নের জন্য।",
   hero_cta: "পরিকল্পনা দেখুন",
   hero_image:
     "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&q=80",
@@ -22,6 +22,8 @@ const DEFAULT: Record<string, string> = {
   gallery_4:
     "https://images.unsplash.com/photo-1519861531473-9200262188bf?w=600&q=80",
 };
+
+const REMEMBER_KEY = "kharna_remember_session";
 
 function BrandMark() {
   return (
@@ -103,13 +105,46 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberSession, setRememberSession] = useState(true);
   const [fullName, setFullName] = useState("");
   const [authMsg, setAuthMsg] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(REMEMBER_KEY);
+      if (saved === "0") setRememberSession(false);
+    } catch {}
+
+    let active = true;
+
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active) return;
+      if (data.session?.user) {
+        setIsLoggedIn(true);
+        window.location.replace("/dashboard");
+      }
+    })();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!active) return;
+        const logged = Boolean(session?.user);
+        setIsLoggedIn(logged);
+      }
+    );
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -179,10 +214,13 @@ export default function Home() {
           password,
         });
         if (error) throw error;
+        try {
+          window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
+        } catch {}
         setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
         setTimeout(() => {
-          window.location.href = "/dashboard";
-        }, 600);
+          window.location.replace("/dashboard");
+        }, 450);
       }
     } catch (err: any) {
       setAuthMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
@@ -267,7 +305,7 @@ export default function Home() {
                 মোঃ আব্দুল করিম
               </p>
               <p className="text-[9px] sm:text-[10px] text-emerald-300/90 font-medium">
-                খরনা ইউনিয়ন • ২০২৫
+                বনভেটি, খরনা ইউনিয়ন • ২০২৭
               </p>
             </div>
             <div className="hidden sm:block ml-1">
@@ -297,15 +335,24 @@ export default function Home() {
             >
               গ্যালারি
             </a>
-            <button
-              onClick={() => {
-                setAuthMsg("");
-                setAuthModal("login");
-              }}
-              className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
-            >
-              লগইন / রেজিস্টার
-            </button>
+            {isLoggedIn ? (
+              <a
+                href="/dashboard"
+                className="ml-2 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
+              >
+                ড্যাশবোর্ড →
+              </a>
+            ) : (
+              <button
+                onClick={() => {
+                  setAuthMsg("");
+                  setAuthModal("login");
+                }}
+                className="ml-2 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
+              >
+                লগইন / রেজিস্টার
+              </button>
+            )}
             <a
               href="#opinion"
               className="ml-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-4 py-2 rounded-xl font-bold shadow-lg shadow-emerald-600/25 transition-all"
@@ -315,15 +362,24 @@ export default function Home() {
           </nav>
 
           <div className="flex items-center gap-2 md:hidden">
-            <button
-              onClick={() => {
-                setAuthMsg("");
-                setAuthModal("login");
-              }}
-              className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
-            >
-              লগইন
-            </button>
+            {isLoggedIn ? (
+              <a
+                href="/dashboard"
+                className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
+              >
+                ড্যাশবোর্ড
+              </a>
+            ) : (
+              <button
+                onClick={() => {
+                  setAuthMsg("");
+                  setAuthModal("login");
+                }}
+                className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
+              >
+                লগইন
+              </button>
+            )}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
@@ -347,7 +403,7 @@ export default function Home() {
         </div>
 
         {menuOpen && (
-          <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-[#0B1426] border border-white/12 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
+          <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-[#07121F] border border-emerald-500/20 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
             <a
               href="#"
               onClick={() => setMenuOpen(false)}
@@ -377,16 +433,26 @@ export default function Home() {
               <span>🖼️</span> গ্যালারি
             </a>
             <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
-              <button
-                onClick={() => {
-                  setMenuOpen(false);
-                  setAuthMsg("");
-                  setAuthModal("register");
-                }}
-                className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
-              >
-                নতুন রেজিস্ট্রেশন
-              </button>
+              {isLoggedIn ? (
+                <a
+                  href="/dashboard"
+                  onClick={() => setMenuOpen(false)}
+                  className="block text-center w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold"
+                >
+                  ড্যাশবোর্ডে যান →
+                </a>
+              ) : (
+                <button
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAuthMsg("");
+                    setAuthModal("register");
+                  }}
+                  className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
+                >
+                  নতুন রেজিস্ট্রেশন
+                </button>
+              )}
               <a
                 href="#opinion"
                 onClick={() => setMenuOpen(false)}
@@ -399,10 +465,10 @@ export default function Home() {
         )}
       </header>
 
-      {/* ================= AUTH MODAL (Agency / Editorial Split Card) ================= */}
+      {/* ================= AUTH MODAL (Website-Matched Dark Emerald Glass) ================= */}
       {authModal && (
         <div
-          className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
           onClick={() => {
             setAuthModal(null);
             setAuthMsg("");
@@ -411,16 +477,15 @@ export default function Home() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl rounded-3xl bg-[#091224] border border-white/15 shadow-[0_30px_90px_-15px_rgba(0,0,0,0.85)] overflow-hidden grid md:grid-cols-12 relative"
+            className="w-full max-w-3xl rounded-3xl glass-card border border-emerald-400/20 shadow-[0_30px_90px_-15px_rgba(0,0,0,0.9)] overflow-hidden grid md:grid-cols-12 relative"
           >
-            {/* Left Editorial Panel (Desktop) */}
-            <div className="hidden md:flex md:col-span-5 flex-col justify-between p-6 relative overflow-hidden bg-gradient-to-b from-emerald-950 via-[#071a16] to-[#050b16] border-r border-white/10">
+            <div className="hidden md:flex md:col-span-5 flex-col justify-between p-6 relative overflow-hidden bg-gradient-to-b from-emerald-950/90 via-[#061816] to-[#050A14] border-r border-emerald-400/15">
               <img
                 src={c.hero_image}
                 alt="মোঃ আব্দুল করিম"
                 className="absolute inset-0 w-full h-full object-cover opacity-20 mix-blend-luminosity"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#050b16] via-emerald-950/60 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#050A14] via-emerald-950/65 to-transparent" />
 
               <div className="relative z-10 flex items-center gap-2.5">
                 <BrandMark />
@@ -429,7 +494,7 @@ export default function Home() {
                     বনভেটি পোর্টাল
                   </p>
                   <p className="text-[10px] text-emerald-300/90">
-                    শাজাহানপুর, বগুড়া
+                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
                   </p>
                 </div>
               </div>
@@ -443,18 +508,17 @@ export default function Home() {
                   ভোটার তথ্য ও মাঠপর্যায়ের সমন্বয়
                 </h4>
                 <p className="text-xs text-slate-300/90 leading-relaxed">
-                  অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ লগইন গেটওয়ে।
+                  একবার লগইন করলে সেশন সংরক্ষিত থাকবে। অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ গেটওয়ে।
                 </p>
               </div>
 
               <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
-                <span>মোঃ আব্দুল করিম</span>
+                <span>বনভেটি • খরনা ইউনিয়ন</span>
                 <span className="text-emerald-300 font-semibold">SSL সুরক্ষিত</span>
               </div>
             </div>
 
-            {/* Right Auth Form */}
-            <div className="md:col-span-7 p-6 sm:p-8 relative">
+            <div className="md:col-span-7 p-6 sm:p-8 relative bg-[#050A14]/90">
               <button
                 type="button"
                 onClick={() => {
@@ -472,7 +536,9 @@ export default function Home() {
                 <BrandMark />
                 <div>
                   <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
-                  <p className="text-[10px] text-emerald-300">শাজাহানপুর, বগুড়া</p>
+                  <p className="text-[10px] text-emerald-300">
+                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
+                  </p>
                 </div>
               </div>
 
@@ -512,7 +578,7 @@ export default function Home() {
               </h3>
               <p className="text-xs text-slate-400 mt-1 mb-5">
                 {authModal === "login"
-                  ? "ড্যাশবোর্ডে প্রবেশ করতে আপনার নিবন্ধিত ইমেইল ও পাসওয়ার্ড দিন।"
+                  ? "বনভেটি (খরনা ইউনিয়ন) ড্যাশবোর্ডে প্রবেশ করতে আপনার ইমেইল ও পাসওয়ার্ড দিন।"
                   : "তথ্য যাচাইয়ের পর আপনার রোল ও এলাকার অ্যাক্সেস সক্রিয় হবে।"}
               </p>
 
@@ -526,7 +592,7 @@ export default function Home() {
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full bg-[#0d1930] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
                       placeholder="যেমন: মো. রাকিব হাসান"
                     />
                   </div>
@@ -542,7 +608,7 @@ export default function Home() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-[#0d1930] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                    className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
                     placeholder="name@domain.com"
                   />
                 </div>
@@ -562,7 +628,7 @@ export default function Home() {
                       }
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="w-full bg-[#0d1930] border border-white/12 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
                       placeholder="••••••••"
                     />
                     <button
@@ -580,10 +646,11 @@ export default function Home() {
                     <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                       <input
                         type="checkbox"
-                        defaultChecked
+                        checked={rememberSession}
+                        onChange={(e) => setRememberSession(e.target.checked)}
                         className="rounded border-white/20 bg-white/5 text-emerald-500 focus:ring-0"
                       />
-                      <span>এই ডিভাইসে মনে রাখুন</span>
+                      <span>লগইন মনে রাখুন</span>
                     </label>
                     <span className="text-slate-500">রোল: Admin / Manager / User</span>
                   </div>
@@ -604,7 +671,7 @@ export default function Home() {
                 <button
                   disabled={authLoading}
                   type="submit"
-                  className="w-full mt-1 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 disabled:opacity-60 text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer"
+                  className="w-full mt-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-60 text-slate-950 font-extrabold py-3 rounded-xl text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer"
                 >
                   {authLoading
                     ? "যাচাই করা হচ্ছে..."
@@ -704,7 +771,7 @@ export default function Home() {
                   />
                 </div>
                 <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-xl whitespace-nowrap">
-                  মেম্বার প্রার্থী • বনভেটি
+                  মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
                 </div>
               </div>
               <div className="absolute -top-2.5 -right-2 bg-white text-slate-900 rounded-xl px-2.5 py-1 shadow-xl flex items-center gap-1.5 text-[10px] font-extrabold">
@@ -737,10 +804,10 @@ export default function Home() {
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
-              <Counter target={1} />+
+              <Counter target={9} />
             </p>
             <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
-              ইউনিয়ন ওয়ার্ড কভারেজ
+              খরনা ইউনিয়ন ওয়ার্ড
             </p>
           </div>
           <div className="p-3.5 sm:p-5 text-center">
@@ -780,7 +847,7 @@ export default function Home() {
             </div>
             <h3 className="font-black text-lg text-white">মোঃ আব্দুল করিম</h3>
             <p className="text-xs text-emerald-400 font-semibold mt-0.5">
-              মেম্বার প্রার্থী • বনভেটি ইউনিয়ন, শাজাহানপুর, বগুড়া
+              মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
             </p>
 
             <div className="mt-4 space-y-2 text-xs">
@@ -816,7 +883,7 @@ export default function Home() {
               ১. শিকড় ও শৈশব: বনভেটির ধুলো-মাটি
             </h3>
             <p>
-              শাজাহানপুরের বনভেটি ইউনিয়নের এক ছোট্ট কৃষক পরিবারে আমার জন্ম। তখন বিদ্যুৎ ছিল না, বর্ষায় রাস্তা কাদায় ভরে যেত, কুয়ো-নলকূপের পানিও অনেক সময় পুকুরে মিশে যেত। আমার বাবা সকালে জমিতে যেতেন আর সন্ধ্যায় মসজিদের বারান্দায় বসে গ্রামের মানুষের দুঃখ-কষ্ট শুনতেন। ছোটবেলা থেকেই দেখেছি — কেউ অসুস্থ হলে রাত জেগে মানুষ খুঁজে ডাক্তার আনতে হয়, আবার কেউ পড়ার বইয়ের অভাবে ঝরে পড়ে। সেই দৃশ্যগুলোই আমার বুকে গেঁথে যায়।
+              খরনা ইউনিয়নের বনভেটি এলাকার এক ছোট্ট কৃষক পরিবারে আমার জন্ম। তখন বিদ্যুৎ ছিল না, বর্ষায় রাস্তা কাদায় ভরে যেত, কুয়ো-নলকূপের পানিও অনেক সময় পুকুরে মিশে যেত। আমার বাবা সকালে জমিতে যেতেন আর সন্ধ্যায় মসজিদের বারান্দায় বসে গ্রামের মানুষের দুঃখ-কষ্ট শুনতেন। ছোটবেলা থেকেই দেখেছি — কেউ অসুস্থ হলে রাত জেগে মানুষ খুঁজে ডাক্তার আনতে হয়, আবার কেউ পড়ার বইয়ের অভাবে ঝরে পড়ে। সেই দৃশ্যগুলোই আমার বুকে গেঁথে যায়।
             </p>
 
             <h3 className="text-white font-bold text-lg">
@@ -851,7 +918,7 @@ export default function Home() {
               ৬. কেন আমি ভোট চাইছি?
             </h3>
             <p>
-              আমি কোনো চেয়ারে বসে ক্ষমতা ভোগ করতে চাই না। আমি চাই বনভেটির প্রতিটি পাড়ায় যেন নির্ভরযোগ্য এক মানুষ থাকে, যে কিনা রাত-বিরাতে ফোন করলেও সাড়া দেয়। আমি চাই প্রতিটি পরিবারে বিশুদ্ধ পানির নলকূপ, প্রতিটি বাচ্চার হাতে বই, এবং প্রতিটি অসুস্থ মানুষের মুখে হাসি। আমার এই ১৫ বছরের পথচলার সাক্ষী আপনারা সবাই। আজ যদি আপনাদের ভালোবাসায় আমি নির্বাচিত হই, তবে বনভেটি হবে শাজাহানপুরের সবচেয়ে সচেতন, নিরাপদ ও সবুজ ইউনিয়ন — এটাই আমার জীবনের শেষ প্রতিশ্রুতি।
+              আমি কোনো চেয়ারে বসে ক্ষমতা ভোগ করতে চাই না। আমি চাই বনভেটির প্রতিটি পাড়ায় যেন নির্ভরযোগ্য এক মানুষ থাকে, যে কিনা রাত-বিরাতে ফোন করলেও সাড়া দেয়। আমি চাই প্রতিটি পরিবারে বিশুদ্ধ পানির নলকূপ, প্রতিটি বাচ্চার হাতে বই, এবং প্রতিটি অসুস্থ মানুষের মুখে হাসি। আমার এই ১৫ বছরের পথচলার সাক্ষী আপনারা সবাই। আজ যদি আপনাদের ভালোবাসায় আমি নির্বাচিত হই, তবে বনভেটি ও খরনা ইউনিয়ন হবে শাজাহানপুরের সবচেয়ে সচেতন, নিরাপদ ও সবুজ ইউনিয়ন — এটাই আমার জীবনের শেষ প্রতিশ্রুতি।
             </p>
           </div>
         </div>
@@ -1226,11 +1293,11 @@ export default function Home() {
                 <p className="font-bold text-white text-xs sm:text-sm">
                   মোঃ আব্দুল করিম
                 </p>
-                <p className="text-[10px]">বনভেটি ইউনিয়ন • ২০২৫</p>
+                <p className="text-[10px]">বনভেটি, খরনা ইউনিয়ন • ২০২৭</p>
               </div>
             </div>
             <p className="text-xs mt-3 leading-relaxed">
-              বনভেটির মানুষের পাশে, সদা সর্বদা। স্বচ্ছতা ও উন্নয়নের প্রতিশ্রুতি।
+              বনভেটি ও খরনা ইউনিয়নের মানুষের পাশে, সদা সর্বদা। স্বচ্ছতা ও উন্নয়নের প্রতিশ্রুতি।
             </p>
           </div>
           <div>
@@ -1257,34 +1324,45 @@ export default function Home() {
             <p className="text-white font-bold text-xs mb-3">যোগাযোগ</p>
             <ul className="space-y-1.5 text-xs">
               <li>📞 ০১৭XX-XXXXXX</li>
-              <li>✉️ info@bonbheti2025.com</li>
-              <li>📍 বনভেটি, শাজাহানপুর, বগুড়া</li>
+              <li>✉️ info@kharnaunion.com</li>
+              <li>📍 বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</li>
             </ul>
           </div>
           <div>
             <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
-            <button
-              onClick={() => {
-                setAuthMsg("");
-                setAuthModal("login");
-              }}
-              className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
-            >
-              লগইন করুন →
-            </button>
-            <button
-              onClick={() => {
-                setAuthMsg("");
-                setAuthModal("register");
-              }}
-              className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
-            >
-              রেজিস্ট্রেশন করুন →
-            </button>
+            {isLoggedIn ? (
+              <a
+                href="/dashboard"
+                className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
+              >
+                ড্যাশবোর্ডে যান →
+              </a>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setAuthMsg("");
+                    setAuthModal("login");
+                  }}
+                  className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
+                >
+                  লগইন করুন →
+                </button>
+                <button
+                  onClick={() => {
+                    setAuthMsg("");
+                    setAuthModal("register");
+                  }}
+                  className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
+                >
+                  রেজিস্ট্রেশন করুন →
+                </button>
+              </>
+            )}
           </div>
         </div>
         <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px]">
-          © ২০২৫ মোঃ আব্দুল করিম — সর্বস্বত্ব সংরক্ষিত
+          © ২০২৭ মোঃ আব্দুল করিম — বনভেটি, খরনা ইউনিয়ন • সর্বস্বত্ব সংরক্ষিত
         </div>
       </footer>
     </main>
