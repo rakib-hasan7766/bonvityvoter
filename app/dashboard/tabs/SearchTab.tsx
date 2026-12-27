@@ -2,19 +2,37 @@
 
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Voter } from "@/lib/dashboard-types";
-import { PrintLayoutConfig, printVoterSlip } from "@/lib/print-slip";
+import {
+  PrintLayoutConfig,
+  printMultipleVoterSlips,
+  printVoterSlip,
+} from "@/lib/print-slip";
 import { toBn } from "@/lib/voter-utils";
 import { formatDob } from "../utils";
+
+export interface WardStat {
+  ward: string;
+  total: number;
+  given: number;
+  remaining: number;
+}
 
 export interface SearchTabProps {
   activeAreaName: string;
   votersCount: number;
   isUser: boolean;
+  isManager: boolean;
   isAdmin: boolean;
   dailySearchLimit: number;
   dailyCardLimit: number;
   todayCount: number;
   cardOpens: number;
+  managerTodayGivenCount: number;
+  wardStats: WardStat[];
+  wardNames: string[];
+  wardFilter: string;
+  setWardFilter: (w: string) => void;
+  remainingInSelectedWard: Voter[];
   query: string;
   setQuery: (q: string) => void;
   searchField: "all" | "name" | "father" | "mother" | "address" | "serial";
@@ -46,11 +64,18 @@ export function SearchTab({
   activeAreaName,
   votersCount,
   isUser,
+  isManager,
   isAdmin,
   dailySearchLimit,
   dailyCardLimit,
   todayCount,
   cardOpens,
+  managerTodayGivenCount,
+  wardStats,
+  wardNames,
+  wardFilter,
+  setWardFilter,
+  remainingInSelectedWard,
   query,
   setQuery,
   searchField,
@@ -77,6 +102,60 @@ export function SearchTab({
 }: SearchTabProps) {
   return (
     <div className="space-y-4">
+      {isManager && (
+        <div className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 className="text-sm font-extrabold text-emerald-950">
+                আজকের কাজ — {activeAreaName}
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                পাড়ায় ট্যাপ করলে ওই পাড়ার ফিল্টার চালু হবে।
+              </p>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-1.5 text-right">
+              <p className="text-[10px] text-emerald-700 font-semibold">
+                আজ নিজে দিয়েছেন
+              </p>
+              <p className="text-sm font-extrabold text-emerald-900">
+                {toBn(managerTodayGivenCount)} জন
+              </p>
+            </div>
+          </div>
+          {wardStats.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+              {wardStats.map((w) => {
+                const active = wardFilter === w.ward;
+                return (
+                  <button
+                    key={w.ward}
+                    type="button"
+                    onClick={() =>
+                      setWardFilter(active ? "all" : w.ward)
+                    }
+                    className={`text-left rounded-lg border p-2.5 transition cursor-pointer ${
+                      active
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-slate-50 hover:bg-emerald-50 border-slate-200 text-slate-800"
+                    }`}
+                  >
+                    <p className="text-xs font-bold truncate">{w.ward} পাড়া</p>
+                    <p
+                      className={`text-[10px] mt-1 ${
+                        active ? "text-emerald-100" : "text-slate-500"
+                      }`}
+                    >
+                      মোট {toBn(w.total)} • দেওয়া {toBn(w.given)} • বাকি{" "}
+                      <strong>{toBn(w.remaining)}</strong>
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex items-start justify-between gap-2 flex-wrap">
         <div>
           <h1 className="text-base sm:text-lg font-bold text-slate-900">
@@ -141,7 +220,11 @@ export function SearchTab({
           </button>
         </form>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div
+          className={`grid grid-cols-2 ${
+            !isUser ? "sm:grid-cols-5" : "sm:grid-cols-4"
+          } gap-2`}
+        >
           <CustomSelect
             title="কোথায় খুঁজবেন?"
             value={searchField}
@@ -165,6 +248,17 @@ export function SearchTab({
               { value: "female", label: "মহিলা" },
             ]}
           />
+          {!isUser && (
+            <CustomSelect
+              title="পাড়া"
+              value={wardFilter}
+              onChange={setWardFilter}
+              options={[
+                { value: "all", label: "সব পাড়া" },
+                ...wardNames.map((w) => ({ value: w, label: `${w} পাড়া` })),
+              ]}
+            />
+          )}
           <CustomSelect
             title="স্লিপ স্ট্যাটাস"
             value={slipFilter}
@@ -179,6 +273,7 @@ export function SearchTab({
             onClick={() => {
               setQuery("");
               setSlipFilter("all");
+              setWardFilter("all");
               setSearched(false);
               setResults([]);
             }}
@@ -187,6 +282,38 @@ export function SearchTab({
             রিসেট
           </button>
         </div>
+
+        {!isUser && wardFilter !== "all" && (
+          <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <p className="text-xs font-semibold text-emerald-950">
+              {wardFilter} পাড়ার বাকি সবার স্লিপ ({toBn(remainingInSelectedWard.length)} জন)
+            </p>
+            {remainingInSelectedWard.length > 0 ? (
+              <div className="flex items-center gap-1.5">
+                {(["58mm", "80mm", "A4"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() =>
+                      printMultipleVoterSlips(
+                        remainingInSelectedWard,
+                        sz,
+                        printLayout
+                      )
+                    }
+                    className="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded text-[11px] font-bold cursor-pointer"
+                  >
+                    একসাথে প্রিন্ট ({sz})
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[11px] font-bold text-emerald-700">
+                এই পাড়ার সবার স্লিপ দেওয়া শেষ ✓
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {searched && (

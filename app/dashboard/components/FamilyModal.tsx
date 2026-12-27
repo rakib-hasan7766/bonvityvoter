@@ -1,7 +1,12 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { Voter } from "@/lib/dashboard-types";
-import { PrintLayoutConfig, printVoterSlip } from "@/lib/print-slip";
+import {
+  PrintLayoutConfig,
+  printMultipleVoterSlips,
+  printVoterSlip,
+} from "@/lib/print-slip";
 import { FamilyRelation, RelationType, toBn } from "@/lib/voter-utils";
 import { formatDob, relationChipStyle } from "../utils";
 
@@ -19,6 +24,7 @@ export function FamilyModal({
   onToggleStar,
   onCopyVoterInfo,
   onToggleSlipGiven,
+  onBulkMarkSlip,
 }: {
   targetVoter: Voter;
   areaName: string;
@@ -33,106 +39,162 @@ export function FamilyModal({
   onToggleStar: (v: Voter) => void;
   onCopyVoterInfo: (v: Voter) => void;
   onToggleSlipGiven: (v: Voter) => void;
+  onBulkMarkSlip: (voters: Voter[], slipGiven: boolean) => void;
 }) {
-  const renderFamilyCard = (v: Voter, relation: RelationType) => (
-    <div
-      key={`${relation}-${v.id}`}
-      onClick={() => onOpenVoterCard(v)}
-      className={`bg-white ${
-        relation === "নির্বাচিত ভোটার"
-          ? "border-2 border-emerald-600"
-          : v.slip_given
-          ? "border-2 border-emerald-500"
-          : "border border-slate-200"
-      } rounded-2xl p-3 shadow-sm space-y-2 cursor-pointer`}
-    >
-      <div className="flex items-center justify-between gap-1.5 flex-wrap">
-        <div className="flex items-center gap-1.5">
-          {!isUser && (
-            <span className="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full">
-              #{toBn(v.serial_no)}
-            </span>
-          )}
-          <span
-            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${relationChipStyle(
-              relation
-            )}`}
-          >
-            {relation}
-          </span>
-        </div>
-        <div
-          className="flex items-center gap-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          {!isUser && (
-            <button
-              onClick={() => onToggleStar(v)}
-              className={`p-1.5 rounded-lg border ${
-                v.is_starred
-                  ? "bg-amber-50 text-amber-500"
-                  : "text-slate-400"
-              }`}
+  const allFamilyVoters = useMemo(() => {
+    const seen = new Set<string>();
+    const list: Voter[] = [];
+    for (const rel of [...familyGen1, ...familyGen2, ...familyGen3]) {
+      if (!seen.has(rel.voter.id)) {
+        seen.add(rel.voter.id);
+        list.push(rel.voter);
+      }
+    }
+    return list;
+  }, [familyGen1, familyGen2, familyGen3]);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    setSelectedIds(
+      allFamilyVoters.filter((v) => !v.slip_given).map((v) => v.id)
+    );
+  }, [targetVoter.id]);
+
+  const allSelected =
+    allFamilyVoters.length > 0 &&
+    allFamilyVoters.every((v) => selectedIds.includes(v.id));
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(allFamilyVoters.map((v) => v.id));
+    }
+  };
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const selectedVoters = allFamilyVoters.filter((v) =>
+    selectedIds.includes(v.id)
+  );
+
+  const renderFamilyCard = (v: Voter, relation: RelationType) => {
+    const checked = selectedIds.includes(v.id);
+    return (
+      <div
+        key={`${relation}-${v.id}`}
+        onClick={() => onOpenVoterCard(v)}
+        className={`bg-white ${
+          relation === "নির্বাচিত ভোটার"
+            ? "border-2 border-emerald-600"
+            : v.slip_given
+            ? "border-2 border-emerald-500"
+            : "border border-slate-200"
+        } rounded-2xl p-3 shadow-sm space-y-2 cursor-pointer`}
+      >
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1.5">
+            {!isUser && (
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() => toggleOne(v.id)}
+                onClick={(e) => e.stopPropagation()}
+                className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                aria-label={`${v.name} নির্বাচন`}
+              />
+            )}
+            {!isUser && (
+              <span className="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full">
+                #{toBn(v.serial_no)}
+              </span>
+            )}
+            <span
+              className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${relationChipStyle(
+                relation
+              )}`}
             >
-              ★
-            </button>
-          )}
-          {!isUser && (
+              {relation}
+            </span>
+          </div>
+          <div
+            className="flex items-center gap-1"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {!isUser && (
+              <button
+                onClick={() => onToggleStar(v)}
+                className={`p-1.5 rounded-lg border ${
+                  v.is_starred
+                    ? "bg-amber-50 text-amber-500"
+                    : "text-slate-400"
+                }`}
+              >
+                ★
+              </button>
+            )}
+            {!isUser && (
+              <button
+                onClick={() => printVoterSlip(v, "80mm", printLayout)}
+                className="px-2 py-1 rounded-lg border text-[10px] font-semibold"
+              >
+                প্রিন্ট
+              </button>
+            )}
             <button
-              onClick={() => printVoterSlip(v, "80mm", printLayout)}
+              onClick={() => onCopyVoterInfo(v)}
               className="px-2 py-1 rounded-lg border text-[10px] font-semibold"
             >
-              প্রিন্ট
+              কপি
             </button>
-          )}
+          </div>
+        </div>
+        <p className="font-bold text-sm text-slate-900">{v.name}</p>
+        {!isUser && (
           <button
-            onClick={() => onCopyVoterInfo(v)}
-            className="px-2 py-1 rounded-lg border text-[10px] font-semibold"
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleSlipGiven(v);
+            }}
+            className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border ${
+              v.slip_given
+                ? "bg-emerald-50 border-emerald-400 text-emerald-800"
+                : "bg-white border-slate-200 text-slate-700"
+            }`}
           >
-            কপি
+            {v.slip_given
+              ? "✓ স্লিপ দেওয়া হয়েছে"
+              : "স্লিপ দেওয়া হয়েছে মার্ক করুন"}
           </button>
+        )}
+        <div className="text-[11px] space-y-1 text-slate-600">
+          <p>
+            <strong className="text-slate-400">পিতা/স্বামী:</strong>{" "}
+            {v.father_husband_name || "-"}
+          </p>
+          <p>
+            <strong className="text-slate-400">মাতা:</strong>{" "}
+            {v.mother_name || "-"}
+          </p>
+          <p>
+            <strong className="text-slate-400">পেশা:</strong>{" "}
+            {v.occupation || "-"} •{" "}
+            <strong className="text-slate-400">জন্ম:</strong>{" "}
+            {formatDob(v.birth_date, canViewVoterDob(v.id))}
+          </p>
+          <p>
+            <strong className="text-slate-400">ঠিকানা:</strong>{" "}
+            {v.address_full || "-"}
+          </p>
         </div>
       </div>
-      <p className="font-bold text-sm text-slate-900">{v.name}</p>
-      {!isUser && (
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggleSlipGiven(v);
-          }}
-          className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border ${
-            v.slip_given
-              ? "bg-emerald-50 border-emerald-400 text-emerald-800"
-              : "bg-white border-slate-200 text-slate-700"
-          }`}
-        >
-          {v.slip_given
-            ? "✓ স্লিপ দেওয়া হয়েছে"
-            : "স্লিপ দেওয়া হয়েছে মার্ক করুন"}
-        </button>
-      )}
-      <div className="text-[11px] space-y-1 text-slate-600">
-        <p>
-          <strong className="text-slate-400">পিতা/স্বামী:</strong>{" "}
-          {v.father_husband_name || "-"}
-        </p>
-        <p>
-          <strong className="text-slate-400">মাতা:</strong>{" "}
-          {v.mother_name || "-"}
-        </p>
-        <p>
-          <strong className="text-slate-400">পেশা:</strong>{" "}
-          {v.occupation || "-"} •{" "}
-          <strong className="text-slate-400">জন্ম:</strong>{" "}
-          {formatDob(v.birth_date, canViewVoterDob(v.id))}
-        </p>
-        <p>
-          <strong className="text-slate-400">ঠিকানা:</strong>{" "}
-          {v.address_full || "-"}
-        </p>
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
     <div
@@ -157,6 +219,43 @@ export function FamilyModal({
             ✕
           </button>
         </div>
+
+        {!isUser && allFamilyVoters.length > 0 && (
+          <div className="bg-white border-b border-slate-200 px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                {allSelected ? "নির্বাচন বাতিল" : "সবাই নির্বাচন"}
+              </button>
+              <button
+                type="button"
+                disabled={selectedVoters.length === 0}
+                onClick={() => onBulkMarkSlip(selectedVoters, true)}
+                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+              >
+                স্লিপ দেওয়া হয়েছে ({toBn(selectedVoters.length)})
+              </button>
+            </div>
+            <div className="flex items-center gap-1">
+              {(["58mm", "80mm", "A4"] as const).map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() =>
+                    printMultipleVoterSlips(allFamilyVoters, sz, printLayout)
+                  }
+                  className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  সবার প্রিন্ট ({sz})
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="p-3 sm:p-4 space-y-6">
           {familyGen1.length > 0 && (
             <section>

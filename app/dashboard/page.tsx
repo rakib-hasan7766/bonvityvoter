@@ -48,6 +48,12 @@ import {
 } from "@/lib/roles";
 import { downloadVoterExcelBackup } from "@/lib/excel-backup";
 import {
+  OfflineSlipEvent,
+  enqueueSlipEvents,
+  flushOfflineSlipQueue,
+  getPendingSlipEvents,
+} from "@/lib/offline-slip-queue";
+import {
   AreaRow,
   DeleteBatchRow,
   DeleteRequestRow,
@@ -73,7 +79,7 @@ import {
   getTodayStr,
   must,
 } from "./utils";
-import { SearchTab } from "./tabs/SearchTab";
+import { SearchTab, WardStat } from "./tabs/SearchTab";
 import { StatsTab } from "./tabs/StatsTab";
 import { OpinionsTab } from "./tabs/OpinionsTab";
 import { RequestsTab } from "./tabs/RequestsTab";
@@ -133,6 +139,10 @@ export default function DashboardPage() {
     "all"
   );
   const [slipFilter, setSlipFilter] = useState<"all" | "given">("all");
+  const [wardFilter, setWardFilter] = useState<string>("all");
+  const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [syncingOffline, setSyncingOffline] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState<{ voter: Voter; score: number }[]>([]);
   const [todayCount, setTodayCount] = useState(0);
@@ -992,7 +1002,7 @@ export default function DashboardPage() {
     async (explicitQ?: string, explicitSlip?: "all" | "given") => {
       const q = (explicitQ ?? query).trim();
       const slipMode = explicitSlip ?? slipFilter;
-      if (q.length < 1 && slipMode !== "given") {
+      if (q.length < 1 && slipMode !== "given" && wardFilter === "all") {
         setSearched(false);
         setResults([]);
         return;
@@ -1008,9 +1018,11 @@ export default function DashboardPage() {
       let pool = voters;
       if (genderFilter !== "all")
         pool = pool.filter((v) => v.gender === genderFilter);
+      if (!isUser && wardFilter !== "all")
+        pool = pool.filter((v) => (v.ward_name || "সাধারণ") === wardFilter);
       if (slipMode === "given") pool = pool.filter((v) => v.slip_given);
       let finalList: { voter: Voter; score: number }[] = [];
-      if (q.length < 1 && slipMode === "given") {
+      if (q.length < 1 && (slipMode === "given" || wardFilter !== "all")) {
         finalList = pool
           .slice(0, isUser ? 20 : 300)
           .map((voter) => ({ voter, score: 100 }));
@@ -1056,6 +1068,7 @@ export default function DashboardPage() {
       searchField,
       genderFilter,
       slipFilter,
+      wardFilter,
       voters,
       isUser,
       dailySearchLimit,
@@ -1065,9 +1078,16 @@ export default function DashboardPage() {
   );
 
   useEffect(() => {
+    setWardFilter("all");
+  }, [activeAreaId]);
+
+  useEffect(() => {
     if (isUser) return;
-    if (slipFilter === "given" && query.trim().length === 0) {
-      performSearch("", "given");
+    if (
+      (slipFilter === "given" || wardFilter !== "all") &&
+      query.trim().length === 0
+    ) {
+      performSearch("", slipFilter);
       return;
     }
     const q = query.trim();
@@ -1086,6 +1106,7 @@ export default function DashboardPage() {
     searchField,
     genderFilter,
     slipFilter,
+    wardFilter,
     activeAreaId,
     voters.length,
   ]);
@@ -1157,43 +1178,130 @@ export default function DashboardPage() {
     showToast("প্রত্যাখ্যান করা হয়েছে");
   }
 
-  async function toggleSlipGiven(v: Voter) {
+  const syncOfflineQueueNow = useCallback(
+    async (silent = true) => {
+      setSyncingOffline(true);
+      try {
+        const { syncedCount, remainingCount } = await flushOfflineSlipQueue();
+        setPendingSyncCount(remainingCount);
+        if (syncedCount > 0) {
+          await loadVoters(true);
+          if (!silent) {
+            showToast(`${toBn(syncedCount)}টি অফলাইন মার্ক sync হয়েছে ✓`);
+          }
+        }
+      } catch (err: any) {
+        if (!silent) {
+          showAlert("Sync ব্যর্থ: " + (err?.message || ""), "error");
+        }
+      } finally {
+        setSyncingOffline(false);
+      }
+    },
+    [loadVoters]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsOnline(navigator.onLine);
+    getPendingSlipEvents().then((list) => {
+      setPendingSyncCount(list.length);
+      if (list.length > 0 && navigator.onLine) {
+        syncOfflineQueueNow(true);
+      }
+    });
+    const onOnline = () => {
+      setIsOnline(true);
+      syncOfflineQueueNow(false);
+    };
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [syncOfflineQueueNow]);
+
+  async function applySlipEvents(targetVoters: Voter[], slipGiven: boolean) {
     if (isUser) {
       showAlert("আপনার রোলে এই কাজ করা যাবে না", "warning");
       return;
     }
-    const newVal = !v.slip_given,
-      now = new Date().toISOString();
+    if (targetVoters.length === 0) return;
+    const now = new Date().toISOString();
+    const targetIds = new Set(targetVoters.map((v) => v.id));
+
     const updater = (x: Voter): Voter =>
-      x.id === v.id
+      targetIds.has(x.id)
         ? {
             ...x,
-            slip_given: newVal,
-            slip_given_at: newVal ? now : null,
-            slip_given_by: newVal ? profile?.id : null,
+            slip_given: slipGiven,
+            slip_given_at: slipGiven ? now : null,
+            slip_given_by: slipGiven ? profile?.id : null,
           }
         : x;
+
     setAllVoters((prev) => prev.map(updater));
     setResults((prev) =>
-      prev.map((r) => (r.voter.id === v.id ? { ...r, voter: updater(r.voter) } : r))
+      prev.map((r) =>
+        targetIds.has(r.voter.id) ? { ...r, voter: updater(r.voter) } : r
+      )
     );
     setModalStack((prev) =>
-      prev.map((m) => (m.voter.id === v.id ? { ...m, voter: updater(m.voter) } : m))
+      prev.map((m) =>
+        targetIds.has(m.voter.id) ? { ...m, voter: updater(m.voter) } : m
+      )
     );
-    const { error } = await supabase
-      .from("voters")
-      .update({
-        slip_given: newVal,
-        slip_given_at: newVal ? now : null,
-        slip_given_by: newVal ? profile?.id : null,
-      })
-      .eq("id", v.id);
-    if (error) {
-      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
-      loadVoters(true);
-    } else {
-      showToast(newVal ? "✓ স্লিপ দেওয়া হয়েছে" : "স্লিপ মার্ক সরানো হয়েছে");
+
+    const events: OfflineSlipEvent[] = targetVoters.map((v) => ({
+      client_event_id:
+        typeof crypto !== "undefined" && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${v.id}-${Math.random().toString(36).slice(2)}`,
+      voter_id: v.id,
+      slip_given: slipGiven,
+      acted_at: now,
+    }));
+
+    const queuedTotal = await enqueueSlipEvents(events);
+    setPendingSyncCount(queuedTotal);
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showToast(
+        `${toBn(targetVoters.length)}টি মার্ক ডিভাইসে জমা হয়েছে (নেট এলে sync হবে)`
+      );
+      return;
     }
+
+    try {
+      const { remainingCount } = await flushOfflineSlipQueue();
+      setPendingSyncCount(remainingCount);
+      if (remainingCount === 0) {
+        showToast(
+          targetVoters.length > 1
+            ? `✓ ${toBn(targetVoters.length)} জনের স্লিপ মার্ক হয়েছে`
+            : slipGiven
+            ? "✓ স্লিপ দেওয়া হয়েছে"
+            : "স্লিপ মার্ক সরানো হয়েছে"
+        );
+      } else {
+        showToast("ডিভাইসে জমা হয়েছে — নেট এলে sync হবে");
+      }
+    } catch {
+      showToast("নেট দুর্বল — ডিভাইসে জমা আছে, নেট এলে sync হবে");
+    }
+  }
+
+  async function toggleSlipGiven(v: Voter) {
+    await applySlipEvents([v], !v.slip_given);
+  }
+
+  async function handleBulkMarkSlip(
+    targetVoters: Voter[],
+    slipGiven: boolean
+  ) {
+    await applySlipEvents(targetVoters, slipGiven);
   }
 
   async function toggleStar(v: Voter) {
@@ -1645,6 +1753,49 @@ export default function DashboardPage() {
     [familyRelations]
   );
 
+  const wardStats: WardStat[] = useMemo(() => {
+    const map = new Map<string, { total: number; given: number }>();
+    for (const v of voters) {
+      const w = v.ward_name || "সাধারণ";
+      const cur = map.get(w) || { total: 0, given: 0 };
+      cur.total += 1;
+      if (v.slip_given) cur.given += 1;
+      map.set(w, cur);
+    }
+    return Array.from(map.entries())
+      .map(([ward, s]) => ({
+        ward,
+        total: s.total,
+        given: s.given,
+        remaining: s.total - s.given,
+      }))
+      .sort((a, b) => a.ward.localeCompare(b.ward, "bn"));
+  }, [voters]);
+
+  const wardNames = useMemo(() => wardStats.map((w) => w.ward), [wardStats]);
+
+  const remainingInSelectedWard = useMemo(() => {
+    if (wardFilter === "all") return [];
+    return voters.filter(
+      (v) => (v.ward_name || "সাধারণ") === wardFilter && !v.slip_given
+    );
+  }, [voters, wardFilter]);
+
+  const managerTodayGivenCount = useMemo(() => {
+    if (!profile?.id) return 0;
+    const today = getTodayStr();
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
+    return allVoters.filter((v) => {
+      if (!v.slip_given || v.slip_given_by !== profile.id || !v.slip_given_at)
+        return false;
+      try {
+        return fmt.format(new Date(v.slip_given_at)) === today;
+      } catch {
+        return false;
+      }
+    }).length;
+  }, [allVoters, profile?.id]);
+
   if (loading || !profile) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center">
@@ -1851,17 +2002,49 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {(pendingSyncCount > 0 || !isOnline) && (
+        <div className="bg-amber-50 border-b border-amber-300 text-amber-950">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold">
+              {!isOnline
+                ? "অফলাইন মোড — ইন্টারনেট নেই।"
+                : ""}{" "}
+              {pendingSyncCount > 0
+                ? `${toBn(pendingSyncCount)}টি মার্ক জমা আছে, sync বাকি`
+                : "ইন্টারনেট এলে পরিবর্তনগুলো sync হবে।"}
+            </span>
+            {pendingSyncCount > 0 && isOnline && (
+              <button
+                type="button"
+                disabled={syncingOffline}
+                onClick={() => syncOfflineQueueNow(false)}
+                className="bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white px-3 py-1 rounded-md font-bold cursor-pointer shrink-0"
+              >
+                {syncingOffline ? "Sync হচ্ছে..." : "এখনই Sync করুন"}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <main className="max-w-7xl mx-auto px-3 sm:px-6 py-5">
         {tab === "search" && (
           <SearchTab
             activeAreaName={activeAreaName}
             votersCount={voters.length}
             isUser={isUser}
+            isManager={isManager}
             isAdmin={isAdmin}
             dailySearchLimit={dailySearchLimit}
             dailyCardLimit={dailyCardLimit}
             todayCount={todayCount}
             cardOpens={cardOpens}
+            managerTodayGivenCount={managerTodayGivenCount}
+            wardStats={wardStats}
+            wardNames={wardNames}
+            wardFilter={wardFilter}
+            setWardFilter={setWardFilter}
+            remainingInSelectedWard={remainingInSelectedWard}
             query={query}
             setQuery={setQuery}
             searchField={searchField}
@@ -2079,6 +2262,7 @@ export default function DashboardPage() {
           onToggleStar={toggleStar}
           onCopyVoterInfo={copyVoterInfo}
           onToggleSlipGiven={toggleSlipGiven}
+          onBulkMarkSlip={handleBulkMarkSlip}
         />
       )}
 
