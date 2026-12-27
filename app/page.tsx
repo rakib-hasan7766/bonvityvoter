@@ -384,7 +384,7 @@ export default function Home() {
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle ml-1.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-400/50 bg-amber-400/15 text-amber-300 hover:bg-amber-400/25 transition-all font-bold cursor-pointer shrink-0"
+                className="notice-wiggle animate-bounce ml-1.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/30 hover:bg-amber-400/30 transition-all font-bold cursor-pointer shrink-0"
               >
                 <span>🔔</span>
                 <span>নোটিশ</span>
@@ -423,7 +423,7 @@ export default function Home() {
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 text-amber-300 cursor-pointer"
+                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 cursor-pointer"
               >
                 <span>🔔</span>
                 <span>নোটিশ</span>
@@ -766,8 +766,20 @@ export default function Home() {
 
       {/* ================= HERO ================= */}
       <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
-        <div className="absolute top-[-80px] right-[-60px] w-[340px] h-[340px] rounded-full hero-glow-1 pointer-events-none" />
-        <div className="absolute bottom-[-80px] left-[-60px] w-[320px] h-[320px] rounded-full hero-glow-2 pointer-events-none" />
+        <div
+          className="absolute top-[-110px] right-[-80px] w-[520px] h-[520px] rounded-full hero-glow-1 pointer-events-none opacity-95"
+          style={{
+            background:
+              "radial-gradient(circle at center, rgba(16, 185, 129, 0.36) 0%, rgba(16, 185, 129, 0.12) 42%, transparent 72%)",
+          }}
+        />
+        <div
+          className="absolute bottom-[-110px] left-[-80px] w-[480px] h-[480px] rounded-full hero-glow-2 pointer-events-none opacity-95"
+          style={{
+            background:
+              "radial-gradient(circle at center, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0.08) 45%, transparent 72%)",
+          }}
+        />
         <div
           className="absolute inset-0 opacity-[0.03] pointer-events-none"
           style={{
@@ -840,6 +852,13 @@ export default function Home() {
           </div>
 
           <div className="relative rise d3 flex justify-center">
+            <div
+              className="absolute inset-4 rounded-full pointer-events-none"
+              style={{
+                background:
+                  "radial-gradient(circle at center, rgba(16, 185, 129, 0.34) 0%, rgba(251, 191, 36, 0.14) 50%, transparent 75%)",
+              }}
+            />
             <div className="relative w-[240px] sm:w-[310px] md:w-[350px]">
               <div className="relative glass-card rounded-3xl p-2.5">
                 <div className="aspect-[4/5] rounded-2xl overflow-hidden">
@@ -1397,15 +1416,12 @@ export default function Home() {
       <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
         <div className="max-w-6xl mx-auto px-5 grid md:grid-cols-4 gap-8">
           <div>
-            <div className="flex items-center gap-2">
-              <BrandMark />
-              <div>
-                <p className="font-bold text-white text-xs sm:text-sm">
-                  মোঃ আব্দুল করিম
-                </p>
-                <p className="text-[10px]">বনভেটি, খরনা ইউনিয়ন • ২০২৭</p>
-              </div>
-            </div>
+            <p className="font-bold text-white text-sm tracking-wide">
+              মোঃ আব্দুল করিম
+            </p>
+            <p className="text-[11px] text-emerald-300/90 mt-0.5">
+              বনভেটি, খরনা ইউনিয়ন • ২০২৭
+            </p>
             <p className="text-xs mt-3 leading-relaxed">
               বনভেটি ও খরনা ইউনিয়নের মানুষের পাশে, সদা সর্বদা। স্বচ্ছতা ও উন্নয়নের প্রতিশ্রুতি।
             </p>
@@ -1471,8 +1487,14 @@ export default function Home() {
             )}
           </div>
         </div>
-        <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px]">
-          © ২০২৭ মোঃ আব্দুল করিম — বনভেটি, খরনা ইউনিয়ন • সর্বস্বত্ব সংরক্ষিত
+        <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px] space-y-1">
+          <p>© ২০২৭ মোঃ আব্দুল করিম — বনভেটি, খরনা ইউনিয়ন • সর্বস্বত্ব সংরক্ষিত</p>
+          <p className="text-slate-400 tracking-wider font-medium">
+            Developer:{" "}
+            <span className="grad-text font-extrabold text-xs tracking-wide">
+              Rakib Hasan
+            </span>
+          </p>
         </div>
       </footer>
     </main>
