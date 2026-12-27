@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { fetchSiteSettings } from "@/lib/site-settings";
 
 const REMEMBER_KEY = "kharna_remember_session";
 const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, এখন লগইন করা যাবে না।";
@@ -9,13 +10,13 @@ const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, �
 interface AdminLoginModalProps {
   mode: "login" | "register" | null;
   onClose: () => void;
-  onAdminSuccess: () => void;
+  onLoginSuccess: (info: { isAdmin: boolean }) => void;
 }
 
 export default function AdminLoginModal({
   mode,
   onClose,
-  onAdminSuccess,
+  onLoginSuccess,
 }: AdminLoginModalProps) {
   const [tab, setTab] = useState<"login" | "register">(mode || "login");
   const [email, setEmail] = useState("");
@@ -61,8 +62,21 @@ export default function AdminLoginModal({
     setMsg("");
 
     try {
+      const latestSettings = await fetchSiteSettings();
+      const isMaint = Boolean(latestSettings.maintenanceMode);
+
       if (tab === "register") {
-        setMsg(MAINTENANCE_MSG);
+        if (isMaint) {
+          setMsg(MAINTENANCE_MSG);
+          return;
+        }
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { name: fullName } },
+        });
+        if (error) throw error;
+        setMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
         return;
       }
 
@@ -73,13 +87,16 @@ export default function AdminLoginModal({
       if (error) throw error;
 
       const userId = data.user?.id;
-      const { data: u, error: roleErr } = await supabase
+      const { data: u } = await supabase
         .from("users")
         .select("role")
         .eq("id", userId || "")
         .maybeSingle();
 
-      if (roleErr || u?.role !== "admin") {
+      const role = u?.role || "user";
+      const isAdmin = role === "admin";
+
+      if (isMaint && !isAdmin) {
         await supabase.auth.signOut();
         setMsg(MAINTENANCE_MSG);
         return;
@@ -95,7 +112,7 @@ export default function AdminLoginModal({
       } catch {}
 
       setMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
-      onAdminSuccess();
+      onLoginSuccess({ isAdmin });
       setTimeout(() => {
         window.location.replace("/dashboard");
       }, 400);
@@ -119,7 +136,6 @@ export default function AdminLoginModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-3xl bg-[#F8FAF9] text-slate-900 border-2 border-emerald-700/20 shadow-[0_28px_80px_rgba(0,0,0,0.55)] overflow-hidden"
       >
-        {/* Top Accent Banner (Light Editorial Style) */}
         <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 px-6 py-5 text-white relative">
           <button
             type="button"
@@ -136,17 +152,16 @@ export default function AdminLoginModal({
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black uppercase tracking-wider">
             <span>🛡️</span>
-            <span>Admin Gate</span>
+            <span>Portal Gate</span>
           </div>
           <h3 className="text-xl font-black mt-2 tracking-tight">
-            {tab === "login" ? "অ্যাডমিন পোর্টাল লগইন" : "রেজিস্ট্রেশন বন্ধ"}
+            {tab === "login" ? "পোর্টাল লগইন" : "নতুন রেজিস্ট্রেশন"}
           </h3>
           <p className="text-xs text-emerald-100/90 mt-0.5">
             বনভেটি • খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
           </p>
         </div>
 
-        {/* Form Body */}
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-emerald-950/10 border border-emerald-900/10">
             <button
@@ -167,7 +182,7 @@ export default function AdminLoginModal({
               type="button"
               onClick={() => {
                 setTab("register");
-                setMsg(MAINTENANCE_MSG);
+                setMsg("");
               }}
               className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 tab === "register"
@@ -186,10 +201,11 @@ export default function AdminLoginModal({
                   পুরো নাম
                 </label>
                 <input
+                  required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                  placeholder="রেজিস্ট্রেশন বন্ধ"
+                  placeholder="যেমন: মো. রাকিব হাসান"
                 />
               </div>
             )}
@@ -205,7 +221,7 @@ export default function AdminLoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                placeholder="admin@domain.com"
+                placeholder="name@domain.com"
               />
             </div>
 
@@ -266,7 +282,7 @@ export default function AdminLoginModal({
                 ? "যাচাই করা হচ্ছে..."
                 : tab === "login"
                 ? "ড্যাশবোর্ডে প্রবেশ করুন →"
-                : "রেজিস্ট্রেশন বন্ধ"}
+                : "অ্যাকাউন্ট তৈরি করুন →"}
             </button>
           </form>
         </div>
