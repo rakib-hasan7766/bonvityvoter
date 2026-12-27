@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
 
@@ -43,18 +43,26 @@ export default function AdminLoginModal({
     } catch {}
   }, []);
 
+  const handleClose = useCallback(() => {
+    setMsg("");
+    setShowPassword(false);
+    if (lockClose) {
+      window.location.replace("/maintenance");
+      return;
+    }
+    onClose();
+  }, [lockClose, onClose]);
+
   useEffect(() => {
     if (!mode) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setMsg("");
-        setShowPassword(false);
-        onClose();
+        handleClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, onClose]);
+  }, [mode, handleClose]);
 
   if (!mode) return null;
 
@@ -128,15 +136,7 @@ export default function AdminLoginModal({
   return (
     <div
       className="fixed inset-0 z-[999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
-      onClick={() => {
-        if (lockClose) {
-          window.location.replace("/maintenance");
-          return;
-        }
-        setMsg("");
-        setShowPassword(false);
-        onClose();
-      }}
+      onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -145,15 +145,7 @@ export default function AdminLoginModal({
         <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 px-6 py-5 text-white relative">
           <button
             type="button"
-            onClick={() => {
-              if (lockClose) {
-                window.location.replace("/maintenance");
-                return;
-              }
-              setMsg("");
-              setShowPassword(false);
-              onClose();
-            }}
+            onClick={handleClose}
             aria-label="বন্ধ করুন"
             className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs font-bold cursor-pointer transition"
           >
@@ -231,7 +223,7 @@ export default function AdminLoginModal({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
-                placeholder="admin@domain.com"
+                placeholder="name@domain.com"
               />
             </div>
 
