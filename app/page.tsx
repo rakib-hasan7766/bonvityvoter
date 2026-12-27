@@ -242,7 +242,7 @@ setTimeout(() => {
                 মোঃ আব্দুল করিম
               </p>
               <p className="text-[9px] sm:text-[10px] text-emerald-300/90 font-medium">
-                বনভেটি ইউনিয়ন • ২০২৫
+                খরনা ইউনিয়ন • ২০২৫
               </p>
             </div>
             <div className="hidden sm:block ml-1">
