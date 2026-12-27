@@ -287,7 +287,8 @@ export default function DashboardPage() {
   const [toast, setToast] = useState<string | null>(null);
 
   const role = profile?.role || "user";
-  const isAdmin = role === "admin";
+  const isSuperAdmin = role === "super_admin";
+  const isAdmin = role === "admin" || isSuperAdmin;
   const isManager = role === "manager";
   const isUser = role === "user";
   const hasGlobalDob = isAdmin || isManager || profile?.can_view_dob === true;
@@ -311,6 +312,12 @@ export default function DashboardPage() {
     if (!isManager || visibleAreas.length === 0) return;
     if (activeAreaId === "all" || !visibleAreas.some(a => a.id === activeAreaId)) setActiveAreaId(visibleAreas[0].id);
   }, [isManager, visibleAreas, activeAreaId]);
+
+  useEffect(() => {
+    if (isSuperAdmin && tab === "settings") {
+      setTab("search");
+    }
+  }, [isSuperAdmin, tab]);
 
   const persistAreaOrder = useCallback((nextAreas: any[]) => {
     setAreas(nextAreas);
@@ -399,12 +406,13 @@ export default function DashboardPage() {
   const loadAdminData = useCallback(async () => {
     const today = getTodayStr();
     const roleNow = profileRef.current?.role;
+    const isAdminNow = roleNow === "admin" || roleNow === "super_admin";
     const [{ data: u }, { data: ma }, { data: rq }, { data: ar }, { data: act }, { data: op }] = await Promise.all([
       supabase.from("users").select("id,name,email,role,can_view_dob,dob_request_pending,daily_search_limit,daily_card_limit,created_at").order("created_at", { ascending: false }),
       supabase.from("manager_areas").select("*"),
-      roleNow === "admin" ? supabase.from("delete_requests").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
+      isAdminNow ? supabase.from("delete_requests").select("*").order("created_at", { ascending: false }) : Promise.resolve({ data: [] }),
       supabase.from("areas").select("*").order("name"),
-      roleNow === "admin" ? supabase.from("user_daily_activity").select("*").eq("activity_date", today) : Promise.resolve({ data: [] }),
+      isAdminNow ? supabase.from("user_daily_activity").select("*").eq("activity_date", today) : Promise.resolve({ data: [] }),
       supabase.from("opinions").select("*").order("created_at", { ascending: false }),
     ]);
     const orderedAreas = applySavedAreaOrder(ar || []);
@@ -447,7 +455,7 @@ export default function DashboardPage() {
         if (ids[0]) setActiveAreaId(prev => (prev && (prev === "all" ? false : ids.includes(prev)) ? prev : ids[0]));
       }
       await Promise.all([loadVoters(), loadUserActivity(uid), loadUploads(), loadUserDobRequests(uid), loadSiteSettings()]);
-      if (p?.role === "admin" || p?.role === "manager") await loadAdminData();
+      if (p?.role === "admin" || p?.role === "super_admin" || p?.role === "manager") await loadAdminData();
     };
 
     initDashboard();
@@ -504,7 +512,7 @@ export default function DashboardPage() {
   }
 
   async function handleSaveSiteSettings(e: React.FormEvent) {
-    e.preventDefault(); if (!isAdmin) return; setSavingSettings(true);
+    e.preventDefault(); if (!isAdmin || isSuperAdmin) return; setSavingSettings(true);
     try { await saveSiteSettings(siteSettings); showToast(siteSettings.maintenanceMode ? "মেইনটেন্যান্স মোড চালু হয়েছে ✓" : "সেটিংস সেভ হয়েছে ✓"); }
     catch (err: any) { showAlert("সেটিংস সেভ ব্যর্থ: " + (err?.message || ""), "error"); } finally { setSavingSettings(false); }
   }
@@ -729,8 +737,8 @@ export default function DashboardPage() {
     { k: "notice", label: "নোটিশ ও ছবি", badge: 0, show: isAdmin },
     { k: "upload", label: "এক্সেল আপলোড", badge: 0, show: isAdmin },
     { k: "print", label: "প্রিন্ট লেআউট", badge: 0, show: isAdmin },
-    { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0, show: isAdmin },
-    { k: "users", label: "ইউজার ও এলাকা", badge: 0, show: isAdmin },
+    { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0, show: isAdmin && !isSuperAdmin },
+    { k: "users", label: isSuperAdmin ? "এলাকা" : "ইউজার ও এলাকা", badge: 0, show: isAdmin },
   ].filter(t => t.show);
 
   const renderFamilyCard = (v: Voter, relation: RelationType) => (
@@ -1011,7 +1019,7 @@ export default function DashboardPage() {
           <PrintLayoutSection layout={printLayout} setLayout={setPrintLayout} onSave={savePrintLayout} saving={savingPrintLayout} sampleVoter={sampleVoter} onUploadAsset={uploadPrintAsset} onToast={showToast} onError={msg => showAlert(msg, "error")} />
         )}
 
-        {tab === "settings" && isAdmin && (
+        {tab === "settings" && isAdmin && !isSuperAdmin && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">সাইট সেটিংস ও মেইনটেন্যান্স</h1>
             <form onSubmit={handleSaveSiteSettings} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
@@ -1044,21 +1052,27 @@ export default function DashboardPage() {
 
         {tab === "users" && isAdmin && (
           <div className="space-y-4">
-            <h1 className="text-base font-bold text-slate-900">ইউজার ও এলাকা</h1>
-            <form onSubmit={handleAddArea} className="bg-white border rounded-xl p-3 flex gap-2">
-              <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="নতুন এলাকার নাম..." className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
-              <button type="submit" disabled={addingArea} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">+ যোগ করুন</button>
-            </form>
+            <h1 className="text-base font-bold text-slate-900">
+              {isSuperAdmin ? `এলাকা — ${activeAreaName}` : "ইউজার ও এলাকা"}
+            </h1>
+            {!isSuperAdmin && (
+              <form onSubmit={handleAddArea} className="bg-white border rounded-xl p-3 flex gap-2">
+                <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="নতুন এলাকার নাম..." className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
+                <button type="submit" disabled={addingArea} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">+ যোগ করুন</button>
+              </form>
+            )}
             <div className="bg-white border rounded-xl p-3 space-y-1.5">
-              <p className="text-[11px] font-bold text-slate-500 mb-1">এলাকার তালিকা (Drag & Drop করে সাজান)</p>
+              <p className="text-[11px] font-bold text-slate-500 mb-1">
+                {isSuperAdmin ? "এলাকার তালিকা" : "এলাকার তালিকা (Drag & Drop করে সাজান)"}
+              </p>
               {areas.map((a, idx) => (
                 <div
                   key={a.id}
-                  draggable
-                  onDragStart={() => setDraggedAreaId(a.id)}
-                  onDragOver={e => e.preventDefault()}
+                  draggable={!isSuperAdmin}
+                  onDragStart={() => !isSuperAdmin && setDraggedAreaId(a.id)}
+                  onDragOver={e => !isSuperAdmin && e.preventDefault()}
                   onDrop={() => {
-                    if (!draggedAreaId || draggedAreaId === a.id) return;
+                    if (isSuperAdmin || !draggedAreaId || draggedAreaId === a.id) return;
                     const fromIdx = areas.findIndex(x => x.id === draggedAreaId);
                     moveAreaByIndex(fromIdx, idx);
                     setDraggedAreaId(null);
@@ -1067,46 +1081,62 @@ export default function DashboardPage() {
                   className={`flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2 transition ${draggedAreaId === a.id ? "opacity-60 border-emerald-500 bg-emerald-50" : "border-slate-200"}`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-slate-400 cursor-grab active:cursor-grabbing text-sm" title="Drag & Drop">⋮⋮</span>
+                    {!isSuperAdmin && <span className="text-slate-400 cursor-grab active:cursor-grabbing text-sm" title="Drag & Drop">⋮⋮</span>}
                     <span className="text-xs font-semibold truncate">{a.name}</span>
                   </div>
-                  <div className="flex gap-1 shrink-0">
-                    <button type="button" disabled={idx === 0} onClick={() => moveAreaByIndex(idx, idx - 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▲</button>
-                    <button type="button" disabled={idx === areas.length - 1} onClick={() => moveAreaByIndex(idx, idx + 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▼</button>
-                    <button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded cursor-pointer">এডিট</button>
-                    <button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded cursor-pointer">ডিলিট</button>
-                  </div>
+                  {!isSuperAdmin && (
+                    <div className="flex gap-1 shrink-0">
+                      <button type="button" disabled={idx === 0} onClick={() => moveAreaByIndex(idx, idx - 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▲</button>
+                      <button type="button" disabled={idx === areas.length - 1} onClick={() => moveAreaByIndex(idx, idx + 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▼</button>
+                      <button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded cursor-pointer">এডিট</button>
+                      <button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded cursor-pointer">ডিলিট</button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {allUsers.map(u => {
-                const act = userActivities[u.id];
-                return (
-                  <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
-                      <div className="w-32 shrink-0"><CustomSelect title="রোল" value={u.role} onChange={nr => updateUserRole(u.id, nr)} options={[{ value: "user", label: "ইউজার" }, { value: "manager", label: "ম্যানেজার" }, { value: "admin", label: "অ্যাডমিন" }]} /></div>
-                    </div>
-                    {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
-                    {u.role === "user" && (
-                      <div className="space-y-2 border-t pt-2">
-                        <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
-                          <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+            {!isSuperAdmin && (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {allUsers.map(u => {
+                  const act = userActivities[u.id];
+                  return (
+                    <div key={u.id} className="bg-white border rounded-xl p-3 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
+                        <div className="w-36 shrink-0">
+                          <CustomSelect
+                            title="রোল"
+                            value={u.role}
+                            onChange={nr => updateUserRole(u.id, nr)}
+                            options={[
+                              { value: "user", label: "ইউজার" },
+                              { value: "manager", label: "ম্যানেজার" },
+                              { value: "admin", label: "অ্যাডমিন" },
+                              { value: "super_admin", label: "সুপার অ্যাডমিন" },
+                            ]}
+                          />
                         </div>
                       </div>
-                    )}
-                    {u.role === "manager" && (
-                      <div className="flex flex-wrap gap-1.5 border-t pt-2">
-                        {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                      {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
+                      {u.role === "user" && (
+                        <div className="space-y-2 border-t pt-2">
+                          <div className="flex justify-between text-[11px]"><span>আজ: {toBn(act?.search_count || 0)} সার্চ • {toBn(act?.card_open_count || 0)} কার্ড</span><button onClick={() => resetUserActivity(u.id, u.name || u.email)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded">রিসেট</button></div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <input type="number" min={0} defaultValue={u.daily_search_limit ?? 5} onBlur={e => updateUserLimit(u.id, "daily_search_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                            <input type="number" min={0} defaultValue={u.daily_card_limit ?? 20} onBlur={e => updateUserLimit(u.id, "daily_card_limit", parseInt(e.target.value, 10))} className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text" />
+                          </div>
+                        </div>
+                      )}
+                      {u.role === "manager" && (
+                        <div className="flex flex-wrap gap-1.5 border-t pt-2">
+                          {areas.map(a => { const active = managerAreas.some(m => m.manager_id === u.id && m.area_id === a.id); return <button key={a.id} onClick={() => toggleManagerArea(u.id, a.id)} className={`text-[11px] px-2 py-1 rounded-md border ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-slate-50"}`}>{a.name}</button>; })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
