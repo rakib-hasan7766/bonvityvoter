@@ -229,7 +229,7 @@ export default function DashboardPage() {
   }, [activeAreaId]);
 
   const [query, setQuery] = useState("");
-  const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("all");
+  const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("name");
   const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
   const [slipFilter, setSlipFilter] = useState<"all" | "given">("all");
   const [searched, setSearched] = useState(false);
@@ -314,10 +314,21 @@ export default function DashboardPage() {
   }, [isManager, visibleAreas, activeAreaId]);
 
   useEffect(() => {
-    if (isSuperAdmin && tab === "settings") {
+    if (!profile) return;
+    const r = profile.role || "user";
+    const allowedTabs =
+      r === "user"
+        ? ["search"]
+        : r === "manager"
+        ? ["search", "stats", "opinions"]
+        : r === "super_admin"
+        ? ["search", "stats", "opinions", "requests", "notice", "upload", "print", "users"]
+        : ["search", "stats", "opinions", "requests", "notice", "upload", "print", "settings", "users"];
+
+    if (!allowedTabs.includes(tab)) {
       setTab("search");
     }
-  }, [isSuperAdmin, tab]);
+  }, [profile, tab]);
 
   const persistAreaOrder = useCallback((nextAreas: any[]) => {
     setAreas(nextAreas);
@@ -692,7 +703,25 @@ export default function DashboardPage() {
     showConfirm(`"${u.filename}" ডিলিট করবেন?`, async () => { setDeletingUploadId(u.id); await supabase.from("voters").delete().eq("upload_id", u.id); await supabase.from("uploads").delete().eq("id", u.id); setDeletingUploadId(null); await Promise.all([loadVoters(true), loadUploads()]); showToast("ডিলিট হয়েছে"); }, "danger");
   }
 
-  async function updateUserRole(userId: string, newRole: string) { if (!isAdmin) return; await supabase.from("users").update({ role: newRole }).eq("id", userId); await loadAdminData(); showToast("রোল আপডেট হয়েছে"); }
+  async function updateUserRole(userId: string, newRole: string) {
+    if (!isAdmin) return;
+    const { data, error } = await supabase
+      .from("users")
+      .update({ role: newRole })
+      .eq("id", userId)
+      .select("id, role");
+
+    if (error) {
+      showAlert("রোল আপডেট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    if (!data || data.length === 0) {
+      showAlert("ডাটাবেসে রোল আপডেট হয়নি (Supabase users টেবিলের UPDATE RLS পলিসি চেক করুন)।", "warning", "অনুমতি নেই");
+      return;
+    }
+    setAllUsers(prev => prev.map(u => (u.id === userId ? { ...u, role: newRole } : u)));
+    showToast("রোল আপডেট হয়েছে ✓");
+  }
   async function updateUserLimit(userId: string, field: "daily_card_limit" | "daily_search_limit", value: number) { if (!isAdmin || isNaN(value) || value < 0) return; await supabase.from("users").update({ [field]: value }).eq("id", userId); await loadAdminData(); }
   function resetUserActivity(userId: string, userName: string) { if (!isAdmin) return; showConfirm(`"${userName}" এর আজকের লিমিট রিসেট করবেন?`, async () => { await supabase.from("user_daily_activity").delete().eq("user_id", userId).eq("activity_date", getTodayStr()); await loadAdminData(); showToast("রিসেট হয়েছে"); }, "warning"); }
   async function toggleManagerArea(managerId: string, areaId: string) { if (!isAdmin) return; const ex = managerAreas.find(m => m.manager_id === managerId && m.area_id === areaId); if (ex) await supabase.from("manager_areas").delete().eq("id", ex.id); else await supabase.from("manager_areas").insert({ manager_id: managerId, area_id: areaId }); await loadAdminData(); }
