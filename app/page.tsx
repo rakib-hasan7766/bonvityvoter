@@ -840,7 +840,7 @@ export default function Home() {
                 <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
-                ১৫+ বছর জনসেবা
+                ১০+ বছর জনসেবা
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
@@ -902,7 +902,7 @@ export default function Home() {
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
-              <Counter target={9} />
+              <Counter target={3} />
             </p>
             <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
               খরনা ইউনিয়ন ওয়ার্ড
