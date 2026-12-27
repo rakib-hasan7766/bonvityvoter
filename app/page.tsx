@@ -122,7 +122,9 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [authModal, setAuthModal] = useState<"login" | "register" | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [checkingGuard, setCheckingGuard] = useState(true);
 
   const [notice, setNotice] = useState<NoticeData>(DEFAULT_NOTICE);
@@ -160,23 +162,39 @@ export default function Home() {
 
     let active = true;
 
-    const verifyAdminSession = async (userId: string | undefined) => {
+    const resolveSessionRole = async (
+      userId: string | undefined,
+      isMaint: boolean
+    ) => {
       if (!userId) {
-        if (active) setIsAdminLoggedIn(false);
-        return false;
+        if (active) {
+          setIsLoggedIn(false);
+          setIsAdminLoggedIn(false);
+        }
+        return { loggedIn: false, role: null as string | null };
       }
+
       const { data: u } = await supabase
         .from("users")
         .select("role")
         .eq("id", userId)
         .maybeSingle();
-      if (u?.role === "admin") {
-        if (active) setIsAdminLoggedIn(true);
-        return true;
+
+      const role = u?.role || "user";
+      if (isMaint && role !== "admin") {
+        await supabase.auth.signOut();
+        if (active) {
+          setIsLoggedIn(false);
+          setIsAdminLoggedIn(false);
+        }
+        return { loggedIn: false, role };
       }
-      await supabase.auth.signOut();
-      if (active) setIsAdminLoggedIn(false);
-      return false;
+
+      if (active) {
+        setIsLoggedIn(true);
+        setIsAdminLoggedIn(role === "admin");
+      }
+      return { loggedIn: true, role };
     };
 
     (async () => {
@@ -186,14 +204,20 @@ export default function Home() {
       ]);
       if (!active) return;
 
+      const isMaint = Boolean(settings.maintenanceMode);
+      setMaintenanceMode(isMaint);
       setShowNoticeBell(settings.showNoticeBellOnHome);
-      const isAdmin = await verifyAdminSession(sessionData.session?.user?.id);
+
+      const { role } = await resolveSessionRole(
+        sessionData.session?.user?.id,
+        isMaint
+      );
       if (!active) return;
 
       const params = new URLSearchParams(window.location.search);
       const wantsLogin = params.get("login") === "1";
 
-      if (settings.maintenanceMode && !isAdmin && !wantsLogin) {
+      if (isMaint && role !== "admin" && !wantsLogin) {
         window.location.replace("/maintenance");
         return;
       }
@@ -204,10 +228,11 @@ export default function Home() {
       (_event, session) => {
         if (!active) return;
         if (!session?.user) {
+          setIsLoggedIn(false);
           setIsAdminLoggedIn(false);
           return;
         }
-        verifyAdminSession(session.user.id);
+        resolveSessionRole(session.user.id, maintenanceMode);
       }
     );
 
@@ -215,7 +240,7 @@ export default function Home() {
       active = false;
       authListener.subscription.unsubscribe();
     };
-  }, []);
+  }, [maintenanceMode]);
 
   useEffect(() => {
     (async () => {
@@ -298,8 +323,22 @@ export default function Home() {
     setAuthLoading(true);
     setAuthMsg("");
     try {
+      const latestSettings = await fetchSiteSettings();
+      const isMaint = Boolean(latestSettings.maintenanceMode);
+      setMaintenanceMode(isMaint);
+
       if (authModal === "register") {
-        setAuthMsg(MAINTENANCE_MSG);
+        if (isMaint) {
+          setAuthMsg(MAINTENANCE_MSG);
+          return;
+        }
+        const { error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { name: fullName } },
+        });
+        if (error) throw error;
+        setAuthMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
         return;
       }
 
@@ -310,14 +349,17 @@ export default function Home() {
       if (error) throw error;
 
       const userId = data.user?.id;
-      const { data: u, error: roleErr } = await supabase
+      const { data: u } = await supabase
         .from("users")
         .select("role")
         .eq("id", userId || "")
         .maybeSingle();
 
-      if (roleErr || u?.role !== "admin") {
+      const role = u?.role || "user";
+
+      if (isMaint && role !== "admin") {
         await supabase.auth.signOut();
+        setIsLoggedIn(false);
         setIsAdminLoggedIn(false);
         setAuthMsg(MAINTENANCE_MSG);
         return;
@@ -331,8 +373,10 @@ export default function Home() {
       try {
         window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
       } catch {}
-      setIsAdminLoggedIn(true);
-      setAuthMsg("✅ অ্যাডমিন লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+
+      setIsLoggedIn(true);
+      setIsAdminLoggedIn(role === "admin");
+      setAuthMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
       setTimeout(() => {
         window.location.replace("/dashboard");
       }, 450);
@@ -474,12 +518,12 @@ export default function Home() {
               </button>
             )}
 
-            {isAdminLoggedIn ? (
+            {isLoggedIn ? (
               <a
                 href="/dashboard"
                 className="ml-1.5 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
               >
-                ড্যাশবোর্ড →
+                {isAdminLoggedIn ? "ড্যাশবোর্ড →" : "প্যানেল →"}
               </a>
             ) : (
               <button
@@ -489,7 +533,7 @@ export default function Home() {
                 }}
                 className="ml-1.5 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
               >
-                অ্যাডমিন লগইন
+                লগইন / রেজিস্টার
               </button>
             )}
             <a
@@ -512,7 +556,7 @@ export default function Home() {
                 <span>নোটিশ</span>
               </button>
             )}
-            {isAdminLoggedIn ? (
+            {isLoggedIn ? (
               <a
                 href="/dashboard"
                 className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
@@ -595,7 +639,7 @@ export default function Home() {
               </button>
             )}
             <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
-              {isAdminLoggedIn ? (
+              {isLoggedIn ? (
                 <a
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
@@ -608,11 +652,11 @@ export default function Home() {
                   onClick={() => {
                     setMenuOpen(false);
                     setAuthMsg("");
-                    setAuthModal("login");
+                    setAuthModal("register");
                   }}
                   className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
                 >
-                  অ্যাডমিন লগইন
+                  নতুন রেজিস্ট্রেশন
                 </button>
               )}
               <a
@@ -627,10 +671,10 @@ export default function Home() {
         )}
       </header>
 
-      {/* ================= AUTH MODAL (ADMIN ONLY) ================= */}
+      {/* ================= AUTH MODAL ================= */}
       {authModal && (
         <div
-          className="fixed inset-0 z-[999] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
+          className="fixed inset-0 z-[100] bg-[#02060E]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-5"
           onClick={() => {
             setAuthModal(null);
             setAuthMsg("");
@@ -664,19 +708,21 @@ export default function Home() {
               <div className="relative z-10 space-y-3">
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-amber-400/10 border border-amber-300/25 px-2.5 py-1 rounded-full">
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-300" />
-                  শুধুমাত্র অ্যাডমিন
+                  {maintenanceMode ? "মেইনটেন্যান্স সক্রিয়" : "অফিসিয়াল অ্যাক্সেস"}
                 </span>
                 <h4 className="text-xl font-black text-white leading-snug">
-                  অ্যাডমিন কন্ট্রোল প্যানেল গেটওয়ে
+                  ভোটার তথ্য ও মাঠপর্যায়ের সমন্বয়
                 </h4>
                 <p className="text-xs text-slate-300/90 leading-relaxed">
-                  নিরাপত্তার স্বার্থে অ্যাডমিন ছাড়া অন্য কোনো অ্যাকাউন্ট থেকে লগইন অনুমোদিত নয়।
+                  {maintenanceMode
+                    ? "মেইনটেন্যান্স চলাকালীন শুধুমাত্র অ্যাডমিন প্রবেশ করতে পারবেন।"
+                    : "অনুমোদিত সদস্য, ম্যানেজার ও প্রশাসনের জন্য নিরাপদ গেটওয়ে।"}
                 </p>
               </div>
 
               <div className="relative z-10 pt-4 border-t border-white/10 flex items-center justify-between text-[10px] text-slate-400">
                 <span>বনভেটি • খরনা ইউনিয়ন</span>
-                <span className="text-emerald-300 font-semibold">Admin Only</span>
+                <span className="text-emerald-300 font-semibold">SSL সুরক্ষিত</span>
               </div>
             </div>
 
@@ -698,7 +744,9 @@ export default function Home() {
                 <BrandMark />
                 <div>
                   <p className="text-xs font-extrabold text-white">বনভেটি পোর্টাল</p>
-                  <p className="text-[10px] text-emerald-300">শুধুমাত্র অ্যাডমিন লগইন</p>
+                  <p className="text-[10px] text-emerald-300">
+                    খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
+                  </p>
                 </div>
               </div>
 
@@ -715,13 +763,13 @@ export default function Home() {
                       : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  অ্যাডমিন সাইন ইন
+                  সাইন ইন
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setAuthModal("register");
-                    setAuthMsg(MAINTENANCE_MSG);
+                    setAuthMsg("");
                   }}
                   className={`px-4 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
                     authModal === "register"
@@ -729,17 +777,17 @@ export default function Home() {
                       : "text-slate-300 hover:text-white"
                   }`}
                 >
-                  রেজিস্টার (বন্ধ)
+                  রেজিস্টার
                 </button>
               </div>
 
               <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                {authModal === "login" ? "অ্যাডমিন লগইন" : "রেজিস্ট্রেশন নিষিদ্ধ"}
+                {authModal === "login" ? "স্বাগতম আবারও" : "নতুন সদস্য অ্যাকাউন্ট"}
               </h3>
               <p className="text-xs text-slate-400 mt-1 mb-5">
                 {authModal === "login"
-                  ? "ড্যাশবোর্ডে প্রবেশ করতে অ্যাডমিন ইমেইল ও পাসওয়ার্ড দিন।"
-                  : MAINTENANCE_MSG}
+                  ? "ড্যাশবোর্ডে প্রবেশ করতে আপনার ইমেইল ও পাসওয়ার্ড দিন।"
+                  : "তথ্য যাচাইয়ের পর আপনার রোল ও এলাকার অ্যাক্সেস সক্রিয় হবে।"}
               </p>
 
               <form onSubmit={handleAuth} className="space-y-3.5">
@@ -749,17 +797,18 @@ export default function Home() {
                       পুরো নাম
                     </label>
                     <input
+                      required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
-                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
-                      placeholder="রেজিস্ট্রেশন বন্ধ"
+                      className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
+                      placeholder="যেমন: মো. রাকিব হাসান"
                     />
                   </div>
                 )}
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">
-                    অ্যাডমিন ইমেইল
+                    ইমেইল ঠিকানা
                   </label>
                   <input
                     required
@@ -768,7 +817,7 @@ export default function Home() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="w-full bg-white/[0.04] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20 transition"
-                    placeholder="admin@domain.com"
+                    placeholder="name@domain.com"
                   />
                 </div>
 
@@ -811,7 +860,7 @@ export default function Home() {
                       />
                       <span>লগইন মনে রাখুন</span>
                     </label>
-                    <span className="text-amber-300/90 font-semibold">রোল: Admin Only</span>
+                    <span className="text-slate-500">রোল: Admin / Manager / User</span>
                   </div>
                 )}
 
@@ -820,7 +869,7 @@ export default function Home() {
                     className={`text-xs rounded-xl px-3.5 py-2.5 border ${
                       authMsg.startsWith("✅")
                         ? "bg-emerald-500/10 border-emerald-400/30 text-emerald-200"
-                        : "bg-amber-500/15 border-amber-400/40 text-amber-200 font-semibold"
+                        : "bg-rose-500/10 border-rose-400/30 text-rose-200"
                     }`}
                   >
                     {authMsg}
@@ -836,7 +885,7 @@ export default function Home() {
                     ? "যাচাই করা হচ্ছে..."
                     : authModal === "login"
                     ? "ড্যাশবোর্ডে প্রবেশ করুন →"
-                    : "রেজিস্ট্রেশন বন্ধ"}
+                    : "অ্যাকাউন্ট তৈরি করুন →"}
                 </button>
               </form>
             </div>
@@ -1447,7 +1496,7 @@ export default function Home() {
           </div>
           <div>
             <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
-            {isAdminLoggedIn ? (
+            {isLoggedIn ? (
               <a
                 href="/dashboard"
                 className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
@@ -1455,15 +1504,26 @@ export default function Home() {
                 ড্যাশবোর্ডে যান →
               </a>
             ) : (
-              <button
-                onClick={() => {
-                  setAuthMsg("");
-                  setAuthModal("login");
-                }}
-                className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
-              >
-                অ্যাডমিন লগইন →
-              </button>
+              <>
+                <button
+                  onClick={() => {
+                    setAuthMsg("");
+                    setAuthModal("login");
+                  }}
+                  className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
+                >
+                  লগইন করুন →
+                </button>
+                <button
+                  onClick={() => {
+                    setAuthMsg("");
+                    setAuthModal("register");
+                  }}
+                  className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
+                >
+                  রেজিস্ট্রেশন করুন →
+                </button>
+              </>
             )}
           </div>
         </div>
