@@ -6,7 +6,8 @@ ALTER TABLE public.opinions
   ADD COLUMN IF NOT EXISTS assigned_to uuid REFERENCES public.users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS admin_reply text,
   ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES public.users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_opinions_tracking_code
   ON public.opinions(tracking_code)
