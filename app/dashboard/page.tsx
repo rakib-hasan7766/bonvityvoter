@@ -25,6 +25,7 @@ import {
 } from "@/lib/site-settings";
 import {
   DashboardTabKey,
+  canChangeUserRole,
   canDeleteOpinions,
   canManageAreas,
   canManageNotice,
@@ -1330,6 +1331,32 @@ export default function DashboardPage() {
 
   async function updateUserRole(userId: string, newRole: string) {
     if (!isAdmin) return;
+    const targetUser = allUsers.find((u) => u.id === userId);
+    if (!targetUser) return;
+
+    if (!canChangeUserRole(role, targetUser.role, newRole)) {
+      showAlert(
+        "আপনার রোলে এই ইউজারের রোল পরিবর্তন করার অনুমতি নেই।",
+        "warning",
+        "অনুমতি নেই"
+      );
+      return;
+    }
+
+    if (targetUser.role === "super_admin" && newRole !== "super_admin") {
+      const otherSuperAdmins = allUsers.filter(
+        (u) => u.role === "super_admin" && u.id !== userId
+      );
+      if (otherSuperAdmins.length === 0) {
+        showAlert(
+          "শেষ সুপার অ্যাডমিনকে সরানো যাবে না।",
+          "warning",
+          "অনুমতি নেই"
+        );
+        return;
+      }
+    }
+
     const { data, error } = await supabase
       .from("users")
       .update({ role: newRole })
@@ -1615,7 +1642,7 @@ export default function DashboardPage() {
     },
     {
       k: "users",
-      label: isSuperAdmin ? "এলাকা" : "ইউজার ও এলাকা",
+      label: "ইউজার ও এলাকা",
       badge: 0,
       show: isAdmin,
     },
@@ -1878,6 +1905,7 @@ export default function DashboardPage() {
 
         {tab === "users" && isAdmin && (
           <UsersTab
+            currentUserRole={role}
             canManageUsers={canManageUsers(role)}
             canManageAreas={canManageAreas(role)}
             activeAreaName={activeAreaName}

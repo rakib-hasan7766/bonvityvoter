@@ -11,6 +11,13 @@ export type DashboardTabKey =
   | "settings"
   | "users";
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  user: "ইউজার",
+  manager: "ম্যানেজার",
+  admin: "অ্যাডমিন",
+  super_admin: "সুপার অ্যাডমিন",
+};
+
 export function normalizeRole(role?: string | null): UserRole {
   if (
     role === "super_admin" ||
@@ -80,39 +87,58 @@ export function canRequestVoterDelete(role?: string | null): boolean {
   return isManagerRole(role);
 }
 
-// Phase 0: preserves existing behavior; Phase 1 will grant super_admin full access.
 export function canManageSettings(role?: string | null): boolean {
-  return isAdminRole(role) && !isSuperAdminRole(role);
+  return isAdminRole(role);
 }
 
 export function canManageUsers(role?: string | null): boolean {
-  return isAdminRole(role) && !isSuperAdminRole(role);
+  return isAdminRole(role);
 }
 
 export function canManageAreas(role?: string | null): boolean {
-  return isAdminRole(role) && !isSuperAdminRole(role);
+  return isAdminRole(role);
 }
 
 export function canWipeAllData(role?: string | null): boolean {
-  return isAdminRole(role) && !isSuperAdminRole(role);
+  return isSuperAdminRole(role);
+}
+
+export function getAssignableRoles(actorRole?: string | null): UserRole[] {
+  const actor = normalizeRole(actorRole);
+  if (actor === "super_admin") {
+    return ["user", "manager", "admin", "super_admin"];
+  }
+  if (actor === "admin") {
+    return ["user", "manager"];
+  }
+  return [];
+}
+
+export function canEditTargetUserRole(
+  actorRole?: string | null,
+  targetCurrentRole?: string | null
+): boolean {
+  const actor = normalizeRole(actorRole);
+  const target = normalizeRole(targetCurrentRole);
+  if (actor === "super_admin") return true;
+  if (actor === "admin") return target === "user" || target === "manager";
+  return false;
+}
+
+export function canChangeUserRole(
+  actorRole?: string | null,
+  targetCurrentRole?: string | null,
+  targetNewRole?: string | null
+): boolean {
+  if (!canEditTargetUserRole(actorRole, targetCurrentRole)) return false;
+  const next = normalizeRole(targetNewRole);
+  return getAssignableRoles(actorRole).includes(next);
 }
 
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
   if (r === "user") return ["search"];
   if (r === "manager") return ["search", "stats", "opinions"];
-  if (r === "super_admin") {
-    return [
-      "search",
-      "stats",
-      "opinions",
-      "requests",
-      "notice",
-      "upload",
-      "print",
-      "users",
-    ];
-  }
   return [
     "search",
     "stats",
