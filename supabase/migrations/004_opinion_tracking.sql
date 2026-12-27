@@ -266,3 +266,21 @@ AS $$
     AND deleted_at IS NULL
   ORDER BY created_at DESC;
 $$;
+
+-- 9. Ensure helper + explicit RPC grants and reload PostgREST schema cache
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM public.users WHERE id = auth.uid();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.submit_opinion(text, text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.lookup_opinion_status(text, text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.update_opinion_tracking(uuid, text, uuid, boolean, text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_opinions() TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
