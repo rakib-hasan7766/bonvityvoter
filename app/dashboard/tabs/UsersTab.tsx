@@ -373,26 +373,32 @@ export function UsersTab({
                         </div>
                       </div>
                     )}
-                    {u.role === "manager" && (
-                      <div className="flex flex-wrap gap-1.5 border-t pt-2">
-                        {areas.map((a) => {
-                          const active = managerAreas.some(
-                            (m) => m.manager_id === u.id && m.area_id === a.id
-                          );
-                          return (
-                            <button
-                              key={a.id}
-                              onClick={() => onToggleManagerArea(u.id, a.id)}
-                              className={`text-[11px] px-2 py-1 rounded-md border ${
-                                active
-                                  ? "bg-blue-600 text-white border-blue-600"
-                                  : "bg-slate-50"
-                              }`}
-                            >
-                              {a.name}
-                            </button>
-                          );
-                        })}
+                    {(u.role === "manager" || u.role === "volunteer") && (
+                      <div className="border-t pt-2 space-y-1.5">
+                        <p className="text-[10px] font-bold text-slate-500">
+                          দায়িত্বপ্রাপ্ত এলাকা:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {areas.map((a) => {
+                            const active = managerAreas.some(
+                              (m) => m.manager_id === u.id && m.area_id === a.id
+                            );
+                            return (
+                              <button
+                                key={a.id}
+                                type="button"
+                                onClick={() => onToggleManagerArea(u.id, a.id)}
+                                className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border cursor-pointer transition ${
+                                  active
+                                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                                    : "bg-slate-50 hover:bg-blue-50 text-slate-700 border-blue-100"
+                                }`}
+                              >
+                                {active ? `✓ ${a.name}` : a.name}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     )}
                     {canSuspend && (
