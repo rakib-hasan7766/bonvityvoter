@@ -71,8 +71,11 @@ export function PushNotificationGate() {
   return (
     <div className="fixed inset-0 z-[120] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4 text-slate-900">
-        <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl mx-auto">
-          🔔
+        <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 mx-auto">
+          <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+            <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+          </svg>
         </div>
         <div className="text-center space-y-1.5">
           <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-200">
@@ -93,7 +96,7 @@ export function PushNotificationGate() {
               ব্রাউজারে নোটিফিকেশন ব্লক করা আছে!
             </p>
             <p className="leading-relaxed">
-              ১. ব্রাউজারের অ্যাড্রেস বারের <strong>🔒 / সেটিংস</strong> আইকনে ট্যাপ করুন।
+              ১. ব্রাউজারের অ্যাড্রেস বারের <strong>লক / সেটিংস</strong> আইকনে ট্যাপ করুন।
               <br />
               ২. <strong>Permissions → Notifications</strong> থেকে{" "}
               <strong>Allow</strong> নির্বাচন করুন।
@@ -113,9 +116,13 @@ export function PushNotificationGate() {
             type="button"
             disabled={busy}
             onClick={handleEnable}
-            className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-extrabold text-sm shadow-sm cursor-pointer transition"
+            className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-extrabold text-sm shadow-sm cursor-pointer transition inline-flex items-center justify-center gap-2"
           >
-            {busy ? "চালু হচ্ছে..." : "🔔 নোটিফিকেশন অনুমতি দিন"}
+            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>{busy ? "চালু হচ্ছে..." : "নোটিফিকেশন অনুমতি দিন"}</span>
           </button>
         )}
 

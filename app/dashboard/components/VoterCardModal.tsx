@@ -135,8 +135,12 @@ export function VoterCardModal({
             <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="text-xs text-amber-950">
-                  <p className="font-extrabold">
-                    ⚠️ PDF থেকে কিছু তথ্য অস্পষ্ট / পড়া যায়নি:
+                  <p className="font-extrabold flex items-center gap-1.5">
+                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0 text-amber-700" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                      <path d="M12 9v4M12 17h.01" />
+                    </svg>
+                    <span>PDF থেকে কিছু তথ্য অস্পষ্ট / পড়া যায়নি:</span>
                   </p>
                   <p className="text-[11px] text-amber-800 mt-0.5 font-semibold">
                     অস্পষ্ট ঘর:{" "}
@@ -156,9 +160,12 @@ export function VoterCardModal({
                         }
                         setCorrOpen(true);
                       }}
-                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold cursor-pointer hover:bg-blue-700"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold cursor-pointer hover:bg-blue-700"
                     >
-                      ✏️ এডিট
+                      <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                      এডিট
                     </button>
                     <button
                       type="button"

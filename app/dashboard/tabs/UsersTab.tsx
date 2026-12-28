@@ -412,9 +412,17 @@ export function UsersTab({
                               : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
                           }`}
                         >
-                          {u.is_suspended
-                            ? "✓ সাসপেন্ড তুলে চালু করুন"
-                            : "🚫 ব্লক / সাসপেন্ড করুন"}
+                          {u.is_suspended ? (
+                            "✓ সাসপেন্ড তুলে চালু করুন"
+                          ) : (
+                            <span className="inline-flex items-center justify-center gap-1.5">
+                              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="m4.9 4.9 14.2 14.2" />
+                              </svg>
+                              ব্লক / সাসপেন্ড করুন
+                            </span>
+                          )}
                         </button>
                       </div>
                     )}

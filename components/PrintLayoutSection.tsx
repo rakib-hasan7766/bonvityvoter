@@ -383,24 +383,35 @@ export default function PrintLayoutSection({
             <button
               type="button"
               onClick={() => setLayout((p) => ({ ...p, designerMode: "freeform" }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                 mode === "freeform"
                   ? "bg-blue-600 text-white shadow-xs"
                   : "text-blue-800 hover:bg-blue-100/70"
               }`}
             >
-              🎨 ফটোশপ ফ্রিফর্ম
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+                <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+                <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+                <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+                <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.26-.29-.44-.69-.44-1.13a1.65 1.65 0 0 1 1.65-1.65H16c3.31 0 6-2.69 6-6 0-4.96-4.49-8.4-10-8.4Z" />
+              </svg>
+              <span>ফটোশপ ফ্রিফর্ম</span>
             </button>
             <button
               type="button"
               onClick={() => setLayout((p) => ({ ...p, designerMode: "structured" }))}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                 mode === "structured"
                   ? "bg-blue-600 text-white shadow-xs"
                   : "text-blue-800 hover:bg-blue-100/70"
               }`}
             >
-              📋 ক্লাসিক টেমপ্লেট
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="8" y="2" width="8" height="4" rx="1" />
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+              </svg>
+              <span>ক্লাসিক টেমপ্লেট</span>
             </button>
           </div>
 
@@ -420,13 +431,16 @@ export default function PrintLayoutSection({
               <button
                 type="button"
                 onClick={() => setSnapGrid((v) => !v)}
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
                   snapGrid
                     ? "bg-blue-50 border-blue-200 text-blue-700"
                     : "bg-slate-50 border-slate-200 text-slate-600"
                 }`}
               >
-                🧲 Snap {snapGrid ? "ON" : "OFF"}
+                <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15" />
+                </svg>
+                <span>Snap {snapGrid ? "ON" : "OFF"}</span>
               </button>
               <button
                 type="button"
@@ -454,9 +468,13 @@ export default function PrintLayoutSection({
                   setPreviewSize(sz);
                   printVoterSlip(sampleVoter, sz, layout);
                 }}
-                className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer transition"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer transition"
               >
-                🖨️ {sz}
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 9V4h12v5M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="6" />
+                </svg>
+                <span>{sz}</span>
               </button>
             ))}
           </div>
@@ -576,9 +594,19 @@ export default function PrintLayoutSection({
                               )
                             );
                           }}
-                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] cursor-pointer"
+                          className="px-1.5 py-1 rounded bg-white border border-slate-200 text-slate-600 cursor-pointer"
                         >
-                          {l.locked ? "🔒" : "🔓"}
+                          {l.locked ? (
+                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="4" y="11" width="16" height="10" rx="2" />
+                              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                          ) : (
+                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <rect x="4" y="11" width="16" height="10" rx="2" />
+                              <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
+                            </svg>
+                          )}
                         </button>
                         <button
                           type="button"
@@ -591,13 +619,20 @@ export default function PrintLayoutSection({
                               )
                             );
                           }}
-                          className={`px-1 py-0.5 rounded border text-[10px] cursor-pointer ${
+                          className={`px-1.5 py-1 rounded border text-[10px] cursor-pointer ${
                             l.visible
                               ? "bg-white border-blue-200 text-blue-700"
                               : "bg-slate-100 border-slate-200 text-slate-400"
                           }`}
                         >
-                          {l.visible ? "👁" : "—"}
+                          {l.visible ? (
+                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                              <circle cx="12" cy="12" r="3" />
+                            </svg>
+                          ) : (
+                            "—"
+                          )}
                         </button>
                       </div>
                     </div>
@@ -768,24 +803,33 @@ export default function PrintLayoutSection({
               <button
                 type="button"
                 onClick={() => setRightTab("layer")}
-                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
                   rightTab === "layer"
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600"
                 }`}
               >
-                🎛️ লেয়ার প্রোপার্টি
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
+                </svg>
+                <span>লেয়ার প্রোপার্টি</span>
               </button>
               <button
                 type="button"
                 onClick={() => setRightTab("global")}
-                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
                   rightTab === "global"
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600"
                 }`}
               >
-                ⚙️ গ্লোবাল ও ফিল্ড
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74 0-1.25.4-1.51 1z" />
+                </svg>
+                <span>গ্লোবাল ও ফিল্ড</span>
               </button>
             </div>
 
