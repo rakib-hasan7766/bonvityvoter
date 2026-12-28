@@ -114,9 +114,19 @@ export default function AdminLoginModal({
       const userId = data.user?.id;
       const { data: u } = await supabase
         .from("users")
-        .select("role")
+        .select("role, is_suspended, suspended_reason")
         .eq("id", userId || "")
         .maybeSingle();
+
+      if (u?.is_suspended) {
+        await supabase.auth.signOut();
+        setMsg(
+          `❌ আপনার অ্যাকাউন্টটি সাসপেন্ড/ব্লক করা হয়েছে।${
+            u.suspended_reason ? ` কারণ: ${u.suspended_reason}` : ""
+          }`
+        );
+        return;
+      }
 
       const role = u?.role || "user";
       const isAdmin = role === "admin" || role === "super_admin";

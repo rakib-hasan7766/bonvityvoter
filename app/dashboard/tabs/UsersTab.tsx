@@ -13,6 +13,7 @@ import {
 import { toBn } from "@/lib/voter-utils";
 
 export function UsersTab({
+  currentUserId,
   currentUserRole,
   canManageUsers,
   canManageAreas,
@@ -41,7 +42,9 @@ export function UsersTab({
   onToggleManagerArea,
   onApproveDob,
   onRejectDob,
+  onToggleUserSuspend,
 }: {
+  currentUserId: string;
   currentUserRole: UserRole;
   canManageUsers: boolean;
   canManageAreas: boolean;
@@ -79,6 +82,7 @@ export function UsersTab({
   onToggleManagerArea: (managerId: string, areaId: string) => void;
   onApproveDob: (userId: string) => void;
   onRejectDob: (userId: string) => void;
+  onToggleUserSuspend: (user: UserProfile) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -238,19 +242,38 @@ export function UsersTab({
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {filteredUsers.map((u) => {
                 const act = userActivities[u.id];
+                const canSuspend =
+                  u.id !== currentUserId &&
+                  canEditTargetUserRole(currentUserRole, u.role);
                 return (
                   <div
                     key={u.id}
-                    className="bg-white border rounded-xl p-3 space-y-2.5"
+                    className={`bg-white border rounded-xl p-3 space-y-2.5 ${
+                      u.is_suspended
+                        ? "border-rose-300 bg-rose-50/30"
+                        : "border-slate-200"
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold truncate">
-                          {u.name || "নামহীন"}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <p className="text-sm font-semibold truncate">
+                            {u.name || "নামহীন"}
+                          </p>
+                          {u.is_suspended && (
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">
+                              সাসপেন্ডেড
+                            </span>
+                          )}
+                        </div>
                         <p className="text-[11px] text-slate-500 truncate">
                           {u.email}
                         </p>
+                        {u.is_suspended && u.suspended_reason && (
+                          <p className="text-[10px] text-rose-600 mt-0.5 truncate">
+                            কারণ: {u.suspended_reason}
+                          </p>
+                        )}
                       </div>
                       <div className="w-36 shrink-0">
                         {canEditTargetUserRole(currentUserRole, u.role) ? (
@@ -276,52 +299,68 @@ export function UsersTab({
                       <div className="flex gap-2">
                         <button
                           onClick={() => onApproveDob(u.id)}
-                          className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs"
+                          className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs cursor-pointer"
                         >
                           DOB অনুমোদন
                         </button>
                         <button
                           onClick={() => onRejectDob(u.id)}
-                          className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs"
+                          className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs cursor-pointer"
                         >
                           প্রত্যাখ্যান
                         </button>
                       </div>
                     )}
-                    {u.role === "user" && (
+                    {(u.role === "user" || u.role === "volunteer") && (
                       <div className="space-y-2 border-t pt-2">
-                        <div className="flex justify-between text-[11px]">
+                        <div className="flex justify-between items-center text-[11px]">
                           <span>
-                            আজ: {toBn(act?.search_count || 0)} সার্চ •{" "}
-                            {toBn(act?.card_open_count || 0)} কার্ড
+                            আজ:{" "}
+                            {u.role === "volunteer"
+                              ? "সার্চ আনলিমিটেড"
+                              : `${toBn(act?.search_count || 0)} সার্চ`}{" "}
+                            • {toBn(act?.card_open_count || 0)} কার্ড
                           </span>
                           <button
+                            type="button"
                             onClick={() =>
                               onResetUserActivity(u.id, u.name || u.email || "")
                             }
-                            className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-0.5 rounded"
+                            className="text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 px-2 py-0.5 rounded cursor-pointer"
                           >
                             রিসেট
                           </button>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
+                          {u.role === "user" ? (
+                            <input
+                              type="number"
+                              min={0}
+                              defaultValue={u.daily_search_limit ?? 5}
+                              onBlur={(e) =>
+                                onUpdateUserLimit(
+                                  u.id,
+                                  "daily_search_limit",
+                                  parseInt(e.target.value, 10)
+                                )
+                              }
+                              className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text"
+                            />
+                          ) : (
+                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-emerald-800 flex items-center justify-center">
+                              সার্চ আনলিমিটেড
+                            </div>
+                          )}
                           <input
                             type="number"
                             min={0}
-                            defaultValue={u.daily_search_limit ?? 5}
-                            onBlur={(e) =>
-                              onUpdateUserLimit(
-                                u.id,
-                                "daily_search_limit",
-                                parseInt(e.target.value, 10)
-                              )
+                            defaultValue={
+                              u.role === "volunteer"
+                                ? u.daily_card_limit && u.daily_card_limit !== 20
+                                  ? u.daily_card_limit
+                                  : 30
+                                : u.daily_card_limit ?? 20
                             }
-                            className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            defaultValue={u.daily_card_limit ?? 20}
                             onBlur={(e) =>
                               onUpdateUserLimit(
                                 u.id,
@@ -354,6 +393,23 @@ export function UsersTab({
                             </button>
                           );
                         })}
+                      </div>
+                    )}
+                    {canSuspend && (
+                      <div className="border-t pt-2">
+                        <button
+                          type="button"
+                          onClick={() => onToggleUserSuspend(u)}
+                          className={`w-full py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                            u.is_suspended
+                              ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300"
+                              : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
+                          }`}
+                        >
+                          {u.is_suspended
+                            ? "✓ সাসপেন্ড তুলে চালু করুন"
+                            : "🚫 ব্লক / সাসপেন্ড করুন"}
+                        </button>
                       </div>
                     )}
                   </div>

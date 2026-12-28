@@ -75,6 +75,9 @@ export interface UserProfile {
   dob_request_pending?: boolean;
   daily_search_limit?: number | null;
   daily_card_limit?: number | null;
+  is_suspended?: boolean;
+  suspended_reason?: string | null;
+  suspended_at?: string | null;
   created_at?: string;
 }
 

@@ -575,7 +575,7 @@ export default function DashboardPage() {
       supabase
         .from("users")
         .select(
-          "id,name,email,role,can_view_dob,dob_request_pending,daily_search_limit,daily_card_limit,created_at"
+          "id,name,email,role,can_view_dob,dob_request_pending,daily_search_limit,daily_card_limit,is_suspended,suspended_reason,created_at"
         )
         .order("created_at", { ascending: false }),
       supabase.from("manager_areas").select("*"),
@@ -715,6 +715,11 @@ export default function DashboardPage() {
         .eq("id", uid)
         .single();
       if (!active) return;
+      if (p?.is_suspended) {
+        await supabase.auth.signOut();
+        window.location.replace("/?login=1");
+        return;
+      }
       if (!isAdminRole(p?.role)) {
         const settings = await fetchSiteSettings();
         if (!active) return;
@@ -1812,6 +1817,49 @@ export default function DashboardPage() {
     );
   }
 
+  function toggleUserSuspend(target: UserProfile) {
+    if (!isAdmin) return;
+    const label = target.name || target.email || "ইউজার";
+    if (target.is_suspended) {
+      showConfirm(
+        `"${label}" এর সাসপেনশন তুলে অ্যাকাউন্ট চালু করবেন?`,
+        async () => {
+          const { error } = await supabase.rpc("toggle_user_suspend", {
+            p_user_id: target.id,
+            p_suspend: false,
+            p_reason: null,
+          });
+          if (error) {
+            showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+            return;
+          }
+          await loadAdminData();
+          showToast("অ্যাকাউন্ট পুনরায় চালু হয়েছে ✓");
+        },
+        "info"
+      );
+      return;
+    }
+
+    showPrompt(
+      `"${label}" কে ব্লক/সাসপেন্ড করার কারণ লিখুন (ঐচ্ছিক):`,
+      async (reason) => {
+        const { error } = await supabase.rpc("toggle_user_suspend", {
+          p_user_id: target.id,
+          p_suspend: true,
+          p_reason: reason.trim() || null,
+        });
+        if (error) {
+          showAlert("সাসপেন্ড ব্যর্থ: " + error.message, "error");
+          return;
+        }
+        await loadAdminData();
+        showToast("অ্যাকাউন্ট সাসপেন্ড করা হয়েছে ✓");
+      },
+      ""
+    );
+  }
+
   async function toggleManagerArea(managerId: string, areaId: string) {
     if (!isAdmin) return;
     const ex = managerAreas.find(
@@ -2699,6 +2747,7 @@ export default function DashboardPage() {
 
         {tab === "users" && isAdmin && (
           <UsersTab
+            currentUserId={profile.id}
             currentUserRole={role}
             canManageUsers={canManageUsers(role)}
             canManageAreas={canManageAreas(role)}
@@ -2727,6 +2776,7 @@ export default function DashboardPage() {
             onToggleManagerArea={toggleManagerArea}
             onApproveDob={approveDob}
             onRejectDob={rejectDob}
+            onToggleUserSuspend={toggleUserSuspend}
           />
         )}
       </main>
