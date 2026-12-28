@@ -69,13 +69,13 @@ export function PushNotificationGate() {
   };
 
   return (
-    <div className="fixed inset-0 z-[120] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[120] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4">
       <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4 text-slate-900">
-        <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-2xl mx-auto">
+        <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-2xl mx-auto">
           🔔
         </div>
         <div className="text-center space-y-1.5">
-          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-200">
             বাধ্যতামূলক অনুমতি
           </span>
           <h2 className="text-lg font-black text-slate-900">
@@ -113,14 +113,14 @@ export function PushNotificationGate() {
             type="button"
             disabled={busy}
             onClick={handleEnable}
-            className="w-full py-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-extrabold text-sm shadow-sm cursor-pointer transition"
+            className="w-full py-3 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-extrabold text-sm shadow-sm cursor-pointer transition"
           >
             {busy ? "চালু হচ্ছে..." : "🔔 নোটিফিকেশন অনুমতি দিন"}
           </button>
         )}
 
         {errorMsg && (
-          <div className="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-xl p-3 text-center space-y-2">
+          <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl p-3 text-center space-y-2">
             <p>{errorMsg}</p>
             {permission === "granted" && (
               <button
@@ -214,14 +214,14 @@ export function PushTestButton() {
           setTimeout(() => setLabel("📲 পুশ"), 3500);
         }}
         title="পুশ নোটিফিকেশন টেস্ট করুন"
-        className="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
+        className="text-[11px] font-semibold bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
       >
         <span>{label}</span>
       </button>
 
       {popup && (
         <div
-          className="fixed inset-0 z-[130] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[130] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPopup(null)}
         >
           <div
@@ -231,9 +231,9 @@ export function PushTestButton() {
             <div
               className={`px-5 py-4 flex items-center gap-3 text-white ${
                 popup.type === "success"
-                  ? "bg-emerald-700"
+                  ? "bg-blue-700"
                   : popup.type === "warning"
-                  ? "bg-amber-600"
+                  ? "bg-sky-600"
                   : "bg-rose-600"
               }`}
             >
@@ -253,7 +253,7 @@ export function PushTestButton() {
               <button
                 type="button"
                 onClick={() => setPopup(null)}
-                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
               >
                 ঠিক আছে
               </button>

@@ -34,7 +34,7 @@ export function VolunteerModal({
 
   return (
     <div
-      className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[110] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -43,7 +43,7 @@ export function VolunteerModal({
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-amber-700 font-bold text-[11px] tracking-widest uppercase">
+            <span className="text-sky-700 font-bold text-[11px] tracking-widest uppercase">
               টিমে যোগ দিন
             </span>
             <h3 className="text-lg font-black text-slate-900 mt-0.5">
@@ -140,14 +140,14 @@ export function VolunteerModal({
               value={volName}
               onChange={(e) => setVolName(e.target.value)}
               placeholder="আপনার নাম"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
             />
             <input
               required
               value={volPhone}
               onChange={(e) => setVolPhone(e.target.value)}
               placeholder="মোবাইল নম্বর"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
             />
             <CustomSelect
               title="এলাকা নির্বাচন করুন"
@@ -163,26 +163,26 @@ export function VolunteerModal({
               value={volWard}
               onChange={(e) => setVolWard(e.target.value)}
               placeholder="পাড়া (ঐচ্ছিক)"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
             />
             <input
               value={volMsg}
               onChange={(e) => setVolMsg(e.target.value)}
               placeholder="কীভাবে সাহায্য করতে চান (ঐচ্ছিক)"
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
             />
             <button
               type="submit"
               disabled={sending}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer transition"
+              className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer transition"
             >
               {sending ? "তৈরি হচ্ছে..." : "আবেদন ও অ্যাকাউন্ট তৈরি করুন"}
             </button>
           </form>
         ) : (
           <div className="space-y-3">
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
-              <p className="text-xs font-bold text-emerald-800">
+            <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 space-y-2">
+              <p className="text-xs font-bold text-blue-800">
                 ✓ পাসওয়ার্ড অটো-সেভ করা হয়েছে!
               </p>
               <div className="text-xs space-y-1 text-slate-700">
@@ -194,7 +194,7 @@ export function VolunteerModal({
                 </p>
                 <p>
                   <span className="text-slate-500">পাসওয়ার্ড:</span>{" "}
-                  <strong className="text-amber-700 select-all">
+                  <strong className="text-sky-700 select-all">
                     {credentials.password}
                   </strong>
                 </p>
@@ -221,7 +221,7 @@ export function VolunteerModal({
                   onClose();
                   onOpenLogin();
                 }}
-                className="py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+                className="py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold cursor-pointer"
               >
                 এখনই লগইন করুন →
               </button>
@@ -230,7 +230,7 @@ export function VolunteerModal({
         )}
 
         {doneMsg && (
-          <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl p-2.5">
+          <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl p-2.5">
             {doneMsg}
           </p>
         )}

@@ -24,7 +24,7 @@ export function TrackOpinionModal({
 
   return (
     <div
-      className="fixed inset-0 z-[110] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[110] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
@@ -33,7 +33,7 @@ export function TrackOpinionModal({
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+            <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
               অভিযোগ ট্র্যাক করুন
             </p>
             <h3 className="text-lg font-black text-slate-900 mt-0.5">
@@ -90,18 +90,18 @@ export function TrackOpinionModal({
             value={code}
             onChange={(e) => setCode(e.target.value)}
             placeholder="ট্র্যাকিং কোড (যেমন: করিম-42)"
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
           />
           <input
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
-            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-600"
+            className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
           />
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer transition"
+            className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer transition"
           >
             {loading ? "খুঁজছে..." : "অবস্থা দেখুন"}
           </button>
@@ -114,12 +114,12 @@ export function TrackOpinionModal({
         )}
 
         {result && (
-          <div className="bg-slate-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+          <div className="bg-slate-50 border border-blue-200 rounded-2xl p-4 space-y-2">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="text-xs font-extrabold text-emerald-800 tracking-wider">
+              <span className="text-xs font-extrabold text-blue-800 tracking-wider">
                 {result.tracking_code}
               </span>
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 border border-blue-200">
                 {result.status}
               </span>
             </div>

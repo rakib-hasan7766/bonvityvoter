@@ -64,11 +64,11 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
 
   return (
     <section className="max-w-6xl mx-auto px-4 sm:px-6 py-14 reveal">
-      <div className="bg-slate-50/80 border border-slate-200 rounded-[28px] p-5 sm:p-8 lg:p-10 shadow-sm">
+      <div className="bg-blue-50/40 border border-blue-100 rounded-[28px] p-5 sm:p-8 lg:p-10 shadow-sm">
         <div className="grid lg:grid-cols-12 gap-8 items-center">
           <div className="lg:col-span-6 space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
               ইন্টারঅ্যাক্টিভ ক্যাম্পেইন ও ভিডিও প্রিভিউ
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight tracking-tight">
@@ -83,8 +83,8 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                   onClick={() => setActiveIdx(i)}
                   className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-all duration-200 cursor-pointer ${
                     activeIdx === i
-                      ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                      : "bg-white text-slate-600 border-slate-200 hover:border-emerald-300 hover:text-slate-900"
+                      ? "bg-blue-600 text-white border-blue-600 shadow-sm shadow-blue-600/20"
+                      : "bg-white text-slate-600 border-slate-200 hover:border-blue-300 hover:text-blue-700"
                   }`}
                 >
                   {s.tag}
@@ -94,10 +94,10 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
 
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3 shadow-xs transition-all duration-300">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
+                <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
                   {active.metricLabel}
                 </span>
-                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200">
                   {active.metricValue}
                 </span>
               </div>
@@ -113,7 +113,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                     key={pt}
                     className="flex items-start gap-2 text-xs text-slate-700 font-medium"
                   >
-                    <span className="mt-0.5 w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-[10px] font-bold shrink-0">
+                    <span className="mt-0.5 w-4 h-4 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[10px] font-bold shrink-0">
                       ✓
                     </span>
                     <span>{pt}</span>
@@ -128,13 +128,13 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
               <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-blue-400" />
                 </div>
                 <span className="text-[11px] font-semibold text-slate-500">
                   bonvityvoter.vercel.app
                 </span>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
                   LIVE
                 </span>
               </div>
@@ -153,7 +153,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                   onClick={() => setPreviewOpen(true)}
                   className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 cursor-pointer"
                 >
-                  <span className="w-16 h-16 rounded-full bg-white/95 text-emerald-700 shadow-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                  <span className="w-16 h-16 rounded-full bg-white/95 text-blue-700 shadow-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
                     <svg viewBox="0 0 24 24" className="w-7 h-7 ml-0.5" fill="currentColor">
                       <path d="M8 5v14l11-7z" />
                     </svg>
@@ -173,7 +173,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
 
       {previewOpen && (
         <div
-          className="fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[120] bg-blue-600/60 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPreviewOpen(false)}
         >
           <div
@@ -182,7 +182,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
           >
             <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold text-emerald-700 uppercase">
+                <p className="text-[11px] font-bold text-blue-700 uppercase">
                   {active.tag}
                 </p>
                 <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
@@ -205,7 +205,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                   className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/25 to-transparent flex flex-col justify-end p-5 text-white">
-                  <span className="inline-block w-fit text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 mb-2">
+                  <span className="inline-block w-fit text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-400 text-slate-950 mb-2">
                     {active.metricValue}
                   </span>
                   <p className="text-base sm:text-lg font-black">{active.title}</p>
@@ -220,11 +220,11 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                     onClick={() => setActiveIdx(i)}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer ${
                       activeIdx === i
-                        ? "bg-emerald-50 border-emerald-400 text-emerald-950"
-                        : "bg-white border-slate-200 text-slate-700 hover:border-emerald-200"
+                        ? "bg-blue-50 border-blue-400 text-blue-950"
+                        : "bg-white border-slate-200 text-slate-700 hover:border-blue-200"
                     }`}
                   >
-                    <p className="text-[10px] font-bold text-emerald-700">{s.tag}</p>
+                    <p className="text-[10px] font-bold text-blue-700">{s.tag}</p>
                     <p className="text-xs font-bold mt-0.5 line-clamp-2">{s.title}</p>
                   </button>
                 ))}
