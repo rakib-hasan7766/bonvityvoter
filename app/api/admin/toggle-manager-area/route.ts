@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin, verifyCallerUserId } from "@/lib/web-push-server";
+import { createClient } from "@supabase/supabase-js";
+import {
+  getSupabaseAdmin,
+  getSupabaseAdminFallback,
+  verifyCallerUserId,
+} from "@/lib/web-push-server";
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,24 +19,62 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const admin = getSupabaseAdmin();
-    if (!admin) {
+    let admin = getSupabaseAdmin();
+    let callerRole: string | null = null;
+
+    if (admin) {
+      const res1 = await admin
+        .from("users")
+        .select("role")
+        .eq("id", callerId)
+        .maybeSingle();
+      if (res1.error) {
+        const fb = getSupabaseAdminFallback();
+        if (fb) {
+          const res2 = await fb
+            .from("users")
+            .select("role")
+            .eq("id", callerId)
+            .maybeSingle();
+          if (!res2.error) {
+            admin = fb;
+            callerRole = res2.data?.role || null;
+          }
+        }
+      } else {
+        callerRole = res1.data?.role || null;
+      }
+    }
+
+    // Fallback: read caller's own role via their own JWT if service key failed
+    if (!callerRole) {
+      const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
+      if (supaUrl && anonKey && token) {
+        const userClient = createClient(supaUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+        const ownRes = await userClient
+          .from("users")
+          .select("role")
+          .eq("id", callerId)
+          .maybeSingle();
+        callerRole = ownRes.data?.role || null;
+      }
+    }
+
+    if (!callerRole || !["admin", "super_admin"].includes(callerRole)) {
       return NextResponse.json(
-        { ok: false, error: "সার্ভার কনফিগারেশন অনুপস্থিত।" },
-        { status: 500 }
+        { ok: false, error: `অনুমতি নেই (role: ${callerRole || "unknown"})।` },
+        { status: 403 }
       );
     }
 
-    const { data: callerProfile } = await admin
-      .from("users")
-      .select("role")
-      .eq("id", callerId)
-      .single();
-
-    if (!callerProfile || !["admin", "super_admin"].includes(callerProfile.role)) {
+    if (!admin) {
       return NextResponse.json(
-        { ok: false, error: "অনুমতি নেই।" },
-        { status: 403 }
+        { ok: false, error: "সার্ভার সার্ভিস কী কনফিগার করা নেই।" },
+        { status: 500 }
       );
     }
 
