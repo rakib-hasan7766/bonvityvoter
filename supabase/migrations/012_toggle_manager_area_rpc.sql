@@ -1,4 +1,24 @@
--- Migration 012: Allow admin and super_admin to toggle manager_areas via SECURITY DEFINER RPC & RLS policy.
+-- Migration 012: Allow admin and super_admin to manage manager_areas directly (RLS) AND via SECURITY DEFINER RPC.
+
+ALTER TABLE public.manager_areas ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Admins manage manager_areas" ON public.manager_areas;
+CREATE POLICY "Admins manage manager_areas"
+ON public.manager_areas
+FOR ALL
+TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = auth.uid() AND u.role IN ('admin', 'super_admin')
+  )
+)
+WITH CHECK (
+  EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = auth.uid() AND u.role IN ('admin', 'super_admin')
+  )
+);
 
 CREATE OR REPLACE FUNCTION public.toggle_manager_area(
   p_manager_id uuid,

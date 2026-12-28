@@ -97,8 +97,32 @@ export async function POST(req: NextRequest) {
       .limit(1);
 
     if (selErr) {
+      const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+      const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
+      if (supaUrl && anonKey && token) {
+        const userClient = createClient(supaUrl, anonKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+          global: { headers: { Authorization: `Bearer ${token}` } },
+        });
+        const rpcRes = await userClient.rpc("toggle_manager_area", {
+          p_manager_id: managerId,
+          p_area_id: areaId,
+        });
+        if (!rpcRes.error) {
+          return NextResponse.json({
+            ok: true,
+            assigned: Boolean((rpcRes.data as any)?.assigned),
+          });
+        }
+      }
       return NextResponse.json(
-        { ok: false, error: selErr.message },
+        {
+          ok: false,
+          error:
+            "সার্ভারে SUPABASE_SERVICE_ROLE_KEY সঠিক নয় অথবা Supabase SQL Editor-এ 012_toggle_manager_area_rpc.sql রান করা হয়নি। (" +
+            selErr.message +
+            ")",
+        },
         { status: 500 }
       );
     }
