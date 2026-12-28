@@ -143,19 +143,19 @@ export function DashboardSidebar({
   ].filter((g) => g.items.length > 0);
 
   return (
-    <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-[7rem] max-h-[calc(100vh-8rem)] bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-blue-100 bg-blue-50/50">
-        <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
+    <aside className="hidden lg:flex flex-col w-64 xl:w-72 shrink-0 sticky top-[7.75rem] max-h-[calc(100vh-8.75rem)] bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
+      <div className="px-4 py-3.5 border-b border-blue-100 bg-blue-50/50">
+        <p className="text-xs font-bold text-blue-700 uppercase tracking-wider">
           মেনু ও নেভিগেশন
         </p>
-        <p className="text-xs font-semibold text-slate-700 mt-0.5 truncate">
+        <p className="text-sm font-semibold text-slate-700 mt-0.5 truncate">
           এলাকা: {activeAreaName}
         </p>
       </div>
-      <nav className="flex-1 overflow-y-auto p-2.5 space-y-3">
+      <nav className="flex-1 overflow-y-auto p-3 space-y-3.5">
         {groups.map((group) => (
           <div key={group.title} className="space-y-1">
-            <p className="px-2.5 pt-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+            <p className="px-2.5 pt-1 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider">
               {group.title}
             </p>
             {group.items.map((t) => {
@@ -165,7 +165,7 @@ export function DashboardSidebar({
                   key={t.k}
                   type="button"
                   onClick={() => onSelectTab(t.k)}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer ${
                     isActive
                       ? "bg-blue-50 text-blue-800 border border-blue-200 shadow-xs"
                       : "text-slate-600 hover:bg-blue-50/50 hover:text-slate-900 border border-transparent"

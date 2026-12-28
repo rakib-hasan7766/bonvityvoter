@@ -373,7 +373,7 @@ export function SearchTab({
       </div>
 
       {searched && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-4">
           {results.map(({ voter: v, score }) => {
             const tagLabel =
               v.campaign_tag === "supporter"
@@ -395,25 +395,25 @@ export function SearchTab({
                     : v.is_starred
                     ? "border-2 border-amber-500"
                     : "border border-blue-100"
-                } rounded-2xl p-3.5 shadow-sm space-y-3 cursor-pointer active:scale-[0.99] transition`}
+                } rounded-2xl p-4 shadow-sm space-y-3.5 cursor-pointer active:scale-[0.99] transition`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     {!isUser && !isVolunteer && (
-                      <span className="text-[11px] font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
                         #{toBn(v.serial_no)}
                       </span>
                     )}
-                    <span className="text-[10px] px-2 py-0.5 rounded-full border font-semibold bg-slate-100 text-slate-700">
+                    <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full border font-semibold bg-slate-100 text-slate-700">
                       {score}% মিল
                     </span>
                     {!isUser && tagLabel && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                      <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
                         {tagLabel}
                       </span>
                     )}
                     {!isUser && v.voter_status && v.voter_status !== "active" && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                      <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
                         {v.voter_status === "deceased"
                           ? "মৃত"
                           : v.voter_status === "duplicate"
@@ -422,7 +422,7 @@ export function SearchTab({
                       </span>
                     )}
                     {!isUser && (v.follow_up_note || "").includes("[অস্পষ্ট:") && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                      <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300">
                         ⚠️ অস্পষ্ট তথ্য
                       </span>
                     )}
@@ -436,7 +436,7 @@ export function SearchTab({
                         type="button"
                         onClick={() => toggleStar(v)}
                         aria-label="স্টার"
-                        className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center text-sm cursor-pointer ${
+                        className={`min-w-[36px] min-h-[36px] rounded-lg border flex items-center justify-center text-base cursor-pointer ${
                           v.is_starred
                             ? "bg-amber-50 border-sky-100 text-amber-500"
                             : "border-blue-100 text-slate-400"
@@ -450,7 +450,7 @@ export function SearchTab({
                         type="button"
                         onClick={() => handleDeleteVoter(v)}
                         aria-label="ডিলিট"
-                        className="min-w-[34px] min-h-[34px] rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold flex items-center justify-center cursor-pointer"
+                        className="min-w-[36px] min-h-[36px] rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-sm font-bold flex items-center justify-center cursor-pointer"
                       >
                         ✕
                       </button>
@@ -459,33 +459,33 @@ export function SearchTab({
                 </div>
 
                 <div>
-                  <p className="font-bold text-base text-slate-900 leading-snug">
+                  <p className="font-bold text-lg text-slate-900 leading-snug">
                     {v.name}
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
+                  <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5">
                     {v.gender === "male" ? "পুরুষ" : "মহিলা"} •{" "}
                     {v.ward_name ? `${v.ward_name} পাড়া` : "সাধারণ"}
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-slate-700">
+                <div className="grid grid-cols-2 gap-2 text-xs sm:text-[13px] bg-slate-50 border border-slate-100 rounded-xl p-3 text-slate-700">
                   <p className="truncate">
-                    <span className="text-slate-400 block text-[10px]">পিতা/স্বামী</span>
+                    <span className="text-slate-400 block text-[11px]">পিতা/স্বামী</span>
                     {v.father_husband_name || "-"}
                   </p>
                   <p className="truncate">
-                    <span className="text-slate-400 block text-[10px]">মাতা</span>
+                    <span className="text-slate-400 block text-[11px]">মাতা</span>
                     {v.mother_name || "-"}
                   </p>
                   <p className="truncate">
-                    <span className="text-slate-400 block text-[10px]">পেশা</span>
+                    <span className="text-slate-400 block text-[11px]">পেশা</span>
                     {v.occupation || "-"}
                   </p>
                   <p className="truncate">
-                    <span className="text-slate-400 block text-[10px]">জন্ম তারিখ</span>
+                    <span className="text-slate-400 block text-[11px]">জন্ম তারিখ</span>
                     {formatDob(v.birth_date, canViewVoterDob(v.id))}
                   </p>
-                  <p className="col-span-2 text-slate-600 pt-1 border-t border-blue-100/70">
+                  <p className="col-span-2 text-slate-600 pt-1.5 border-t border-blue-100/70">
                     <span className="text-slate-400">ঠিকানা:</span>{" "}
                     {v.address_full || "-"}
                   </p>
@@ -498,7 +498,7 @@ export function SearchTab({
                       e.stopPropagation();
                       toggleSlipGiven(v);
                     }}
-                    className={`w-full min-h-[40px] py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    className={`w-full min-h-[42px] py-2 rounded-xl text-[13px] sm:text-sm font-bold border transition cursor-pointer ${
                       v.slip_given
                         ? "bg-blue-600 text-white border-blue-600"
                         : "bg-white text-blue-700 border-blue-300 hover:bg-blue-50"
@@ -518,7 +518,7 @@ export function SearchTab({
                     <button
                       type="button"
                       onClick={() => printVoterSlip(v, "80mm", printLayout)}
-                      className="min-h-[36px] rounded-lg border border-blue-100 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
+                      className="min-h-[38px] rounded-lg border border-blue-100 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
                     >
                       প্রিন্ট
                     </button>
@@ -526,21 +526,21 @@ export function SearchTab({
                   <button
                     type="button"
                     onClick={() => shareVoterInfo(v)}
-                    className="min-h-[36px] rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold cursor-pointer"
+                    className="min-h-[38px] rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold cursor-pointer"
                   >
                     শেয়ার
                   </button>
                   <button
                     type="button"
                     onClick={() => saveVoterPicture(v)}
-                    className="min-h-[36px] rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold cursor-pointer"
+                    className="min-h-[38px] rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold cursor-pointer"
                   >
                     ছবি
                   </button>
                   <button
                     type="button"
                     onClick={() => copyVoterInfo(v)}
-                    className="min-h-[36px] rounded-lg border border-blue-100 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold cursor-pointer"
+                    className="min-h-[38px] rounded-lg border border-blue-100 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer"
                   >
                     কপি
                   </button>
@@ -552,7 +552,7 @@ export function SearchTab({
                     e.stopPropagation();
                     openFamilyFromVoter(v);
                   }}
-                  className="w-full min-h-[38px] bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs font-bold text-blue-800 cursor-pointer"
+                  className="w-full min-h-[40px] bg-blue-50/80 hover:bg-blue-100/80 border border-blue-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs sm:text-[13px] font-bold text-blue-800 cursor-pointer"
                 >
                   <span>ফ্যামিলি ট্রি ও পরিবার দেখুন</span>
                   <span>→</span>
