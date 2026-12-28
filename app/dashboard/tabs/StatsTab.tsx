@@ -8,6 +8,7 @@ import {
   Voter,
 } from "@/lib/dashboard-types";
 import { toBn } from "@/lib/voter-utils";
+import { printHtmlDocument } from "@/lib/print-slip";
 import { getTodayStr } from "../utils";
 
 export interface StatsData {
@@ -149,8 +150,6 @@ export function StatsTab({
   }, [isAdmin, allUsers, managerAreas, areaMap, allVoters, opinions]);
 
   function handlePrintReport() {
-    const w = window.open("", "_blank", "width=800,height=900");
-    if (!w) return;
     const areaRows = stats.areaStats
       .map(
         (a) =>
@@ -173,7 +172,7 @@ export function StatsTab({
       .map((d) => `<tr><td>${d.label}</td><td>${toBn(d.count)} জন</td></tr>`)
       .join("");
 
-    w.document.write(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" /><title>অগ্রগতি রিপোর্ট</title>
+    const html = `<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" /><title>অগ্রগতি রিপোর্ট</title>
 <style>
 body{font-family:sans-serif;padding:24px;color:#0f172a}
 h1{font-size:20px;margin-bottom:4px}
@@ -193,8 +192,8 @@ th{background:#f1f5f9}
 <table><thead><tr><th>পাড়া</th><th>মোট</th><th>দেওয়া</th><th>বাকি</th><th>হার</th></tr></thead><tbody>${wardRows}</tbody></table>
 <h2>গত ৭ দিনের স্লিপ বিতরণ</h2>
 <table><thead><tr><th>তারিখ</th><th>স্লিপ</th></tr></thead><tbody>${dailyRows}</tbody></table>
-<script>window.onload=()=>window.print();</script></body></html>`);
-    w.document.close();
+</body></html>`;
+    printHtmlDocument(html);
   }
 
   return (
