@@ -1274,7 +1274,16 @@ export default function DashboardPage() {
         }
       } catch (err: any) {
         if (!silent) {
-          showAlert("Sync ব্যর্থ: " + (err?.message || ""), "error");
+          const msg = String(err?.message || "");
+          if (msg.toLowerCase().includes("failed to fetch")) {
+            showAlert(
+              "ইন্টারনেট সংযোগ দুর্বল বা নেই — মার্কগুলো ডিভাইসে জমা আছে, নেট ঠিক হলে আবার চেষ্টা করুন।",
+              "warning",
+              "অফলাইন"
+            );
+          } else {
+            showAlert("Sync ব্যর্থ: " + msg, "error");
+          }
         }
       } finally {
         setSyncingOffline(false);
