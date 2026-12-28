@@ -113,6 +113,7 @@ export async function POST(req: NextRequest) {
     });
 
     const expiredIds: string[] = [];
+    const errors: string[] = [];
     let sent = 0;
 
     await Promise.all(
@@ -130,6 +131,8 @@ export async function POST(req: NextRequest) {
           const statusCode = err?.statusCode;
           if (statusCode === 404 || statusCode === 410) {
             expiredIds.push(sub.id);
+          } else {
+            errors.push(`${statusCode || "ERR"}: ${err?.body || err?.message || "Send failed"}`);
           }
         }
       })
@@ -139,7 +142,13 @@ export async function POST(req: NextRequest) {
       await admin.from("push_subscriptions").delete().in("id", expiredIds);
     }
 
-    return NextResponse.json({ ok: true, sent, cleaned: expiredIds.length });
+    return NextResponse.json({
+      ok: true,
+      sent,
+      total: subs.length,
+      cleaned: expiredIds.length,
+      errors: errors.slice(0, 3),
+    });
   } catch (err: any) {
     return NextResponse.json(
       { ok: false, error: err?.message || "Push send failed" },

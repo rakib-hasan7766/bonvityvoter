@@ -844,16 +844,22 @@ export default function DashboardPage() {
         .upsert({ key: "notice_data", value: payload }, { onConflict: "key" });
       if (error) throw error;
       if (noticeEnabled && noticeTitle.trim()) {
-        triggerWebPush({
+        const pushRes = await triggerWebPush({
           eventType: "notice",
           title: `📢 জরুরি নোটিশ: ${noticeTitle.trim()}`,
           body: noticeBody.trim() || "নতুন নোটিশ প্রকাশিত হয়েছে — বিস্তারিত দেখতে ট্যাপ করুন।",
           url: "/#notice",
         });
+        if (pushRes.skipped) {
+          showToast("নোটিশ প্রকাশিত ✓ (পুশ পাঠাতে Vercel-এ Key যোগ করে Redeploy করুন)");
+        } else if ((pushRes.sent ?? 0) > 0) {
+          showToast(`নোটিশ প্রকাশিত ও ${pushRes.sent}টি ফোনে পুশ পাঠানো হয়েছে ✓`);
+        } else {
+          showToast("নোটিশ প্রকাশিত হয়েছে ✓ (সাবস্ক্রাইব করা ফোন ০টি)");
+        }
+      } else {
+        showToast("নোটিশ বন্ধ করা হয়েছে");
       }
-      showToast(
-        noticeEnabled ? "নোটিশ প্রকাশিত হয়েছে ✓" : "নোটিশ বন্ধ করা হয়েছে"
-      );
     } catch (err: any) {
       showAlert("নোটিশ সেভ ব্যর্থ: " + (err?.message || ""), "error");
     } finally {
