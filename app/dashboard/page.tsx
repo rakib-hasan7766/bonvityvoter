@@ -2587,15 +2587,15 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="min-h-screen bg-[#f8fbff] arch-grid text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
+      className="dashboard-shell min-h-screen bg-[#f8fbff] arch-grid text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
       style={{ touchAction: "manipulation" }}
     >
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-blue-100 text-slate-900 shadow-sm">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="w-full px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 shrink-0 transition"
+              className="p-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 shrink-0 transition"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -2612,10 +2612,10 @@ export default function DashboardPage() {
               </svg>
             </Link>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+              <p className="text-sm sm:text-base font-bold text-slate-900 truncate">
                 {profile.name || profile.email}
               </p>
-              <p className="text-[10px] text-blue-700 font-extrabold uppercase tracking-wider">{role}</p>
+              <p className="text-[11px] text-blue-700 font-extrabold uppercase tracking-wider">{role}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -2643,7 +2643,7 @@ export default function DashboardPage() {
                 await supabase.auth.signOut();
                 window.location.href = "/";
               }}
-              className="text-[11px] sm:text-xs font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 px-3 py-1.5 rounded-lg cursor-pointer transition"
+              className="text-xs sm:text-sm font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 px-3.5 py-1.5 rounded-lg cursor-pointer transition"
             >
               লগ আউট
             </button>
@@ -2651,15 +2651,15 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="bg-white/90 backdrop-blur-sm text-slate-700 sticky top-14 z-30 border-b border-blue-100">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
-          <span className="text-[11px] text-blue-700 font-bold shrink-0">
+      <div className="bg-white/90 backdrop-blur-sm text-slate-700 sticky top-14 sm:top-16 z-30 border-b border-blue-100">
+        <div className="w-full px-3 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 overflow-x-auto">
+          <span className="text-xs sm:text-sm text-blue-700 font-bold shrink-0">
             এলাকা:
           </span>
           {(isAdmin || isUser) && (
             <button
               onClick={() => setActiveAreaId("all")}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition ${
                 activeAreaId === "all"
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20"
                   : "bg-blue-50/70 hover:bg-blue-100 text-blue-800 border border-blue-100"
@@ -2672,7 +2672,7 @@ export default function DashboardPage() {
             <button
               key={a.id}
               onClick={() => setActiveAreaId(a.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              className={`shrink-0 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition ${
                 activeAreaId === a.id
                   ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20"
                   : "bg-blue-50/70 hover:bg-blue-100 text-blue-800 border border-blue-100"
@@ -2686,7 +2686,7 @@ export default function DashboardPage() {
 
       {(pendingSyncCount > 0 || !isOnline) && (
         <div className="bg-amber-50 border-b border-sky-100 text-amber-950">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
+          <div className="w-full px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm">
             <span className="font-semibold">
               {!isOnline
                 ? "অফলাইন মোড — ইন্টারনেট নেই।"
@@ -2709,7 +2709,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-6 items-start">
+      <div className="w-full px-3 sm:px-6 lg:px-8 py-5 flex flex-col lg:flex-row gap-6 items-start">
         <DashboardSidebar
           visibleTabs={visibleTabs}
           activeTab={tab}
@@ -2717,14 +2717,14 @@ export default function DashboardPage() {
           activeAreaName={activeAreaName}
         />
         <main className="flex-1 min-w-0 w-full space-y-4">
-        <div className="bg-white border border-blue-100 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3 flex-wrap">
+        <div className="bg-white border border-blue-100 rounded-2xl px-4 py-3.5 shadow-xs flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-2 h-6 rounded-full bg-blue-600 shrink-0" />
             <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
                 {visibleTabs.find((t) => t.k === tab)?.label || "ড্যাশবোর্ড"}
               </h1>
-              <p className="text-[11px] text-slate-500 truncate">
+              <p className="text-xs sm:text-sm text-slate-500 truncate">
                 সক্রিয় এলাকা: <span className="font-semibold text-blue-700">{activeAreaName}</span>
               </p>
             </div>
@@ -2734,7 +2734,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setTab("stats")}
-                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer transition"
+                className="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs sm:text-sm font-bold cursor-pointer transition"
               >
                 পরিসংখ্যান দেখুন →
               </button>
@@ -2743,7 +2743,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => setTab("search")}
-                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition"
+                className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-bold cursor-pointer transition"
               >
                 ভোটার সার্চ
               </button>

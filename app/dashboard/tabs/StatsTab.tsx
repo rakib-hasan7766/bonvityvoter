@@ -466,14 +466,14 @@ function StatCard({
     violet: "from-violet-500 to-violet-700",
   };
   return (
-    <div className="bg-white border border-blue-100 rounded-xl p-3 shadow-sm">
+    <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm">
       <div
-        className={`w-8 h-8 rounded-lg bg-gradient-to-br ${
+        className={`w-9 h-9 rounded-lg bg-gradient-to-br ${
           colors[color] || colors.emerald
-        } mb-2`}
+        } mb-2.5`}
       />
-      <p className="text-[11px] text-slate-500">{label}</p>
-      <p className="text-base font-bold text-slate-900 mt-0.5">{value}</p>
+      <p className="text-xs sm:text-[13px] text-slate-500 font-medium">{label}</p>
+      <p className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">{value}</p>
     </div>
   );
 }
