@@ -90,8 +90,8 @@ export function SettingsTab({
           placeholder="মেইনটেন্যান্স বার্তা"
           className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text"
         />
-        <div className="grid sm:grid-cols-3 gap-2 text-xs">
-          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2 cursor-pointer">
             <input
               type="checkbox"
               checked={siteSettings.allowUserSearch}
@@ -104,7 +104,7 @@ export function SettingsTab({
             />
             <span>ইউজার সার্চ</span>
           </label>
-          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2">
+          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2 cursor-pointer">
             <input
               type="checkbox"
               checked={siteSettings.allowUserCardOpen}
@@ -117,7 +117,7 @@ export function SettingsTab({
             />
             <span>কার্ড ওপেন</span>
           </label>
-          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2">
+          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2 cursor-pointer">
             <input
               type="checkbox"
               checked={siteSettings.showNoticeBellOnHome}
@@ -129,6 +129,19 @@ export function SettingsTab({
               }
             />
             <span>হোম নোটিশ বেল</span>
+          </label>
+          <label className="flex items-center gap-2 bg-slate-50 border rounded-lg px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={siteSettings.showGalleryOnHome}
+              onChange={(e) =>
+                setSiteSettings((s) => ({
+                  ...s,
+                  showGalleryOnHome: e.target.checked,
+                }))
+              }
+            />
+            <span>হোমে কাজের ছবি</span>
           </label>
         </div>
         <div className="flex gap-2">

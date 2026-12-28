@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { supabase } from "./supabase";
 
 export interface SiteSettingsData {
   maintenanceMode: boolean;
@@ -7,18 +7,18 @@ export interface SiteSettingsData {
   allowUserSearch: boolean;
   allowUserCardOpen: boolean;
   showNoticeBellOnHome: boolean;
-  updatedAt: string;
+  showGalleryOnHome: boolean;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsData = {
   maintenanceMode: false,
-  maintenanceTitle: "সাইট আপডেট ও রক্ষণাবেক্ষণ চলছে",
+  maintenanceTitle: "সাইট মেইনটেন্যান্স চলছে",
   maintenanceMessage:
-    "বনভেটি ও খরনা ইউনিয়ন ভোটার পোর্টালের সার্ভার ও ডাটাবেজ আপডেট করা হচ্ছে। অনুগ্রহ করে কিছুক্ষণ পর আবার চেষ্টা করুন।",
+    "সিস্টেম উন্নয়নের কাজ চলছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
   allowUserSearch: true,
   allowUserCardOpen: true,
   showNoticeBellOnHome: true,
-  updatedAt: "",
+  showGalleryOnHome: true,
 };
 
 export const SITE_SETTINGS_KEY = "site_settings_v1";
@@ -28,12 +28,15 @@ export function parseSiteSettings(raw?: string | null): SiteSettingsData {
   try {
     const parsed = JSON.parse(raw);
     return {
-      ...DEFAULT_SITE_SETTINGS,
-      ...parsed,
       maintenanceMode: Boolean(parsed?.maintenanceMode),
-      allowUserSearch: parsed?.allowUserSearch !== false,
-      allowUserCardOpen: parsed?.allowUserCardOpen !== false,
-      showNoticeBellOnHome: parsed?.showNoticeBellOnHome !== false,
+      maintenanceTitle:
+        parsed?.maintenanceTitle || DEFAULT_SITE_SETTINGS.maintenanceTitle,
+      maintenanceMessage:
+        parsed?.maintenanceMessage || DEFAULT_SITE_SETTINGS.maintenanceMessage,
+      allowUserSearch: parsed?.allowUserSearch ?? true,
+      allowUserCardOpen: parsed?.allowUserCardOpen ?? true,
+      showNoticeBellOnHome: parsed?.showNoticeBellOnHome ?? true,
+      showGalleryOnHome: parsed?.showGalleryOnHome ?? true,
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;
@@ -45,20 +48,18 @@ export async function fetchSiteSettings(): Promise<SiteSettingsData> {
     .from("site_content")
     .select("value")
     .eq("key", SITE_SETTINGS_KEY)
-    .maybeSingle();
+    .single();
   return parseSiteSettings(data?.value);
 }
 
-export async function saveSiteSettings(settings: SiteSettingsData): Promise<void> {
-  const payload: SiteSettingsData = {
-    ...settings,
-    updatedAt: new Date().toISOString(),
-  };
+export async function saveSiteSettings(
+  settings: SiteSettingsData
+): Promise<void> {
   const { error } = await supabase
     .from("site_content")
     .upsert(
-      { key: SITE_SETTINGS_KEY, value: JSON.stringify(payload) },
+      { key: SITE_SETTINGS_KEY, value: JSON.stringify(settings) },
       { onConflict: "key" }
     );
-  if (error) throw error;
+  if (error) throw new Error(error.message);
 }
