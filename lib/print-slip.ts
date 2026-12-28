@@ -768,7 +768,19 @@ export function printMultipleVoterSlips(
 @page { size: ${size === "A4" ? "A4" : `${size} auto`}; margin: ${
     size === "A4" ? "12mm" : "2mm"
   }; }
-* { box-sizing: border-box; margin: 0; padding: 0; }
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
 body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
 .slip {
   position: relative;
