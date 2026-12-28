@@ -2039,17 +2039,33 @@ export default function DashboardPage() {
     }
 
     if (err) {
-      const rpcRes = await supabase.rpc("toggle_manager_area", {
-        p_manager_id: managerId,
-        p_area_id: areaId,
-      });
-      if (rpcRes.error) {
-        showAlert(
-          rpcRes.error.message || err.message || "এলাকা পরিবর্তন করা যায়নি।",
-          "error"
-        );
-        return;
+      const { data: sess } = await supabase.auth.getSession();
+      const accessToken = sess?.session?.access_token;
+      if (accessToken) {
+        try {
+          const apiRes = await fetch("/api/admin/toggle-manager-area", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ managerId, areaId }),
+          });
+          const json = await apiRes.json();
+          if (apiRes.ok && json?.ok) {
+            await loadAdminData();
+            showToast(json.assigned ? "এলাকা যুক্ত হয়েছে ✓" : "এলাকা সরানো হয়েছে ✓");
+            return;
+          }
+          showAlert(json?.error || err.message || "এলাকা পরিবর্তন করা যায়নি।", "error");
+          return;
+        } catch (fetchErr: any) {
+          showAlert(fetchErr?.message || err.message || "এলাকা পরিবর্তন করা যায়নি।", "error");
+          return;
+        }
       }
+      showAlert(err.message || "এলাকা পরিবর্তন করা যায়নি।", "error");
+      return;
     }
 
     await loadAdminData();
