@@ -98,3 +98,13 @@ export interface DeleteBatchRow {
   restored_at?: string | null;
   restored_by?: string | null;
 }
+
+export interface ActivityLogRow {
+  id: string;
+  actor?: string | null;
+  action: string;
+  entity: string;
+  entity_id?: string | null;
+  details: Record<string, any>;
+  created_at: string;
+}

@@ -1,7 +1,14 @@
 "use client";
 
-import { UserProfile } from "@/lib/dashboard-types";
+import { useMemo } from "react";
+import {
+  ManagerAreaRow,
+  OpinionRow,
+  UserProfile,
+  Voter,
+} from "@/lib/dashboard-types";
 import { toBn } from "@/lib/voter-utils";
+import { getTodayStr } from "../utils";
 
 export interface StatsData {
   total: number;
@@ -22,12 +29,73 @@ export interface StatsData {
 export function StatsTab({
   stats,
   allUsers,
+  allVoters,
+  managerAreas,
+  areaMap,
+  opinions,
+  isAdmin,
   onSelectSlipLogUser,
 }: {
   stats: StatsData;
   allUsers: UserProfile[];
+  allVoters: Voter[];
+  managerAreas: ManagerAreaRow[];
+  areaMap: Record<string, string>;
+  opinions: OpinionRow[];
+  isAdmin: boolean;
   onSelectSlipLogUser: (userId: string) => void;
 }) {
+  const managerProgress = useMemo(() => {
+    if (!isAdmin) return [];
+    const managers = allUsers.filter((u) => u.role === "manager");
+    const todayStr = getTodayStr();
+    const weekAgoMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
+
+    return managers.map((m) => {
+      const assignedAreaIds = managerAreas
+        .filter((ma) => ma.manager_id === m.id)
+        .map((ma) => ma.area_id);
+      const areaNames = assignedAreaIds
+        .map((id) => areaMap[id])
+        .filter(Boolean);
+      const areaVoters = allVoters.filter((v) =>
+        assignedAreaIds.includes(v.area_id)
+      );
+      const total = areaVoters.length;
+      const given = areaVoters.filter((v) => v.slip_given).length;
+      const remaining = total - given;
+
+      let todayGiven = 0;
+      let weekGiven = 0;
+      for (const v of allVoters) {
+        if (!v.slip_given || v.slip_given_by !== m.id || !v.slip_given_at)
+          continue;
+        try {
+          const dt = new Date(v.slip_given_at);
+          if (fmt.format(dt) === todayStr) todayGiven += 1;
+          if (dt.getTime() >= weekAgoMs) weekGiven += 1;
+        } catch {}
+      }
+
+      const resolvedOpinions = opinions.filter(
+        (o) => o.assigned_to === m.id && o.status === "সমাধান"
+      ).length;
+
+      return {
+        id: m.id,
+        name: m.name || m.email || "ম্যানেজার",
+        areaNames,
+        total,
+        given,
+        remaining,
+        todayGiven,
+        weekGiven,
+        resolvedOpinions,
+      };
+    });
+  }, [isAdmin, allUsers, managerAreas, areaMap, allVoters, opinions]);
+
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -97,6 +165,79 @@ export function StatsTab({
           );
         })}
       </div>
+
+      {isAdmin && managerProgress.length > 0 && (
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              ম্যানেজারভিত্তিক অগ্রগতি
+            </h2>
+            <p className="text-[11px] text-slate-500">
+              দায়িত্বের এলাকা, স্লিপ অগ্রগতি, আজ/সপ্তাহের কাজ ও সমাধান করা
+              অভিযোগ।
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {managerProgress.map((mp) => (
+              <div
+                key={mp.id}
+                className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">
+                      {mp.name}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      এলাকা:{" "}
+                      {mp.areaNames.length > 0
+                        ? mp.areaNames.join(", ")
+                        : "নির্ধারিত নেই"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSlipLogUser(mp.id)}
+                    className="text-[10px] text-emerald-700 font-bold shrink-0 cursor-pointer"
+                  >
+                    লগ →
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                  <div className="bg-white border rounded-lg p-1.5">
+                    <p className="text-slate-400">মোট</p>
+                    <p className="font-bold text-slate-800">{toBn(mp.total)}</p>
+                  </div>
+                  <div className="bg-white border rounded-lg p-1.5">
+                    <p className="text-slate-400">দেওয়া</p>
+                    <p className="font-bold text-emerald-700">
+                      {toBn(mp.given)}
+                    </p>
+                  </div>
+                  <div className="bg-white border rounded-lg p-1.5">
+                    <p className="text-slate-400">বাকি</p>
+                    <p className="font-bold text-amber-700">
+                      {toBn(mp.remaining)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+                  <span>
+                    আজ: <strong>{toBn(mp.todayGiven)}</strong> • সপ্তাহ:{" "}
+                    <strong>{toBn(mp.weekGiven)}</strong>
+                  </span>
+                  <span>
+                    সমাধান:{" "}
+                    <strong className="text-emerald-700">
+                      {toBn(mp.resolvedOpinions)}
+                    </strong>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900 mb-1">
