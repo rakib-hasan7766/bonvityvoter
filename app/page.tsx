@@ -688,7 +688,7 @@ export default function Home() {
               {renderTitle(c.hero_title)}
             </h1>
 
-            <p className="rise d3 mt-4 text-slate-300 text-sm sm:text-base max-w-lg leading-relaxed">
+            <p className="rise d3 mt-4 text-slate-200 text-sm sm:text-base max-w-lg leading-relaxed">
               {c.hero_subtitle}
             </p>
 
@@ -711,27 +711,51 @@ export default function Home() {
               </a>
               <a
                 href="#story"
-                className="bg-white/5 border border-white/15 text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/10 hover:border-emerald-400/40 transition-all"
+                className="bg-white/10 border border-white/25 text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/15 hover:border-emerald-400/50 transition-all"
               >
                 আমার গল্প পড়ুন
               </a>
             </div>
 
-            <div className="rise d4 mt-7 flex items-center gap-4 text-[11px] text-slate-400 flex-wrap">
+            <div className="rise d4 mt-5 grid grid-cols-3 gap-2 max-w-lg">
+              <a
+                href="#voter-center"
+                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+              >
+                <span className="block text-[11px] font-bold text-emerald-300">ভোট কেন্দ্র</span>
+                <span className="block text-[10px] text-slate-300 mt-0.5">কেন্দ্র খুঁজুন</span>
+              </a>
+              <Link
+                href="/info#voting-guide"
+                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+              >
+                <span className="block text-[11px] font-bold text-amber-300">ভোটের নিয়ম</span>
+                <span className="block text-[10px] text-slate-300 mt-0.5">জরুরি নম্বর</span>
+              </Link>
+              <a
+                href="#opinion"
+                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+              >
+                <span className="block text-[11px] font-bold text-sky-300">মতামত দিন</span>
+                <span className="block text-[10px] text-slate-300 mt-0.5">সরাসরি বার্তা</span>
+              </a>
+            </div>
+
+            <div className="rise d4 mt-6 flex items-center gap-4 text-[11px] text-slate-200 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 বনভেটির সন্তান
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 ১৫+ বছর জনসেবা
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 দলমতের ঊর্ধ্বে
@@ -767,12 +791,12 @@ export default function Home() {
 
       {/* ================= COMPACT STATS BAR ================= */}
       <section className="relative -mt-4 z-10 max-w-5xl mx-auto px-4">
-        <div className="glass-card rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-white/10 overflow-hidden">
+        <div className="bg-slate-900/95 border border-white/20 rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-white/15 overflow-hidden shadow-xl">
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={15} />+
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
               বছরের জনসেবা
             </p>
           </div>
@@ -780,7 +804,7 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={6} />+
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
               প্রধান সেবা খাত
             </p>
           </div>
@@ -788,7 +812,7 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={9} />
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
               খরনা ইউনিয়ন ওয়ার্ড
             </p>
           </div>
@@ -796,7 +820,7 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={100} />%
             </p>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5 font-medium">
+            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
               মানুষের পাশে থাকার অঙ্গীকার
             </p>
           </div>
@@ -1152,7 +1176,7 @@ export default function Home() {
               value={vcName}
               onChange={(e) => setVcName(e.target.value)}
               placeholder="আপনার নাম"
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
             />
             <div className="grid sm:grid-cols-2 gap-2.5">
               <input
@@ -1160,14 +1184,14 @@ export default function Home() {
                 value={vcParent}
                 onChange={(e) => setVcParent(e.target.value)}
                 placeholder="পিতা বা মাতার নাম"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
               />
               <input
                 required
                 value={vcYear}
                 onChange={(e) => setVcYear(e.target.value)}
                 placeholder="জন্মসাল (যেমন: ১৯৯৯)"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
               />
             </div>
             <button

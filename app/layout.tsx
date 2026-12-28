@@ -1,14 +1,26 @@
 import type { Metadata, Viewport } from "next";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "বনভেটি ২০২৭ — মোঃ আব্দুল করিম",
   description: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/icon.svg",
+    apple: "/icon.svg",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "বনভেটি ২০২৭",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#064e3b",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +32,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="overflow-x-hidden">{children}</body>
+      <body className="overflow-x-hidden">
+        {children}
+        <PwaInstallBanner />
+      </body>
     </html>
   );
 }
