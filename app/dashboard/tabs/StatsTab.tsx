@@ -45,6 +45,58 @@ export function StatsTab({
   isAdmin: boolean;
   onSelectSlipLogUser: (userId: string) => void;
 }) {
+  const wardProgress = useMemo(() => {
+    const map = new Map<string, { total: number; given: number }>();
+    for (const v of allVoters) {
+      if (v.voter_status === "duplicate" || v.voter_status === "deceased")
+        continue;
+      const w = v.ward_name || "সাধারণ";
+      const cur = map.get(w) || { total: 0, given: 0 };
+      cur.total += 1;
+      if (v.slip_given) cur.given += 1;
+      map.set(w, cur);
+    }
+    return Array.from(map.entries())
+      .map(([ward, s]) => ({
+        ward,
+        total: s.total,
+        given: s.given,
+        remaining: s.total - s.given,
+        pct: s.total ? Math.round((s.given / s.total) * 100) : 0,
+      }))
+      .sort((a, b) => b.pct - a.pct);
+  }, [allVoters]);
+
+  const daily7Days = useMemo(() => {
+    const fmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" });
+    const labelFmt = new Intl.DateTimeFormat("bn-BD", {
+      timeZone: "Asia/Dhaka",
+      day: "numeric",
+      month: "short",
+    });
+    const days: { key: string; label: string; count: number }[] = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+      days.push({
+        key: fmt.format(d),
+        label: labelFmt.format(d),
+        count: 0,
+      });
+    }
+    const dayMap = new Map(days.map((d) => [d.key, d]));
+    for (const v of allVoters) {
+      if (!v.slip_given || !v.slip_given_at) continue;
+      try {
+        const key = fmt.format(new Date(v.slip_given_at));
+        const item = dayMap.get(key);
+        if (item) item.count += 1;
+      } catch {}
+    }
+    return days;
+  }, [allVoters]);
+
+  const maxDailyCount = Math.max(1, ...daily7Days.map((d) => d.count));
+
   const managerProgress = useMemo(() => {
     if (!isAdmin) return [];
     const managers = allUsers.filter((u) => u.role === "manager");
@@ -96,8 +148,70 @@ export function StatsTab({
     });
   }, [isAdmin, allUsers, managerAreas, areaMap, allVoters, opinions]);
 
+  function handlePrintReport() {
+    const w = window.open("", "_blank", "width=800,height=900");
+    if (!w) return;
+    const areaRows = stats.areaStats
+      .map(
+        (a) =>
+          `<tr><td>${a.name}</td><td>${toBn(a.total)}</td><td>${toBn(
+            a.given
+          )}</td><td>${toBn(a.remaining)}</td><td>${
+            a.total ? Math.round((a.given / a.total) * 100) : 0
+          }%</td></tr>`
+      )
+      .join("");
+    const wardRows = wardProgress
+      .map(
+        (wp) =>
+          `<tr><td>${wp.ward} পাড়া</td><td>${toBn(wp.total)}</td><td>${toBn(
+            wp.given
+          )}</td><td>${toBn(wp.remaining)}</td><td>${wp.pct}%</td></tr>`
+      )
+      .join("");
+    const dailyRows = daily7Days
+      .map((d) => `<tr><td>${d.label}</td><td>${toBn(d.count)} জন</td></tr>`)
+      .join("");
+
+    w.document.write(`<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8" /><title>অগ্রগতি রিপোর্ট</title>
+<style>
+body{font-family:sans-serif;padding:24px;color:#0f172a}
+h1{font-size:20px;margin-bottom:4px}
+p.sub{font-size:12px;color:#475569;margin-bottom:16px}
+h2{font-size:15px;margin:18px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px}
+th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
+th{background:#f1f5f9}
+</style></head><body>
+<h1>বনভেটি ভোটার পোর্টাল — অগ্রগতি রিপোর্ট</h1>
+<p class="sub">তারিখ: ${new Date().toLocaleString("bn-BD")} • মোট: ${toBn(
+      stats.total
+    )} • দেওয়া: ${toBn(stats.given)} • বাকি: ${toBn(stats.remaining)}</p>
+<h2>এলাকা ভিত্তিক অগ্রগতি</h2>
+<table><thead><tr><th>এলাকা</th><th>মোট</th><th>দেওয়া</th><th>বাকি</th><th>হার</th></tr></thead><tbody>${areaRows}</tbody></table>
+<h2>পাড়া ভিত্তিক অগ্রগতি</h2>
+<table><thead><tr><th>পাড়া</th><th>মোট</th><th>দেওয়া</th><th>বাকি</th><th>হার</th></tr></thead><tbody>${wardRows}</tbody></table>
+<h2>গত ৭ দিনের স্লিপ বিতরণ</h2>
+<table><thead><tr><th>তারিখ</th><th>স্লিপ</th></tr></thead><tbody>${dailyRows}</tbody></table>
+<script>window.onload=()=>window.print();</script></body></html>`);
+    w.document.close();
+  }
+
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <h1 className="text-base font-bold text-slate-900">
+          পরিসংখ্যান ও অগ্রগতি রিপোর্ট
+        </h1>
+        <button
+          type="button"
+          onClick={handlePrintReport}
+          className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
+        >
+          রিপোর্ট প্রিন্ট করুন
+        </button>
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <StatCard
           label="মোট ভোটার"
@@ -123,47 +237,107 @@ export function StatsTab({
         />
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-center gap-5 flex-wrap">
-        <Donut given={stats.given} remaining={stats.remaining} />
-        <div className="space-y-1.5 text-xs flex-1 min-w-[160px]">
-          <div className="flex justify-between">
-            <span>দেওয়া হয়েছে</span>
-            <strong className="text-emerald-700">{toBn(stats.given)}</strong>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-center gap-5 flex-wrap">
+          <Donut given={stats.given} remaining={stats.remaining} />
+          <div className="space-y-1.5 text-xs flex-1 min-w-[160px]">
+            <div className="flex justify-between">
+              <span>দেওয়া হয়েছে</span>
+              <strong className="text-emerald-700">{toBn(stats.given)}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span>বাকি আছে</span>
+              <strong className="text-amber-700">{toBn(stats.remaining)}</strong>
+            </div>
+            <div className="flex justify-between">
+              <span>মোট</span>
+              <strong>{toBn(stats.total)}</strong>
+            </div>
           </div>
-          <div className="flex justify-between">
-            <span>বাকি আছে</span>
-            <strong className="text-amber-700">{toBn(stats.remaining)}</strong>
-          </div>
-          <div className="flex justify-between">
-            <span>মোট</span>
-            <strong>{toBn(stats.total)}</strong>
+        </div>
+
+        {/* গত ৭ দিনের দৈনিক চার্ট */}
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <h2 className="text-sm font-bold text-slate-900">
+            গত ৭ দিনের দৈনিক স্লিপ বিতরণ
+          </h2>
+          <div className="grid grid-cols-7 gap-2 items-end h-28 pt-2">
+            {daily7Days.map((d) => {
+              const heightPct = Math.max(
+                8,
+                Math.round((d.count / maxDailyCount) * 100)
+              );
+              return (
+                <div
+                  key={d.key}
+                  className="flex flex-col items-center justify-end h-full gap-1"
+                >
+                  <span className="text-[10px] font-bold text-emerald-700">
+                    {toBn(d.count)}
+                  </span>
+                  <div className="w-full bg-slate-100 rounded-t-md h-16 flex items-end overflow-hidden">
+                    <div
+                      className="w-full bg-emerald-600 rounded-t-md transition-all"
+                      style={{ height: `${heightPct}%` }}
+                    />
+                  </div>
+                  <span className="text-[9px] text-slate-500 truncate max-w-full">
+                    {d.label}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">
-          এলাকা ভিত্তিক ভোটার ও স্লিপ
-        </h2>
-        {stats.areaStats.map((a) => {
-          const pct = a.total ? Math.round((a.given / a.total) * 100) : 0;
-          return (
-            <div key={a.id}>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <h2 className="text-sm font-bold text-slate-900">
+            এলাকা ভিত্তিক ভোটার ও স্লিপ
+          </h2>
+          {stats.areaStats.map((a) => {
+            const pct = a.total ? Math.round((a.given / a.total) * 100) : 0;
+            return (
+              <div key={a.id}>
+                <div className="flex justify-between text-xs mb-1">
+                  <span className="font-medium">{a.name}</span>
+                  <span>
+                    {toBn(a.given)}/{toBn(a.total)} ({pct}%)
+                  </span>
+                </div>
+                <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-600"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+          <h2 className="text-sm font-bold text-slate-900">
+            পাড়াভিত্তিক অগ্রগতি চার্ট
+          </h2>
+          {wardProgress.map((w) => (
+            <div key={w.ward}>
               <div className="flex justify-between text-xs mb-1">
-                <span className="font-medium">{a.name}</span>
+                <span className="font-medium">{w.ward} পাড়া</span>
                 <span>
-                  {toBn(a.given)}/{toBn(a.total)} ({pct}%)
+                  {toBn(w.given)}/{toBn(w.total)} ({w.pct}%)
                 </span>
               </div>
               <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-emerald-600"
-                  style={{ width: `${pct}%` }}
+                  className="h-full bg-sky-600"
+                  style={{ width: `${w.pct}%` }}
                 />
               </div>
             </div>
-          );
-        })}
+          ))}
+        </div>
       </div>
 
       {isAdmin && managerProgress.length > 0 && (

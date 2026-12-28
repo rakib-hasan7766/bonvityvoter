@@ -259,6 +259,42 @@ export default function PublicInfoPage() {
             ))}
           </div>
         </section>
+
+        {/* ভোট দেওয়ার নিয়ম ও সচেতনতা গাইড */}
+        <section id="voting-guide" className="space-y-4">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              ভোট সচেতনতা
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              ভোট দেওয়ার নিয়ম ও প্রস্তুতি
+            </h2>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="glass-card rounded-2xl p-4 border border-emerald-400/20 space-y-2">
+              <h3 className="text-sm font-extrabold text-emerald-300">
+                ভোট দেওয়ার ৪টি সহজ ধাপ
+              </h3>
+              <ol className="text-xs text-slate-200 space-y-1.5 list-decimal list-inside leading-relaxed">
+                <li>হোম পেজ থেকে আপনার ভোটকেন্দ্র ও ক্রমিক নম্বর জেনে নিন।</li>
+                <li>নির্ধারিত বুথে গিয়ে পোলিং অফিসারের কাছ থেকে ব্যালট পেপার সংগ্রহ করুন।</li>
+                <li>গোপন কক্ষে গিয়ে পছন্দের প্রতীকে স্পষ্টভাবে রাবার স্ট্যাম্প দিয়ে সিল দিন।</li>
+                <li>কালি শুকিয়ে গেলে ব্যালট পেপার ভাঁজ করে স্বচ্ছ ব্যালট বাক্সে ফেলুন।</li>
+              </ol>
+            </div>
+            <div className="glass-card rounded-2xl p-4 border border-amber-400/20 space-y-2">
+              <h3 className="text-sm font-extrabold text-amber-300">
+                জরুরি পরামর্শ ও সতর্কতা
+              </h3>
+              <ul className="text-xs text-slate-200 space-y-1.5 list-disc list-inside leading-relaxed">
+                <li>ভোটগ্রহণের সময়: সকাল ৮:০০টা থেকে বিকাল ৪:০০টা পর্যন্ত।</li>
+                <li>সাথে মূল জাতীয় পরিচয়পত্র (NID) বা ভোটার স্লিপ নিয়ে যান।</li>
+                <li>ভোটকেন্দ্রের ভেতরে মোবাইল ফোন, ক্যামেরা বা দাহ্য পদার্থ নেবেন না।</li>
+                <li>সিল দেওয়ার পর এমনভাবে ভাঁজ করুন যেন অন্য প্রতীকে কালি না লাগে।</li>
+              </ul>
+            </div>
+          </div>
+        </section>
       </main>
     </div>
   );

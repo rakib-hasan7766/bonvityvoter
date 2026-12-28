@@ -1022,10 +1022,10 @@ export default function Home() {
             </h2>
           </div>
           <Link
-            href="/info"
+            href="/info#voting-guide"
             className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-bold transition"
           >
-            জরুরি নম্বর ও সরকারি সেবা গাইড →
+            ভোট দেওয়ার নিয়ম, জরুরি নম্বর ও সেবা গাইড →
           </Link>
         </div>
 
