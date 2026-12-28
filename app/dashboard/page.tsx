@@ -2517,7 +2517,40 @@ export default function DashboardPage() {
           onSelectTab={setTab}
           activeAreaName={activeAreaName}
         />
-        <main className="flex-1 min-w-0 w-full">
+        <main className="flex-1 min-w-0 w-full space-y-4">
+        <div className="bg-white border border-blue-100 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="w-2 h-6 rounded-full bg-blue-600 shrink-0" />
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                {visibleTabs.find((t) => t.k === tab)?.label || "ড্যাশবোর্ড"}
+              </h1>
+              <p className="text-[11px] text-slate-500 truncate">
+                সক্রিয় এলাকা: <span className="font-semibold text-blue-700">{activeAreaName}</span>
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {canViewStats(role) && tab !== "stats" && (
+              <button
+                type="button"
+                onClick={() => setTab("stats")}
+                className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer transition"
+              >
+                পরিসংখ্যান দেখুন →
+              </button>
+            )}
+            {tab !== "search" && (
+              <button
+                type="button"
+                onClick={() => setTab("search")}
+                className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition"
+              >
+                ভোটার সার্চ
+              </button>
+            )}
+          </div>
+        </div>
         {tab === "search" && (
           <SearchTab
             activeAreaName={activeAreaName}

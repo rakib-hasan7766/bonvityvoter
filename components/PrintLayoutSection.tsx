@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   FONT_STYLE_OPTIONS,
   FontStyleId,
+  FreeformLayer,
+  FreeformLayerType,
   PrintLayoutConfig,
   SlipFieldKey,
+  createDefaultFreeformLayers,
   getFontStyleMeta,
   printVoterSlip,
 } from "@/lib/print-slip";
@@ -48,7 +51,7 @@ function PrintCustomSelect({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="w-full flex items-center justify-between gap-2 bg-slate-50 border border-slate-300 hover:border-emerald-500 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors text-left cursor-pointer"
+        className="w-full flex items-center justify-between gap-2 bg-slate-50 border border-blue-200 hover:border-blue-500 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 transition-colors text-left cursor-pointer"
       >
         <span className="truncate">{current?.label || "নির্বাচন করুন"}</span>
         <svg
@@ -64,19 +67,19 @@ function PrintCustomSelect({
 
       {open && (
         <div
-          className="fixed inset-0 z-[130] bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[130] bg-blue-950/30 backdrop-blur-[2px] flex items-center justify-center p-4"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+            className="w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-blue-100 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-white">
-              <p className="font-bold text-xs text-emerald-900">{title}</p>
+            <div className="px-4 py-3 border-b border-blue-100 flex items-center justify-between bg-blue-50/70">
+              <p className="font-bold text-xs text-blue-900">{title}</p>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-xs cursor-pointer"
+                className="w-7 h-7 rounded-lg bg-white border border-blue-200 hover:bg-blue-50 flex items-center justify-center text-slate-500 text-xs cursor-pointer"
               >
                 ✕
               </button>
@@ -94,8 +97,8 @@ function PrintCustomSelect({
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                       active
-                        ? "bg-emerald-600 text-white"
-                        : "hover:bg-slate-100 text-slate-700"
+                        ? "bg-blue-600 text-white"
+                        : "hover:bg-blue-50 text-slate-700"
                     }`}
                   >
                     <div className="min-w-0">
@@ -103,7 +106,7 @@ function PrintCustomSelect({
                       {opt.desc && (
                         <p
                           className={`text-[10px] truncate mt-0.5 ${
-                            active ? "text-emerald-100" : "text-slate-400"
+                            active ? "text-blue-100" : "text-slate-400"
                           }`}
                         >
                           {opt.desc}
@@ -132,6 +135,17 @@ function PrintCustomSelect({
   );
 }
 
+const VOTER_FIELD_OPTIONS: PrintSelectOption[] = [
+  { value: "serial_no", label: "ক্রমিক নং" },
+  { value: "name", label: "ভোটারের নাম" },
+  { value: "father_husband_name", label: "পিতা / স্বামী" },
+  { value: "mother_name", label: "মাতা" },
+  { value: "occupation", label: "পেশা" },
+  { value: "birth_date", label: "জন্ম তারিখ" },
+  { value: "ward_name", label: "পাড়া" },
+  { value: "address_full", label: "ঠিকানা" },
+];
+
 export default function PrintLayoutSection({
   layout,
   setLayout,
@@ -151,41 +165,147 @@ export default function PrintLayoutSection({
   onToast: (msg: string) => void;
   onError: (msg: string) => void;
 }) {
-  const [dragKey, setDragKey] = useState<SlipFieldKey | null>(null);
+  const mode = layout.designerMode || "freeform";
+  const layers =
+    layout.freeformLayers && layout.freeformLayers.length > 0
+      ? layout.freeformLayers
+      : createDefaultFreeformLayers(layout);
+
+  const [selectedId, setSelectedId] = useState<string>(layers[2]?.id || layers[0]?.id || "");
+  const [snapGrid, setSnapGrid] = useState(true);
+  const [showGridOverlay, setShowGridOverlay] = useState(true);
   const [previewSize, setPreviewSize] = useState<"58mm" | "80mm" | "A4">("80mm");
   const [uploadingKind, setUploadingKind] = useState<"logo" | "watermark" | null>(null);
+  const [dragFieldKey, setDragFieldKey] = useState<SlipFieldKey | null>(null);
+  const [rightTab, setRightTab] = useState<"layer" | "global">("layer");
 
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const draggingRef = useRef<{
+    id: string;
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+  } | null>(null);
+
+  const selectedLayer = layers.find((l) => l.id === selectedId) || layers[0];
   const fontMeta = getFontStyleMeta(layout.fontStyle);
+  const canvasHeight = layout.canvasHeightPx || 460;
 
-  const watermarkModeOptions: PrintSelectOption[] = [
-    { value: "text", label: "শুধু টেক্সট", desc: "টেক্সট ওয়াটারমার্ক" },
-    { value: "image", label: "শুধু ছবি", desc: "আপলোড করা ছবির ওয়াটারমার্ক" },
-    { value: "both", label: "টেক্সট + ছবি", desc: "দুটো একসাথে" },
-  ];
-
-  const fontStyleOptions: PrintSelectOption[] = FONT_STYLE_OPTIONS.map((f) => ({
-    value: f.id,
-    label: f.label,
-  }));
-
-  const borderStyleOptions: PrintSelectOption[] = [
-    { value: "dashed", label: "Dashed" },
-    { value: "solid", label: "Solid" },
-    { value: "double", label: "Double" },
-  ];
-
-  function handleDrop(targetKey: SlipFieldKey) {
-    if (!dragKey || dragKey === targetKey) return;
-    setLayout((prev) => {
-      const next = [...prev.fieldOrder];
-      const fromIdx = next.indexOf(dragKey);
-      const toIdx = next.indexOf(targetKey);
-      if (fromIdx === -1 || toIdx === -1) return prev;
-      next.splice(fromIdx, 1);
-      next.splice(toIdx, 0, dragKey);
-      return { ...prev, fieldOrder: next };
+  function updateLayers(updater: (prev: FreeformLayer[]) => FreeformLayer[]) {
+    setLayout((p) => {
+      const base =
+        p.freeformLayers && p.freeformLayers.length > 0
+          ? p.freeformLayers
+          : createDefaultFreeformLayers(p);
+      return { ...p, freeformLayers: updater(base) };
     });
-    setDragKey(null);
+  }
+
+  function updateSelectedLayer(patch: Partial<FreeformLayer>) {
+    if (!selectedLayer) return;
+    updateLayers((prev) =>
+      prev.map((l) => (l.id === selectedLayer.id ? { ...l, ...patch } : l))
+    );
+  }
+
+  function addNewLayer(type: FreeformLayerType) {
+    const id = `layer-${Date.now()}-${Math.floor(Math.random() * 999)}`;
+    const base: FreeformLayer = {
+      id,
+      type,
+      label:
+        type === "custom_text"
+          ? "নতুন টেক্সট"
+          : type === "badge"
+          ? "নতুন ব্যাজ"
+          : type === "field"
+          ? "ভোটার ফিল্ড"
+          : type === "divider"
+          ? "বিভাজক রেখা"
+          : "ছবি / প্রতীক",
+      text:
+        type === "custom_text"
+          ? "আপনার টেক্সট লিখুন"
+          : type === "badge"
+          ? "নতুন ব্যাজ"
+          : undefined,
+      fieldKey: type === "field" ? "name" : undefined,
+      imageUrl: type === "image" ? layout.logoUrl || "" : undefined,
+      x: 15,
+      y: 45,
+      width: type === "badge" ? 50 : 70,
+      fontSize: type === "badge" ? 13 : 12,
+      fontWeight: type === "badge" ? "extrabold" : "bold",
+      align: "center",
+      color: type === "badge" ? "#ffffff" : "#0f172a",
+      bgColor: type === "badge" ? layout.accentColor : "transparent",
+      borderColor: type === "divider" ? "#cbd5e1" : layout.accentColor,
+      borderWidth: type === "divider" ? 1 : 0,
+      borderRadius: type === "badge" ? 999 : 6,
+      padding: type === "badge" ? 6 : 2,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    };
+    updateLayers((prev) => [...prev, base]);
+    setSelectedId(id);
+    setRightTab("layer");
+  }
+
+  function moveLayerOrder(id: string, dir: -1 | 1) {
+    updateLayers((prev) => {
+      const idx = prev.findIndex((l) => l.id === id);
+      if (idx === -1) return prev;
+      const target = idx + dir;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
+  }
+
+  function handleCanvasPointerDown(
+    e: React.PointerEvent<HTMLDivElement>,
+    layer: FreeformLayer
+  ) {
+    e.stopPropagation();
+    setSelectedId(layer.id);
+    setRightTab("layer");
+    if (layer.locked) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = {
+      id: layer.id,
+      startX: e.clientX,
+      startY: e.clientY,
+      origX: layer.x,
+      origY: layer.y,
+    };
+  }
+
+  function handleCanvasPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = draggingRef.current;
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!drag || !rect) return;
+    const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
+    const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
+    let nextX = Math.max(0, Math.min(92, drag.origX + dxPct));
+    let nextY = Math.max(0, Math.min(95, drag.origY + dyPct));
+    if (snapGrid) {
+      nextX = Math.round(nextX / 2) * 2;
+      nextY = Math.round(nextY / 2) * 2;
+    } else {
+      nextX = Math.round(nextX);
+      nextY = Math.round(nextY);
+    }
+    updateLayers((prev) =>
+      prev.map((l) => (l.id === drag.id ? { ...l, x: nextX, y: nextY } : l))
+    );
+  }
+
+  function handleCanvasPointerUp() {
+    draggingRef.current = null;
   }
 
   async function handleFileChange(
@@ -198,7 +318,14 @@ export default function PrintLayoutSection({
     try {
       const url = await onUploadAsset(file, kind);
       if (kind === "logo") {
-        setLayout((p) => ({ ...p, logoUrl: url, showLogo: true }));
+        setLayout((p) => ({
+          ...p,
+          logoUrl: url,
+          showLogo: true,
+          freeformLayers: (p.freeformLayers || layers).map((l) =>
+            l.type === "logo" ? { ...l, imageUrl: url, visible: true } : l
+          ),
+        }));
         onToast("লোগো আপলোড হয়েছে ✓");
       } else {
         setLayout((p) => ({
@@ -206,360 +333,990 @@ export default function PrintLayoutSection({
           watermarkImageUrl: url,
           watermarkMode: p.watermarkMode === "text" ? "image" : p.watermarkMode,
           showWatermark: true,
+          freeformLayers: (p.freeformLayers || layers).map((l) =>
+            l.type === "watermark" ? { ...l, imageUrl: url, visible: true } : l
+          ),
         }));
         onToast("ওয়াটারমার্ক ছবি আপলোড হয়েছে ✓");
       }
     } catch (err: any) {
-      onError("আপলোড ব্যর্থ: " + (err?.message || "site-assets বাকেট/RLS পলিসি চেক করুন"));
+      onError(
+        "আপলোড ব্যর্থ: " + (err?.message || "site-assets বাকেট/RLS পলিসি চেক করুন")
+      );
     } finally {
       setUploadingKind(null);
       e.target.value = "";
     }
   }
 
+  function handleFieldDrop(targetKey: SlipFieldKey) {
+    if (!dragFieldKey || dragFieldKey === targetKey) return;
+    setLayout((prev) => {
+      const next = [...prev.fieldOrder];
+      const fromIdx = next.indexOf(dragFieldKey);
+      const toIdx = next.indexOf(targetKey);
+      if (fromIdx === -1 || toIdx === -1) return prev;
+      next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, dragFieldKey);
+      return { ...prev, fieldOrder: next };
+    });
+    setDragFieldKey(null);
+  }
+
+  const fontStyleOptions: PrintSelectOption[] = FONT_STYLE_OPTIONS.map((f) => ({
+    value: f.id,
+    label: f.label,
+  }));
+
+  const borderStyleOptions: PrintSelectOption[] = [
+    { value: "dashed", label: "Dashed" },
+    { value: "solid", label: "Solid" },
+    { value: "double", label: "Double" },
+  ];
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-2">
-        <h1 className="text-base font-bold text-slate-900">কাস্টম প্রিন্ট লেআউট বিল্ডার</h1>
-        <div className="flex gap-1.5">
-          {(["58mm", "80mm", "A4"] as const).map((sz) => (
+      {/* Studio Top Toolbar */}
+      <div className="bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="inline-flex p-1 rounded-xl bg-blue-50 border border-blue-100">
             <button
-              key={sz}
               type="button"
-              onClick={() => {
-                setPreviewSize(sz);
-                printVoterSlip(sampleVoter, sz, layout);
-              }}
-              className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              onClick={() => setLayout((p) => ({ ...p, designerMode: "freeform" }))}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                mode === "freeform"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-blue-800 hover:bg-blue-100/70"
+              }`}
             >
-              টেস্ট {sz}
+              🎨 ফটোশপ ফ্রিফর্ম
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setLayout((p) => ({ ...p, designerMode: "structured" }))}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                mode === "structured"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-blue-800 hover:bg-blue-100/70"
+              }`}
+            >
+              📋 ক্লাসিক টেমপ্লেট
+            </button>
+          </div>
+
+          {mode === "freeform" && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowGridOverlay((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                  showGridOverlay
+                    ? "bg-blue-50 border-blue-200 text-blue-700"
+                    : "bg-slate-50 border-slate-200 text-slate-600"
+                }`}
+              >
+                # গ্রিড {showGridOverlay ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSnapGrid((v) => !v)}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border cursor-pointer transition ${
+                  snapGrid
+                    ? "bg-blue-50 border-blue-200 text-blue-700"
+                    : "bg-slate-50 border-slate-200 text-slate-600"
+                }`}
+              >
+                🧲 Snap {snapGrid ? "ON" : "OFF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh = createDefaultFreeformLayers(layout);
+                  updateLayers(() => fresh);
+                  setSelectedId(fresh[2]?.id || fresh[0]?.id || "");
+                  onToast("ডিফল্ট লেয়ার রিসেট হয়েছে");
+                }}
+                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer"
+              >
+                ↺ রিসেট
+              </button>
+            </div>
+          )}
         </div>
-      </div>
 
-      <div className="grid lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-4">
-          <div className="grid sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600">হেডার শিরোনাম</label>
-              <input
-                value={layout.headerTitle}
-                onChange={(e) => setLayout((p) => ({ ...p, headerTitle: e.target.value }))}
-                className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600">প্রার্থীর লাইন</label>
-              <input
-                value={layout.candidateLine}
-                onChange={(e) => setLayout((p) => ({ ...p, candidateLine: e.target.value }))}
-                className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600">স্লোগান</label>
-              <input
-                value={layout.slogan}
-                onChange={(e) => setLayout((p) => ({ ...p, slogan: e.target.value }))}
-                className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
-              />
-            </div>
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600">ভোটের তারিখ/সময়</label>
-              <input
-                value={layout.electionDateText}
-                onChange={(e) => setLayout((p) => ({ ...p, electionDateText: e.target.value }))}
-                className="w-full mt-1 bg-slate-50 border border-slate-300 rounded-lg px-3 py-2"
-              />
-            </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex gap-1">
+            {(["58mm", "80mm", "A4"] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => {
+                  setPreviewSize(sz);
+                  printVoterSlip(sampleVoter, sz, layout);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold cursor-pointer transition"
+              >
+                🖨️ {sz}
+              </button>
+            ))}
           </div>
-
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-bold text-slate-800">লোগো আপলোড / লিংক</span>
-              <label className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer">
-                {uploadingKind === "logo" ? "আপলোড হচ্ছে..." : "ফাইল আপলোড"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  disabled={uploadingKind !== null}
-                  onChange={(e) => handleFileChange(e, "logo")}
-                  className="hidden"
-                />
-              </label>
-            </div>
-            <input
-              value={layout.logoUrl}
-              onChange={(e) => setLayout((p) => ({ ...p, logoUrl: e.target.value }))}
-              placeholder="https://... (বা ফাইল আপলোড করুন)"
-              className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2"
-            />
-          </div>
-
-          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <span className="font-bold text-slate-800">ওয়াটারমার্ক (টেক্সট ও ছবি)</span>
-              <div className="flex items-center gap-2">
-                <div className="w-40">
-                  <PrintCustomSelect
-                    title="ওয়াটারমার্ক মোড"
-                    value={layout.watermarkMode}
-                    onChange={(v) => setLayout((p) => ({ ...p, watermarkMode: v as any }))}
-                    options={watermarkModeOptions}
-                  />
-                </div>
-                <label className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-emerald-700 text-white font-semibold cursor-pointer">
-                  {uploadingKind === "watermark" ? "আপলোড হচ্ছে..." : "ছবি আপলোড"}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploadingKind !== null}
-                    onChange={(e) => handleFileChange(e, "watermark")}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            </div>
-            <div className="grid sm:grid-cols-2 gap-2">
-              <input
-                value={layout.watermarkText}
-                onChange={(e) => setLayout((p) => ({ ...p, watermarkText: e.target.value }))}
-                placeholder="ওয়াটারমার্ক টেক্সট"
-                className="bg-white border border-slate-300 rounded-lg px-3 py-2"
-              />
-              <input
-                value={layout.watermarkImageUrl}
-                onChange={(e) => setLayout((p) => ({ ...p, watermarkImageUrl: e.target.value }))}
-                placeholder="ওয়াটারমার্ক ছবির URL"
-                className="bg-white border border-slate-300 rounded-lg px-3 py-2"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={layout.showLogo}
-                onChange={(e) => setLayout((p) => ({ ...p, showLogo: e.target.checked }))}
-              />
-              <span>লোগো</span>
-            </label>
-            <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={layout.showWatermark}
-                onChange={(e) => setLayout((p) => ({ ...p, showWatermark: e.target.checked }))}
-              />
-              <span>ওয়াটারমার্ক</span>
-            </label>
-            <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={layout.showSerialBadge}
-                onChange={(e) => setLayout((p) => ({ ...p, showSerialBadge: e.target.checked }))}
-              />
-              <span>ক্রমিক ব্যাজ</span>
-            </label>
-            <label className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2">
-              <input
-                type="checkbox"
-                checked={layout.showFooter}
-                onChange={(e) => setLayout((p) => ({ ...p, showFooter: e.target.checked }))}
-              />
-              <span>ফুটার</span>
-            </label>
-          </div>
-
-          <div className="grid sm:grid-cols-2 gap-3 text-xs">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-600">ফন্ট স্টাইল</label>
-              <div className="mt-1">
-                <PrintCustomSelect
-                  title="ফন্ট স্টাইল নির্বাচন"
-                  value={layout.fontStyle}
-                  onChange={(v) => setLayout((p) => ({ ...p, fontStyle: v as FontStyleId }))}
-                  options={fontStyleOptions}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">কালার</label>
-                <input
-                  type="color"
-                  value={layout.accentColor}
-                  onChange={(e) => setLayout((p) => ({ ...p, accentColor: e.target.value }))}
-                  className="w-full h-9 mt-1 rounded-lg cursor-pointer"
-                />
-              </div>
-              <div>
-                <label className="text-[11px] font-semibold text-slate-600">বর্ডার</label>
-                <div className="mt-1">
-                  <PrintCustomSelect
-                    title="বর্ডার স্টাইল"
-                    value={layout.borderStyle}
-                    onChange={(v) => setLayout((p) => ({ ...p, borderStyle: v as any }))}
-                    options={borderStyleOptions}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <label className="text-[11px] font-semibold text-slate-600">
-              ফন্ট সাইজ ({layout.fontScale.toFixed(2)}x)
-            </label>
-            <input
-              type="range"
-              min={0.75}
-              max={1.4}
-              step={0.05}
-              value={layout.fontScale}
-              onChange={(e) => setLayout((p) => ({ ...p, fontScale: parseFloat(e.target.value) }))}
-              className="w-full mt-1 accent-emerald-600"
-            />
-          </div>
-
-          <div>
-            <p className="text-xs font-bold text-slate-800 mb-2">Drag & Drop ফিল্ড অর্ডার</p>
-            <div className="space-y-1.5">
-              {layout.fieldOrder.map((key) => (
-                <div
-                  key={key}
-                  draggable
-                  onDragStart={() => setDragKey(key)}
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={() => handleDrop(key)}
-                  className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs cursor-grab active:cursor-grabbing"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-slate-400">⋮⋮</span>
-                    <input
-                      type="checkbox"
-                      checked={layout.visibleFields[key]}
-                      onChange={(e) =>
-                        setLayout((p) => ({
-                          ...p,
-                          visibleFields: { ...p.visibleFields, [key]: e.target.checked },
-                        }))
-                      }
-                    />
-                    <input
-                      value={layout.fieldLabels[key]}
-                      onChange={(e) =>
-                        setLayout((p) => ({
-                          ...p,
-                          fieldLabels: { ...p.fieldLabels, [key]: e.target.value },
-                        }))
-                      }
-                      className="bg-white border border-slate-200 rounded px-2 py-1 text-xs font-semibold w-36"
-                    />
-                  </div>
-                  <span className="text-[10px] text-slate-400">{key}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
           <button
             type="button"
             disabled={saving}
             onClick={onSave}
-            className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold shadow-sm cursor-pointer transition"
           >
-            {saving ? "সেভ হচ্ছে..." : "প্রিন্ট লেআউট সেভ করুন"}
+            {saving ? "সেভ হচ্ছে..." : "✓ ডিজাইন সেভ করুন"}
           </button>
         </div>
+      </div>
 
-        <div className="lg:col-span-5 bg-slate-200/70 border border-slate-300 rounded-2xl p-4 flex flex-col items-center">
-          <p className="text-xs font-bold text-slate-700 mb-3">
-            লাইভ প্রিভিউ ({previewSize} • {layout.fontScale.toFixed(2)}x)
-          </p>
-          <div
-            className="relative overflow-hidden bg-white text-slate-900 p-4 rounded-xl shadow-md w-full max-w-[340px]"
-            style={{
-              border: `2px ${layout.borderStyle} ${layout.accentColor}`,
-              fontFamily: fontMeta.cssFamily,
-              fontSize: `${Math.round(13 * layout.fontScale)}px`,
-            }}
-          >
-            {layout.showWatermark && (
-              <div
-                className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 -rotate-22 select-none"
-                style={{ opacity: layout.watermarkOpacity }}
-              >
-                {(layout.watermarkMode === "image" || layout.watermarkMode === "both") &&
-                  layout.watermarkImageUrl && (
-                    <img src={layout.watermarkImageUrl} alt="wm" className="max-h-24 object-contain" />
-                  )}
-                {(layout.watermarkMode === "text" || layout.watermarkMode === "both") &&
-                  layout.watermarkText && (
-                    <span
-                      className="font-extrabold"
+      {mode === "freeform" ? (
+        <div className="grid xl:grid-cols-12 gap-4 items-start">
+          {/* LEFT: Add Elements + Layers Panel */}
+          <div className="xl:col-span-3 bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-3">
+            <div>
+              <p className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider mb-2">
+                + নতুন এলিমেন্ট যোগ করুন
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("custom_text")}
+                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                >
+                  + টেক্সট
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("badge")}
+                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                >
+                  + ব্যাজ বক্স
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("field")}
+                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                >
+                  + ভোটার ফিল্ড
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("divider")}
+                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                >
+                  + রেখা
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("image")}
+                  className="col-span-2 px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold cursor-pointer transition"
+                >
+                  + ছবি / প্রতীক লেয়ার
+                </button>
+              </div>
+            </div>
+
+            <div className="border-t border-blue-50 pt-3">
+              <div className="flex items-center justify-between mb-2">
+                <p className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                  লেয়ারসমূহ ({layers.length})
+                </p>
+                <span className="text-[10px] text-slate-400">উপর থেকে নিচে</span>
+              </div>
+              <div className="space-y-1 max-h-[360px] overflow-y-auto pr-0.5">
+                {[...layers].reverse().map((l) => {
+                  const active = l.id === selectedLayer?.id;
+                  return (
+                    <div
+                      key={l.id}
+                      onClick={() => {
+                        setSelectedId(l.id);
+                        setRightTab("layer");
+                      }}
+                      className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition ${
+                        active
+                          ? "bg-blue-50 border-blue-300 text-blue-900 font-bold"
+                          : "bg-slate-50/70 border-slate-100 text-slate-700 hover:bg-blue-50/40"
+                      }`}
+                    >
+                      <span className="truncate text-[11px]">{l.label}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          title="উপরে তুলুন"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveLayerOrder(l.id, 1);
+                          }}
+                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          title="নিচে নামান"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveLayerOrder(l.id, -1);
+                          }}
+                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          title={l.locked ? "আনলক" : "লক"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateLayers((prev) =>
+                              prev.map((x) =>
+                                x.id === l.id ? { ...x, locked: !x.locked } : x
+                              )
+                            );
+                          }}
+                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[10px] cursor-pointer"
+                        >
+                          {l.locked ? "🔒" : "🔓"}
+                        </button>
+                        <button
+                          type="button"
+                          title={l.visible ? "লুকান" : "দেখান"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateLayers((prev) =>
+                              prev.map((x) =>
+                                x.id === l.id ? { ...x, visible: !x.visible } : x
+                              )
+                            );
+                          }}
+                          className={`px-1 py-0.5 rounded border text-[10px] cursor-pointer ${
+                            l.visible
+                              ? "bg-white border-blue-200 text-blue-700"
+                              : "bg-slate-100 border-slate-200 text-slate-400"
+                          }`}
+                        >
+                          {l.visible ? "👁" : "—"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* CENTER: Interactive Photoshop Canvas */}
+          <div className="xl:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center">
+            <div className="w-full flex items-center justify-between text-[11px] font-bold text-slate-600 mb-3">
+              <span>ক্যানভাস ({previewSize} • ড্র্যাগ করে সরান)</span>
+              {selectedLayer && (
+                <span className="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700">
+                  X: {selectedLayer.x}% • Y: {selectedLayer.y}%
+                </span>
+              )}
+            </div>
+
+            <div
+              ref={canvasRef}
+              onClick={() => setRightTab("global")}
+              className="relative bg-white text-slate-900 rounded-xl shadow-lg w-full max-w-[340px] overflow-hidden select-none touch-none"
+              style={{
+                height: `${canvasHeight}px`,
+                border: `2px ${layout.borderStyle} ${layout.accentColor}`,
+                fontFamily: fontMeta.cssFamily,
+                backgroundImage: showGridOverlay
+                  ? "linear-gradient(to right, rgba(37,99,235,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.08) 1px, transparent 1px)"
+                  : undefined,
+                backgroundSize: showGridOverlay ? "17px 17px" : undefined,
+              }}
+            >
+              {layers
+                .filter((l) => l.visible)
+                .map((layer, idx) => {
+                  const isSel = layer.id === selectedLayer?.id;
+                  const fSize = Math.max(8, Math.round(layer.fontSize * layout.fontScale));
+
+                  return (
+                    <div
+                      key={layer.id}
+                      onPointerDown={(e) => handleCanvasPointerDown(e, layer)}
+                      onPointerMove={handleCanvasPointerMove}
+                      onPointerUp={handleCanvasPointerUp}
+                      onPointerCancel={handleCanvasPointerUp}
+                      className={`absolute transition-shadow ${
+                        layer.locked ? "cursor-not-allowed" : "cursor-move"
+                      } ${
+                        isSel
+                          ? "ring-2 ring-blue-500 ring-offset-1 shadow-sm"
+                          : "hover:ring-1 hover:ring-blue-300"
+                      }`}
                       style={{
-                        color: layout.accentColor,
-                        fontSize: `${Math.round(28 * layout.fontScale)}px`,
+                        left: `${layer.x}%`,
+                        top: `${layer.y}%`,
+                        width: `${layer.width}%`,
+                        fontSize: `${fSize}px`,
+                        fontWeight: layer.fontWeight,
+                        textAlign: layer.align,
+                        color: layer.color,
+                        backgroundColor: layer.bgColor,
+                        border:
+                          layer.type === "divider"
+                            ? "none"
+                            : `${layer.borderWidth}px solid ${layer.borderColor}`,
+                        borderBottom:
+                          layer.type === "divider"
+                            ? `${Math.max(1, layer.borderWidth)}px dashed ${layer.borderColor}`
+                            : undefined,
+                        borderRadius: `${layer.borderRadius}px`,
+                        padding: layer.type === "divider" ? 0 : `${layer.padding}px`,
+                        opacity: layer.opacity,
+                        transform: `rotate(${layer.rotation}deg)`,
+                        zIndex: layer.type === "watermark" ? 1 : idx + 2,
+                        lineHeight: 1.3,
                       }}
                     >
-                      {layout.watermarkText}
-                    </span>
-                  )}
+                      {(layer.type === "logo" || layer.type === "image") &&
+                        (layer.imageUrl || (layer.type === "logo" && layout.logoUrl) ? (
+                          <img
+                            src={layer.imageUrl || layout.logoUrl}
+                            alt={layer.label}
+                            className="max-h-12 object-contain mx-auto pointer-events-none"
+                          />
+                        ) : (
+                          <div className="border border-dashed border-blue-300 rounded-lg py-2 text-[10px] text-blue-600 text-center">
+                            ছবি যোগ করুন
+                          </div>
+                        ))}
+
+                      {layer.type === "watermark" && (
+                        <div className="pointer-events-none text-center">
+                          {(layer.imageUrl || layout.watermarkImageUrl) && (
+                            <img
+                              src={layer.imageUrl || layout.watermarkImageUrl}
+                              alt="wm"
+                              className="max-h-20 object-contain mx-auto"
+                            />
+                          )}
+                          {(layer.text ?? layout.watermarkText) && (
+                            <span>{layer.text ?? layout.watermarkText}</span>
+                          )}
+                        </div>
+                      )}
+
+                      {layer.type === "serial" && (
+                        <div>
+                          {layout.fieldLabels.serial_no}: {sampleVoter.serial_no}
+                        </div>
+                      )}
+
+                      {layer.type === "field" && layer.fieldKey && (
+                        <div>
+                          <span className="text-slate-500 font-normal">
+                            {layout.fieldLabels[layer.fieldKey]}:{" "}
+                          </span>
+                          <strong>{(sampleVoter as any)[layer.fieldKey] || "-"}</strong>
+                        </div>
+                      )}
+
+                      {layer.type === "fields_table" && (
+                        <div className="divide-y divide-dotted divide-slate-200 text-left">
+                          {layout.fieldOrder
+                            .filter((k) => k !== "serial_no" && layout.visibleFields[k])
+                            .map((k) => (
+                              <div key={k} className="flex justify-between py-0.5 gap-2">
+                                <span className="text-slate-500">{layout.fieldLabels[k]}</span>
+                                <span className="font-bold text-right">
+                                  {(sampleVoter as any)[k] || "-"}
+                                </span>
+                              </div>
+                            ))}
+                        </div>
+                      )}
+
+                      {(layer.type === "header" ||
+                        layer.type === "candidate" ||
+                        layer.type === "slogan" ||
+                        layer.type === "footer" ||
+                        layer.type === "custom_text" ||
+                        layer.type === "badge") && (
+                        <div>
+                          {(layer.text ??
+                            (layer.type === "header"
+                              ? layout.headerTitle
+                              : layer.type === "candidate"
+                              ? layout.candidateLine
+                              : layer.type === "slogan"
+                              ? layout.slogan
+                              : layout.electionDateText))
+                            .replace(/\{name\}/g, sampleVoter.name)
+                            .replace(/\{serial_no\}/g, sampleVoter.serial_no)
+                            .replace(/\{ward_name\}/g, sampleVoter.ward_name)
+                            .replace(/\{address_full\}/g, sampleVoter.address_full)}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+
+          {/* RIGHT: Properties Inspector & Global Settings */}
+          <div className="xl:col-span-4 bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-blue-50 border border-blue-100">
+              <button
+                type="button"
+                onClick={() => setRightTab("layer")}
+                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  rightTab === "layer"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                🎛️ লেয়ার প্রোপার্টি
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("global")}
+                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                  rightTab === "global"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                ⚙️ গ্লোবাল ও ফিল্ড
+              </button>
+            </div>
+
+            {rightTab === "layer" && selectedLayer ? (
+              <div className="space-y-3 text-xs">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-blue-50">
+                  <input
+                    value={selectedLayer.label}
+                    onChange={(e) => updateSelectedLayer({ label: e.target.value })}
+                    className="font-extrabold text-slate-900 bg-slate-50 border border-blue-100 rounded-lg px-2.5 py-1 text-xs w-44"
+                  />
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const copy: FreeformLayer = {
+                          ...selectedLayer,
+                          id: `layer-${Date.now()}`,
+                          label: `${selectedLayer.label} কপি`,
+                          x: Math.min(85, selectedLayer.x + 4),
+                          y: Math.min(90, selectedLayer.y + 4),
+                        };
+                        updateLayers((prev) => [...prev, copy]);
+                        setSelectedId(copy.id);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-blue-50 text-blue-700 font-bold text-[10px] cursor-pointer"
+                    >
+                      ডুপ্লিকেট
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rem = layers.filter((l) => l.id !== selectedLayer.id);
+                        updateLayers(() => rem);
+                        setSelectedId(rem[0]?.id || "");
+                      }}
+                      className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 font-bold text-[10px] cursor-pointer"
+                    >
+                      ডিলিট
+                    </button>
+                  </div>
+                </div>
+
+                {(selectedLayer.type === "custom_text" ||
+                  selectedLayer.type === "badge" ||
+                  selectedLayer.type === "header" ||
+                  selectedLayer.type === "candidate" ||
+                  selectedLayer.type === "slogan" ||
+                  selectedLayer.type === "footer" ||
+                  selectedLayer.type === "watermark") && (
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600">
+                      টেক্সট (ডাইনামিক: {"{name}"}, {"{serial_no}"}, {"{ward_name}"})
+                    </label>
+                    <input
+                      value={selectedLayer.text ?? ""}
+                      onChange={(e) => updateSelectedLayer({ text: e.target.value })}
+                      className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs select-text"
+                    />
+                  </div>
+                )}
+
+                {selectedLayer.type === "field" && (
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600">
+                      ভোটার ফিল্ড নির্বাচন
+                    </label>
+                    <div className="mt-1">
+                      <PrintCustomSelect
+                        title="ভোটার ফিল্ড"
+                        value={selectedLayer.fieldKey || "name"}
+                        onChange={(v) =>
+                          updateSelectedLayer({
+                            fieldKey: v as SlipFieldKey,
+                            label:
+                              VOTER_FIELD_OPTIONS.find((o) => o.value === v)?.label || v,
+                          })
+                        }
+                        options={VOTER_FIELD_OPTIONS}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {(selectedLayer.type === "logo" ||
+                  selectedLayer.type === "image" ||
+                  selectedLayer.type === "watermark") && (
+                  <div className="space-y-1.5 bg-slate-50 border border-blue-100 rounded-xl p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-slate-700">ছবির লিংক বা আপলোড</span>
+                      <label className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold cursor-pointer">
+                        {uploadingKind ? "আপলোড..." : "আপলোড"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) =>
+                            handleFileChange(
+                              e,
+                              selectedLayer.type === "watermark" ? "watermark" : "logo"
+                            )
+                          }
+                        />
+                      </label>
+                    </div>
+                    <input
+                      value={selectedLayer.imageUrl || ""}
+                      onChange={(e) => updateSelectedLayer({ imageUrl: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full bg-white border border-blue-100 rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">X ({selectedLayer.x}%)</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={90}
+                      value={selectedLayer.x}
+                      onChange={(e) => updateSelectedLayer({ x: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">Y ({selectedLayer.y}%)</label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={94}
+                      value={selectedLayer.y}
+                      onChange={(e) => updateSelectedLayer({ y: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">প্রস্থ ({selectedLayer.width}%)</label>
+                    <input
+                      type="range"
+                      min={10}
+                      max={100}
+                      value={selectedLayer.width}
+                      onChange={(e) => updateSelectedLayer({ width: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      ফন্ট সাইজ ({selectedLayer.fontSize}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={8}
+                      max={38}
+                      value={selectedLayer.fontSize}
+                      onChange={(e) => updateSelectedLayer({ fontSize: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      ঘূর্ণন ({selectedLayer.rotation}°)
+                    </label>
+                    <input
+                      type="range"
+                      min={-45}
+                      max={45}
+                      value={selectedLayer.rotation}
+                      onChange={(e) => updateSelectedLayer({ rotation: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      অপাসিটি ({Math.round(selectedLayer.opacity * 100)}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={1}
+                      step={0.05}
+                      value={selectedLayer.opacity}
+                      onChange={(e) => updateSelectedLayer({ opacity: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      প্যাডিং ({selectedLayer.padding}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={16}
+                      value={selectedLayer.padding}
+                      onChange={(e) => updateSelectedLayer({ padding: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(["left", "center", "right"] as const).map((al) => (
+                    <button
+                      key={al}
+                      type="button"
+                      onClick={() => updateSelectedLayer({ align: al })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                        selectedLayer.align === al
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      {al === "left" ? "বামে" : al === "center" ? "মাঝে" : "ডানে"}
+                    </button>
+                  ))}
+                  {(["normal", "bold", "extrabold"] as const).map((fw) => (
+                    <button
+                      key={fw}
+                      type="button"
+                      onClick={() => updateSelectedLayer({ fontWeight: fw })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                        selectedLayer.fontWeight === fw
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-slate-50 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      {fw === "normal" ? "নরমাল" : fw === "bold" ? "বোল্ড" : "হেভি"}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">টেক্সট রঙ</label>
+                    <input
+                      type="color"
+                      value={selectedLayer.color.startsWith("#") ? selectedLayer.color : "#0f172a"}
+                      onChange={(e) => updateSelectedLayer({ color: e.target.value })}
+                      className="w-full h-8 rounded-lg cursor-pointer mt-0.5"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">ব্যাকগ্রাউন্ড</label>
+                    <div className="flex items-center gap-1 mt-0.5">
+                      <input
+                        type="color"
+                        value={
+                          selectedLayer.bgColor.startsWith("#") ? selectedLayer.bgColor : "#eff6ff"
+                        }
+                        onChange={(e) => updateSelectedLayer({ bgColor: e.target.value })}
+                        className="w-full h-8 rounded-lg cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        title="স্বচ্ছ করুন"
+                        onClick={() => updateSelectedLayer({ bgColor: "transparent" })}
+                        className="px-1.5 py-1.5 rounded bg-slate-100 text-[9px] font-bold cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">বর্ডার রঙ</label>
+                    <input
+                      type="color"
+                      value={
+                        selectedLayer.borderColor.startsWith("#")
+                          ? selectedLayer.borderColor
+                          : "#2563eb"
+                      }
+                      onChange={(e) => updateSelectedLayer({ borderColor: e.target.value })}
+                      className="w-full h-8 rounded-lg cursor-pointer mt-0.5"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      বর্ডার ({selectedLayer.borderWidth}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={4}
+                      value={selectedLayer.borderWidth}
+                      onChange={(e) => updateSelectedLayer({ borderWidth: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-slate-500 font-bold">
+                      রাউন্ড ({selectedLayer.borderRadius}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={30}
+                      value={selectedLayer.borderRadius}
+                      onChange={(e) => updateSelectedLayer({ borderRadius: Number(e.target.value) })}
+                      className="w-full accent-blue-600"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">
+                    ক্যানভাসের উচ্চতা ({canvasHeight}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={340}
+                    max={640}
+                    step={10}
+                    value={canvasHeight}
+                    onChange={(e) =>
+                      setLayout((p) => ({ ...p, canvasHeightPx: Number(e.target.value) }))
+                    }
+                    className="w-full mt-1 accent-blue-600"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600">বর্ডার রঙ</label>
+                    <input
+                      type="color"
+                      value={layout.accentColor}
+                      onChange={(e) => setLayout((p) => ({ ...p, accentColor: e.target.value }))}
+                      className="w-full h-9 mt-1 rounded-lg cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-slate-600">বর্ডার স্টাইল</label>
+                    <div className="mt-1">
+                      <PrintCustomSelect
+                        title="বর্ডার স্টাইল"
+                        value={layout.borderStyle}
+                        onChange={(v) => setLayout((p) => ({ ...p, borderStyle: v as any }))}
+                        options={borderStyleOptions}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">ফন্ট স্টাইল</label>
+                  <div className="mt-1">
+                    <PrintCustomSelect
+                      title="ফন্ট স্টাইল নির্বাচন"
+                      value={layout.fontStyle}
+                      onChange={(v) => setLayout((p) => ({ ...p, fontStyle: v as FontStyleId }))}
+                      options={fontStyleOptions}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <p className="text-[11px] font-bold text-slate-700 mb-1.5">
+                    টেবিল ফিল্ড অর্ডার ও লেবেল
+                  </p>
+                  <div className="space-y-1 max-h-48 overflow-y-auto">
+                    {layout.fieldOrder.map((key) => (
+                      <div
+                        key={key}
+                        draggable
+                        onDragStart={() => setDragFieldKey(key)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => handleFieldDrop(key)}
+                        className="flex items-center justify-between gap-2 bg-slate-50 border border-blue-100 rounded-lg px-2.5 py-1.5 cursor-grab"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-slate-400">⋮⋮</span>
+                          <input
+                            type="checkbox"
+                            checked={layout.visibleFields[key]}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                visibleFields: {
+                                  ...p.visibleFields,
+                                  [key]: e.target.checked,
+                                },
+                              }))
+                            }
+                          />
+                          <input
+                            value={layout.fieldLabels[key]}
+                            onChange={(e) =>
+                              setLayout((p) => ({
+                                ...p,
+                                fieldLabels: {
+                                  ...p.fieldLabels,
+                                  [key]: e.target.value,
+                                },
+                              }))
+                            }
+                            className="bg-white border border-blue-100 rounded px-2 py-0.5 text-xs font-semibold w-28"
+                          />
+                        </div>
+                        <span className="text-[10px] text-slate-400">{key}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
-            <div className="relative z-10 space-y-2 text-center">
-              {layout.showLogo && layout.logoUrl && (
-                <img src={layout.logoUrl} alt="logo" className="h-8 mx-auto object-contain" />
-              )}
-              <p
-                className="font-extrabold"
-                style={{ color: layout.accentColor, fontSize: `${Math.round(15 * layout.fontScale)}px` }}
-              >
-                {layout.headerTitle}
-              </p>
-              <p className="text-slate-600" style={{ fontSize: `${Math.round(11 * layout.fontScale)}px` }}>
-                {layout.candidateLine}
-              </p>
-              {layout.slogan && (
-                <p
-                  className="font-bold"
-                  style={{ color: layout.accentColor, fontSize: `${Math.round(11 * layout.fontScale)}px` }}
-                >
-                  {layout.slogan}
-                </p>
-              )}
-              {layout.showSerialBadge && layout.visibleFields.serial_no && (
-                <p
-                  className="font-extrabold py-1"
-                  style={{ color: layout.accentColor, fontSize: `${Math.round(17 * layout.fontScale)}px` }}
-                >
-                  {layout.fieldLabels.serial_no}: {sampleVoter.serial_no}
-                </p>
-              )}
-              <div className="text-left divide-y divide-dotted divide-slate-200">
-                {layout.fieldOrder
-                  .filter((k) => k !== "serial_no" && layout.visibleFields[k])
-                  .map((k) => (
-                    <div key={k} className="flex justify-between py-1 gap-2">
-                      <span className="text-slate-500">{layout.fieldLabels[k]}</span>
-                      <span className="font-bold text-right">{(sampleVoter as any)[k] || "-"}</span>
-                    </div>
-                  ))}
+          </div>
+        </div>
+      ) : (
+        /* STRUCTURED CLASSIC TEMPLATE MODE */
+        <div className="grid lg:grid-cols-12 gap-4 items-start">
+          <div className="lg:col-span-7 bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-4">
+            <div className="grid sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">হেডার শিরোনাম</label>
+                <input
+                  value={layout.headerTitle}
+                  onChange={(e) => setLayout((p) => ({ ...p, headerTitle: e.target.value }))}
+                  className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2"
+                />
               </div>
-              {layout.showFooter && (
-                <p
-                  className="text-slate-500 pt-2 border-t border-dashed border-slate-300"
-                  style={{ fontSize: `${Math.round(10.5 * layout.fontScale)}px` }}
-                >
-                  {layout.electionDateText}
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">প্রার্থীর লাইন</label>
+                <input
+                  value={layout.candidateLine}
+                  onChange={(e) => setLayout((p) => ({ ...p, candidateLine: e.target.value }))}
+                  className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">স্লোগান</label>
+                <input
+                  value={layout.slogan}
+                  onChange={(e) => setLayout((p) => ({ ...p, slogan: e.target.value }))}
+                  className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">ভোটের তারিখ/সময়</label>
+                <input
+                  value={layout.electionDateText}
+                  onChange={(e) => setLayout((p) => ({ ...p, electionDateText: e.target.value }))}
+                  className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2"
+                />
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600">ফন্ট স্টাইল</label>
+                <div className="mt-1">
+                  <PrintCustomSelect
+                    title="ফন্ট স্টাইল নির্বাচন"
+                    value={layout.fontStyle}
+                    onChange={(v) => setLayout((p) => ({ ...p, fontStyle: v as FontStyleId }))}
+                    options={fontStyleOptions}
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">কালার</label>
+                  <input
+                    type="color"
+                    value={layout.accentColor}
+                    onChange={(e) => setLayout((p) => ({ ...p, accentColor: e.target.value }))}
+                    className="w-full h-9 mt-1 rounded-lg cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">বর্ডার</label>
+                  <div className="mt-1">
+                    <PrintCustomSelect
+                      title="বর্ডার স্টাইল"
+                      value={layout.borderStyle}
+                      onChange={(v) => setLayout((p) => ({ ...p, borderStyle: v as any }))}
+                      options={borderStyleOptions}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center">
+            <p className="text-xs font-bold text-slate-700 mb-3">
+              লাইভ প্রিভিউ ({previewSize} • {layout.fontScale.toFixed(2)}x)
+            </p>
+            <div
+              className="relative overflow-hidden bg-white text-slate-900 p-4 rounded-xl shadow-md w-full max-w-[340px]"
+              style={{
+                border: `2px ${layout.borderStyle} ${layout.accentColor}`,
+                fontFamily: fontMeta.cssFamily,
+                fontSize: `${Math.round(13 * layout.fontScale)}px`,
+              }}
+            >
+              <div className="relative z-10 space-y-2 text-center">
+                <p className="font-extrabold" style={{ color: layout.accentColor }}>
+                  {layout.headerTitle}
                 </p>
-              )}
+                <p className="text-slate-600 text-xs">{layout.candidateLine}</p>
+                {layout.showSerialBadge && layout.visibleFields.serial_no && (
+                  <p className="font-extrabold py-1" style={{ color: layout.accentColor }}>
+                    {layout.fieldLabels.serial_no}: {sampleVoter.serial_no}
+                  </p>
+                )}
+                <div className="text-left divide-y divide-dotted divide-slate-200 text-xs">
+                  {layout.fieldOrder
+                    .filter((k) => k !== "serial_no" && layout.visibleFields[k])
+                    .map((k) => (
+                      <div key={k} className="flex justify-between py-1 gap-2">
+                        <span className="text-slate-500">{layout.fieldLabels[k]}</span>
+                        <span className="font-bold text-right">{(sampleVoter as any)[k] || "-"}</span>
+                      </div>
+                    ))}
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
