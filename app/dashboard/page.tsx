@@ -760,9 +760,31 @@ export default function DashboardPage() {
       if (isAdminRole(p?.role) || isManagerRole(p?.role)) {
         await loadAdminData();
       } else {
-        const { data: myOps } = await supabase.rpc("get_my_opinions");
+        const [{ data: myOps }, { data: volTasks }, { data: volChecks }] =
+          await Promise.all([
+            supabase.rpc("get_my_opinions"),
+            isVolunteerRole(p?.role)
+              ? supabase
+                  .from("volunteer_tasks")
+                  .select("*")
+                  .eq("volunteer_id", uid)
+                  .order("created_at", { ascending: false })
+              : Promise.resolve({ data: [] }),
+            isVolunteerRole(p?.role)
+              ? supabase
+                  .from("volunteer_checkins")
+                  .select("*")
+                  .eq("volunteer_id", uid)
+                  .order("created_at", { ascending: false })
+                  .limit(100)
+              : Promise.resolve({ data: [] }),
+          ]);
         if (active && Array.isArray(myOps)) {
           setMyOpinions(myOps as OpinionRow[]);
+        }
+        if (active && isVolunteerRole(p?.role)) {
+          setVolunteerTasks((volTasks as VolunteerTaskRow[]) || []);
+          setVolunteerCheckins((volChecks as VolunteerCheckinRow[]) || []);
         }
       }
     };
@@ -1987,15 +2009,21 @@ export default function DashboardPage() {
     note?: string;
   }) {
     if (!profile?.id) return false;
-    const { error } = await supabase.from("volunteer_checkins").insert({
-      volunteer_id: profile.id,
-      ...payload,
-    });
+    const { data, error } = await supabase
+      .from("volunteer_checkins")
+      .insert({
+        volunteer_id: profile.id,
+        ...payload,
+      })
+      .select("*")
+      .single();
     if (error) {
       showAlert("রিপোর্ট জমা ব্যর্থ: " + error.message, "error");
       return false;
     }
-    await loadAdminData();
+    if (data) {
+      setVolunteerCheckins((prev) => [data as VolunteerCheckinRow, ...prev]);
+    }
     showToast("দৈনিক রিপোর্ট জমা হয়েছে ✓");
     return true;
   }
