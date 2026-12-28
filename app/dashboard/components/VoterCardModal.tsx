@@ -146,25 +146,40 @@ export function VoterCardModal({
                   </p>
                 </div>
                 {!isUser && (
-                  <button
-                    type="button"
-                    disabled={savingMeta}
-                    onClick={async () => {
-                      setSavingMeta(true);
-                      try {
-                        const clean = stripUnclearNote(voter.follow_up_note);
-                        await onUpdateFieldMeta(voter.id, {
-                          follow_up_note: clean,
-                        });
-                        setNote(clean);
-                      } finally {
-                        setSavingMeta(false);
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[10px] font-bold shrink-0 cursor-pointer hover:bg-amber-100"
-                  >
-                    ✓ মার্ক সরান
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const first = unclearFields[0];
+                        if (first && first !== "serial_no" && first !== "voter_no") {
+                          setCorrField(first);
+                        }
+                        setCorrOpen(true);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-bold cursor-pointer hover:bg-blue-700"
+                    >
+                      ✏️ এডিট
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingMeta}
+                      onClick={async () => {
+                        setSavingMeta(true);
+                        try {
+                          const clean = stripUnclearNote(voter.follow_up_note);
+                          await onUpdateFieldMeta(voter.id, {
+                            follow_up_note: clean,
+                          });
+                          setNote(clean);
+                        } finally {
+                          setSavingMeta(false);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[10px] font-bold cursor-pointer hover:bg-amber-100"
+                    >
+                      ✓ মার্ক সরান
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

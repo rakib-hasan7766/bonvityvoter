@@ -2818,6 +2818,21 @@ export default function DashboardPage() {
             pdfPreview={pdfPreview}
             onClearPdfPreview={() => setPdfPreview(null)}
             onImportPdfPreview={importPdfPreview}
+            onUpdatePdfVoter={(idx, updated) => {
+              setPdfPreview((prev) => {
+                if (!prev) return prev;
+                const nextVoters = prev.voters.map((item, i) =>
+                  i === idx ? updated : item
+                );
+                return {
+                  ...prev,
+                  voters: nextVoters,
+                  unclearCount: nextVoters.filter((x) => x.unclear_fields.length > 0)
+                    .length,
+                };
+              });
+              showToast("ভোটারের তথ্য আপডেট হয়েছে ✓");
+            }}
             onProcessFiles={processExcelFiles}
             onFileInputChange={handleFileUpload}
             onDeleteUpload={deleteUpload}
