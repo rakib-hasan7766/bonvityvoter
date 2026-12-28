@@ -29,18 +29,25 @@ export function getPushPermission(): NotificationPermission | "unsupported" {
   return Notification.permission;
 }
 
-async function saveSubscriptionToDb(sub: PushSubscription) {
+async function saveSubscriptionToDb(sub: PushSubscription): Promise<string | null> {
   const json = sub.toJSON();
   const p256dh = json.keys?.p256dh;
   const auth = json.keys?.auth;
-  if (!sub.endpoint || !p256dh || !auth) return;
+  if (!sub.endpoint || !p256dh || !auth) {
+    return "সাবস্ক্রিপশন কী পাওয়া যায়নি।";
+  }
 
-  await supabase.rpc("upsert_push_subscription", {
+  const { error } = await supabase.rpc("upsert_push_subscription", {
     p_endpoint: sub.endpoint,
     p_p256dh: p256dh,
     p_auth: auth,
     p_user_agent: navigator.userAgent.slice(0, 200),
   });
+
+  if (error) {
+    return error.message;
+  }
+  return null;
 }
 
 export async function subscribeToWebPush(): Promise<{
@@ -69,25 +76,30 @@ export async function subscribeToWebPush(): Promise<{
       };
     }
 
+    if (!VAPID_PUBLIC_KEY) {
+      return {
+        ok: false,
+        permission,
+        error:
+          "VAPID Public Key বিল্ডে যুক্ত হয়নি (Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY যোগ করে Redeploy করুন)।",
+      };
+    }
+
     await navigator.serviceWorker.register("/sw.js");
     const reg = await navigator.serviceWorker.ready;
 
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
-      if (!VAPID_PUBLIC_KEY) {
-        return {
-          ok: false,
-          permission,
-          error: "VAPID Public Key সেট করা নেই।",
-        };
-      }
       sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
       });
     }
 
-    await saveSubscriptionToDb(sub);
+    const dbErr = await saveSubscriptionToDb(sub);
+    if (dbErr) {
+      return { ok: false, permission, error: `DB Error: ${dbErr}` };
+    }
     return { ok: true, permission: "granted" };
   } catch (err: any) {
     return {
@@ -98,9 +110,20 @@ export async function subscribeToWebPush(): Promise<{
   }
 }
 
-export async function syncExistingPushSubscription() {
-  if (!isPushSupported() || Notification.permission !== "granted") return;
-  if (!VAPID_PUBLIC_KEY) return;
+export async function syncExistingPushSubscription(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  if (!isPushSupported() || Notification.permission !== "granted") {
+    return { ok: false };
+  }
+  if (!VAPID_PUBLIC_KEY) {
+    return {
+      ok: false,
+      error:
+        "VAPID Public Key সেট করা নেই (Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY যোগ করে Redeploy করুন)।",
+    };
+  }
   try {
     await navigator.serviceWorker.register("/sw.js");
     const reg = await navigator.serviceWorker.ready;
@@ -111,8 +134,22 @@ export async function syncExistingPushSubscription() {
         applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY) as BufferSource,
       });
     }
-    await saveSubscriptionToDb(sub);
-  } catch {}
+    const dbErr = await saveSubscriptionToDb(sub);
+    if (dbErr) return { ok: false, error: dbErr };
+    return { ok: true };
+  } catch (err: any) {
+    return { ok: false, error: err?.message };
+  }
+}
+
+export interface TriggerPushResult {
+  ok: boolean;
+  sent?: number;
+  total?: number;
+  skipped?: boolean;
+  reason?: string;
+  error?: string;
+  errors?: string[];
 }
 
 export async function triggerWebPush(payload: {
@@ -128,11 +165,11 @@ export async function triggerWebPush(payload: {
   body: string;
   url?: string;
   tag?: string;
-}) {
+}): Promise<TriggerPushResult> {
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
-    await fetch("/api/push/send", {
+    const res = await fetch("/api/push/send", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -140,5 +177,9 @@ export async function triggerWebPush(payload: {
       },
       body: JSON.stringify(payload),
     });
-  } catch {}
+    const json = (await res.json()) as TriggerPushResult;
+    return json;
+  } catch (err: any) {
+    return { ok: false, error: err?.message || "Network error" };
+  }
 }

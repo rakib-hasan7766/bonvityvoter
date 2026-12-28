@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 import {
   getPushPermission,
   isPushSupported,
@@ -14,6 +15,7 @@ export function PushNotificationGate() {
   const [permission, setPermission] = useState<
     NotificationPermission | "unsupported"
   >("granted");
+  const [subscribedOk, setSubscribedOk] = useState(true);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -22,18 +24,44 @@ export function PushNotificationGate() {
     setSupported(true);
     const perm = getPushPermission();
     setPermission(perm);
+
     if (perm === "granted") {
-      syncExistingPushSubscription();
+      syncExistingPushSubscription().then((res) => {
+        if (!res.ok && res.error) {
+          setSubscribedOk(false);
+          setErrorMsg(res.error);
+        } else {
+          setSubscribedOk(true);
+        }
+      });
+    } else {
+      setSubscribedOk(false);
     }
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (
+        (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") &&
+        getPushPermission() === "granted"
+      ) {
+        syncExistingPushSubscription().then((res) => {
+          if (res.ok) setSubscribedOk(true);
+        });
+      }
+    });
+
+    return () => {
+      listener.subscription.unsubscribe();
+    };
   }, []);
 
-  if (!supported || permission === "granted") return null;
+  if (!supported || (permission === "granted" && subscribedOk)) return null;
 
   const handleEnable = async () => {
     setBusy(true);
     setErrorMsg("");
     const res = await subscribeToWebPush();
     setPermission(res.permission);
+    setSubscribedOk(res.ok);
     if (!res.ok && res.error) {
       setErrorMsg(res.error);
     }
@@ -92,9 +120,18 @@ export function PushNotificationGate() {
         )}
 
         {errorMsg && (
-          <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-400/25 rounded-xl p-2.5 text-center">
-            {errorMsg}
-          </p>
+          <div className="text-xs text-amber-200 bg-amber-500/15 border border-amber-400/30 rounded-xl p-3 text-center space-y-2">
+            <p>{errorMsg}</p>
+            {permission === "granted" && (
+              <button
+                type="button"
+                onClick={() => setSubscribedOk(true)}
+                className="text-[11px] underline text-slate-300 cursor-pointer"
+              >
+                আপাতত বন্ধ করুন
+              </button>
+            )}
+          </div>
         )}
       </div>
     </div>
@@ -102,34 +139,56 @@ export function PushNotificationGate() {
 }
 
 export function PushTestButton() {
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
-  const [supported, setSupported] = useState(false);
-
-  useEffect(() => {
-    setSupported(isPushSupported());
-  }, []);
-
-  if (!supported) return null;
+  const [label, setLabel] = useState("📲 পুশ");
 
   return (
     <button
       type="button"
       onClick={async () => {
-        setStatus("sending");
-        await subscribeToWebPush();
-        await triggerWebPush({
+        if (!isPushSupported()) {
+          alert(
+            "এই ব্রাউজার/ইন-অ্যাপ ব্রাউজারে পুশ সাপোর্ট নেই। অনুগ্রহ করে Chrome/Edge দিয়ে খুলুন অথবা iPhone-এ Share → Add to Home Screen করে অ্যাপ খুলুন।"
+          );
+          return;
+        }
+        setLabel("পাঠাচ্ছে...");
+        const subRes = await subscribeToWebPush();
+        if (!subRes.ok) {
+          setLabel("⚠️ সেটআপ বাকি");
+          alert(subRes.error || "পুশ সাবস্ক্রিপশন ব্যর্থ হয়েছে।");
+          setTimeout(() => setLabel("📲 পুশ"), 3000);
+          return;
+        }
+        const res = await triggerWebPush({
           eventType: "test",
           title: "বনভেটি ২০২৭ — টেস্ট নোটিফিকেশন",
           body: "ফোনে পুশ নোটিফিকেশন সঠিকভাবে কাজ করছে ✓",
           url: "/dashboard",
         });
-        setStatus("sent");
-        setTimeout(() => setStatus("idle"), 2500);
+        if (res.skipped) {
+          setLabel("⚠️ Key নেই");
+          alert(
+            "Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY এবং SUPABASE_SERVICE_ROLE_KEY যোগ করে Redeploy করুন।"
+          );
+        } else if (!res.ok) {
+          setLabel("❌ ব্যর্থ");
+          alert(res.error || "পুশ পাঠানো যায়নি।");
+        } else if ((res.sent ?? 0) > 0) {
+          setLabel(`✓ ${res.sent}টি`);
+        } else {
+          setLabel("⚠️ ০টি");
+          alert(
+            res.errors && res.errors.length > 0
+              ? `Push Error: ${res.errors[0]}`
+              : "কোনো সাবস্ক্রাইব করা ডিভাইস পাওয়া যায়নি।"
+          );
+        }
+        setTimeout(() => setLabel("📲 পুশ"), 3500);
       }}
       title="পুশ নোটিফিকেশন টেস্ট করুন"
-      className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer hidden sm:inline-flex items-center gap-1"
+      className="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
     >
-      <span>{status === "sent" ? "✓ পাঠানো হয়েছে" : "📲 টেস্ট পুশ"}</span>
+      <span>{label}</span>
     </button>
   );
 }
