@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { fetchSiteSettings } from "@/lib/site-settings";
+import { fetchSiteSettings, parseSiteSettings } from "@/lib/site-settings";
 import {
   DEFAULT_PUBLIC_INFO,
   PUBLIC_INFO_KEY,
@@ -137,6 +137,7 @@ export default function Home() {
   const [notice, setNotice] = useState<NoticeData>(DEFAULT_NOTICE);
   const [noticeSeen, setNoticeSeen] = useState(true);
   const [showNoticeBell, setShowNoticeBell] = useState(true);
+  const [showGalleryOnHome, setShowGalleryOnHome] = useState(true);
 
   const [opinionName, setOpinionName] = useState("");
   const [opinionPhone, setOpinionPhone] = useState("");
@@ -314,6 +315,10 @@ export default function Home() {
         }
         if (map[PUBLIC_INFO_KEY]) {
           setPublicInfo(parsePublicInfo(map[PUBLIC_INFO_KEY]));
+        }
+        if (map.site_settings_v1) {
+          const parsedSettings = parseSiteSettings(map.site_settings_v1);
+          setShowGalleryOnHome(parsedSettings.showGalleryOnHome);
         }
       }
     })();
@@ -836,97 +841,58 @@ export default function Home() {
       )}
 
       {/* ================= STORY & BIOGRAPHY ================= */}
-      <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-20">
-        <div className="text-center max-w-2xl mx-auto reveal">
-          <span className="inline-block text-amber-400 font-bold text-xs tracking-widest uppercase bg-amber-500/10 border border-amber-400/20 px-3 py-1 rounded-full">
-            আমার গল্প ও পথচলা
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-black mt-3 tracking-tight">
-            বনভেটির মাটি থেকে উঠে আসা{" "}
-            <span className="grad-text">একটি সাধারণ মানুষের গল্প</span>
-          </h2>
-          <p className="text-slate-400 text-xs sm:text-sm mt-3">
-            রাজনীতি আমার কাছে ক্ষমতার প্রদর্শনী নয় — এটা মানুষের দেওয়া আমানত।
-          </p>
-        </div>
-
-        <div className="mt-10 grid lg:grid-cols-3 gap-6 items-start">
-          <div className="glass-card rounded-3xl p-5 reveal lg:sticky lg:top-20">
-            <div className="rounded-2xl overflow-hidden border border-white/10 mb-4">
+      <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+        <div className="glass-card rounded-3xl p-5 sm:p-7 reveal grid lg:grid-cols-3 gap-5 items-center">
+          <div className="flex items-center gap-4 lg:block">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-white/10 shrink-0 lg:mb-3">
               <img
                 src={c.about_image}
                 alt="মোঃ আব্দুল করিম"
-                className="w-full aspect-[4/3] object-cover"
+                className="w-full h-full object-cover"
               />
             </div>
-            <h3 className="font-black text-lg text-white">মোঃ আব্দুল করিম</h3>
-            <p className="text-xs text-emerald-400 font-semibold mt-0.5">
-              মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
-            </p>
-
-            <div className="mt-4 space-y-2 text-xs">
-              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
-                <span className="text-slate-400">শিক্ষাগত যোগ্যতা:</span>
-                <p className="font-bold text-white mt-0.5">
-                  স্নাতক (সম্মান) — সমাজবিজ্ঞান
-                </p>
-              </div>
-              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
-                <span className="text-slate-400">জীবনের মূলমন্ত্র:</span>
-                <p className="font-bold text-amber-300 mt-0.5">
-                  “যেখানে অন্যায়, সেখানেই আমি পাশে”
-                </p>
-              </div>
-              <div className="bg-white/5 rounded-xl p-3 border border-white/5">
-                <span className="text-slate-400">সামাজিক কাজ:</span>
-                <p className="font-bold text-white mt-0.5">
-                  শিক্ষা সহায়তা, চিকিৎসা ক্যাম্প, দুর্যোগ ত্রাণ, নারী নিরাপত্তা
-                </p>
-              </div>
+            <div>
+              <span className="inline-block text-amber-400 font-bold text-[10px] tracking-widest uppercase bg-amber-500/10 border border-amber-400/20 px-2.5 py-0.5 rounded-full">
+                আমার গল্প
+              </span>
+              <h2 className="font-black text-base sm:text-lg text-white mt-1.5">
+                মোঃ আব্দুল করিম
+              </h2>
+              <p className="text-[11px] text-emerald-400 font-semibold mt-0.5">
+                মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
+              </p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                স্নাতক (সম্মান) — সমাজবিজ্ঞান
+              </p>
             </div>
           </div>
 
-          <div className="lg:col-span-2 glass-card rounded-3xl p-6 sm:p-8 reveal space-y-5 text-slate-300 text-sm leading-relaxed">
-            <div className="border-l-4 border-emerald-500 pl-4 bg-emerald-500/5 py-3 rounded-r-xl">
+          <div className="lg:col-span-2 space-y-3 text-slate-300 text-xs sm:text-sm leading-relaxed">
+            <div className="border-l-4 border-emerald-500 pl-3.5 bg-emerald-500/5 py-2 rounded-r-xl">
               <p className="text-emerald-200 font-semibold italic">
-                “আমি ক্ষমতার জন্য রাজনীতি করি না। আমার বাবা ছিলেন একজন সাধারণ কৃষক, মা ছিলেন ঘরের কাজ করা এক সাধারণ মহিলা। আমি বনভেটির কাঁচা মাটির রাস্তায় হাঁটতে হাঁটতেই শিখেছি — মানুষের কষ্ট কী, ক্ষুধা কী, অসহায়ত্ব কী।”
+                “রাজনীতি আমার কাছে ক্ষমতার প্রদর্শনী নয় — এটা মানুষের দেওয়া আমানত। যেখানে অন্যায় বা বিপদ, সেখানেই আমি পাশে আছি।”
               </p>
             </div>
-
-            <h3 className="text-white font-bold text-lg">
-              ১. শিকড় ও শৈশব: বনভেটির ধুলো-মাটি
-            </h3>
-            <p>
-              খরনা ইউনিয়নের বনভেটি এলাকার এক ছোট্ট কৃষক পরিবারে আমার জন্ম। তখন বিদ্যুৎ ছিল না, বর্ষায় রাস্তা কাদায় ভরে যেত, কুয়ো-নলকূপের পানিও অনেক সময় পুকুরে মিশে যেত। আমার বাবা সকালে জমিতে যেতেন আর সন্ধ্যায় মসজিদের বারান্দায় বসে গ্রামের মানুষের দুঃখ-কষ্ট শুনতেন। ছোটবেলা থেকেই দেখেছি — কেউ অসুস্থ হলে রাত জেগে মানুষ খুঁজে ডাক্তার আনতে হয়, আবার কেউ পড়ার বইয়ের অভাবে ঝরে পড়ে। সেই দৃশ্যগুলোই আমার বুকে গেঁথে যায়।
-            </p>
-
-            <h3 className="text-white font-bold text-lg">
-              ২. জীবনের প্রথম শখ ও সেবার ডাক
-            </h3>
-            <p>
-              এক ভরা বর্ষার রাতে আমার চোখের সামনে ঘটে যাওয়া ঘটনাটি আজও ভুলতে পারি না। পাশের বাড়ির চাচা হঠাৎ শ্বাসকষ্টে ছটফট করছিলেন, অ্যাম্বুলেন্স আসার উপায় নেই। মাত্র ১৪-১৫ বছর বয়সী আমি ভেজা কাদামাখা রাস্তা দিয়ে সাইকেলে করে প্রায় ৭-৮ কিলোমিটার দূরে উপজেলা স্বাস্থ্য কমপ্লেক্সে নিয়ে যাই। হাসপাতালে পৌঁছে ডাক্তার যখন বলেন, “ঠিক সময়ে নিয়ে এসেছেন, দেরি হলে বাঁচতেন না” — সেদিনই আমার মনের ভেতর এক অন্য মানুষ জন্ম নেয়। আমি বুঝি, জীবনের সবচেয়ে বড় শান্তি হলো কারো প্রয়োজনের সময় পাশে দাঁড়ানো।
-            </p>
-
-            <h3 className="text-white font-bold text-lg">
-              ৩. শিক্ষার আলো ছড়ানো
-            </h3>
-            <p>
-              নিজের পড়াশোনা চালিয়ে যাওয়ার পাশাপাশি এলাকার সুবিধাবঞ্চিত শিশুদের জন্য বিনামূল্যে টিউশন শুরু করি। যাদের বই কেনার সামর্থ্য ছিল না, তাদের জন্য পুরনো বই সংগ্রহ করে দিতাম। এখনো পর্যন্ত শতাধিক শিক্ষার্থীকে উচ্চশিক্ষার পথ দেখিয়েছি এবং মেধাবী শিক্ষার্থীদের জন্য ব্যক্তিগত তহবিল থেকে বৃত্তির ব্যবস্থা করেছি। আমার বিশ্বাস — একটি ইউনিয়নের প্রকৃত উন্নয়ন শুরু হয় শ্রেণিকক্ষ থেকে, শুধু পিচঢালা রাস্তা থেকে নয়।
-            </p>
-
-            <h3 className="text-white font-bold text-lg">
-              ৪. দুঃসময়ে মানুষের পাশে থাকা
-            </h3>
-            <p>
-              জীবনের গত ১৫ বছরে আমি কখনো মানুষের দরজা থেকে ফিরে যাইনি। বন্যার সময় নিজের বাড়ির টিনের চালা খুলে অসহায় পরিবারগুলোকে আশ্রয় দিয়েছি, কোভিড-১৯ মহামারিতে যখন সবাই ঘরে আতঙ্কে ছিল, তখন নিজের জীবন বাজি রেখে ২০০-এর বেশি পরিবারের দরজায় খাবার, ওষুধ ও অক্সিজেন পৌঁছে দিয়েছি। শীতের রাতে কম্বল বিতরণ, ঈদের সময় এতিম ও দুস্থদের পাশে দাঁড়ানো, বিনামূল্যে স্বাস্থ্য ক্যাম্পে ডায়াবেটিস ও চক্ষু পরীক্ষা করানো — এসবই আমার নিত্যদিনের অভ্যাসে পরিণত হয়েছে। আজও বনভেটির কোনো রাস্তার পাশে কোনো মানুষ অসুস্থ হয়ে পড়লে প্রথম যে ফোনটি বাজে, সেটি আমার।
-            </p>
-
-            <h3 className="text-white font-bold text-lg">
-              ৫. নারী ও বয়স্কদের নিরাপত্তা
-            </h3>
-            <p>
-              গ্রামে অনেক নারী পড়াশোনা বা কাজের জন্য বাইরে যেতে ভয় পান, অনেক বৃদ্ধ ওষুধের অভাবে কষ্ট পান। এই বাস্তবতা বদলানোর স্বপ্ন নিয়েই আমি দিনরাত কাজ করি। মহিলাদের নিরাপদ চলাচল, সন্তান প্রসবের সময় দ্রুত হাসপাতালে নেওয়ার ব্যবস্থা এবং বয়স্ক ভাতার সঠিক সুবিধা ঘরে ঘরে পৌঁছে দেওয়া আমার জীবনের অন্যতম লক্ষ্য।
-            </p>
+            <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <p className="font-bold text-white">শিকড় ও সেবা</p>
+                <p className="text-slate-400 mt-1">
+                  বনভেটির কৃষক পরিবারে জন্ম; ১৫ বছর ধরে চিকিৎসা, ত্রাণ ও জরুরি সহায়তায় মানুষের পাশে।
+                </p>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <p className="font-bold text-white">শিক্ষা ও যুব</p>
+                <p className="text-slate-400 mt-1">
+                  অসচ্ছল শিক্ষার্থীদের বিনা মূল্যে টিউশন, বই ও ব্যক্তিগত তহবিল থেকে বৃত্তি সহায়তা।
+                </p>
+              </div>
+              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
+                <p className="font-bold text-white">নিরাপত্তা ও ভাতা</p>
+                <p className="text-slate-400 mt-1">
+                  নারী ও প্রবীণদের নিরাপদ চলাচল এবং বয়স্ক-বিধবা ভাতা সঠিক মানুষের হাতে পৌঁছানো।
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -1044,38 +1010,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ================= GALLERY ================= */}
-      <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
-        <div className="flex items-end justify-between reveal">
-          <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
-              গ্যালারি
-            </span>
-            <h2 className="text-2xl sm:text-3xl font-black mt-2">
-              কাজের <span className="grad-text">ছবি</span>
-            </h2>
-          </div>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-7">
-          {[c.gallery_1, c.gallery_2, c.gallery_3, c.gallery_4].map((url, i) => (
-            <div
-              key={i}
-              className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 hover:scale-[1.02] transition-all duration-300 cursor-pointer shadow-lg group relative"
-            >
-              <img
-                src={url}
-                alt={`gallery ${i + 1}`}
-                className="w-full h-full object-cover"
-                loading="lazy"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-            </div>
-          ))}
-        </div>
-      </section>
-
       {/* ================= PUBLIC INFO & CENTERS ================= */}
-      <section id="public-info" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 reveal">
+      <section id="public-info" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 reveal">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
             <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
@@ -1651,6 +1587,37 @@ export default function Home() {
           if (isAdmin) setMaintenanceLocked(false);
         }}
       />
+
+      {/* ================= GALLERY (Bottom, toggleable from Settings) ================= */}
+      {showGalleryOnHome && (
+        <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+          <div className="flex items-end justify-between reveal">
+            <div>
+              <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+                গ্যালারি
+              </span>
+              <h2 className="text-xl sm:text-2xl font-black mt-1">
+                কাজের <span className="grad-text">ছবি</span>
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-5">
+            {[c.gallery_1, c.gallery_2, c.gallery_3, c.gallery_4].map((url, i) => (
+              <div
+                key={i}
+                className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 transition-all duration-300 shadow-lg group relative"
+              >
+                <img
+                  src={url}
+                  alt={`gallery ${i + 1}`}
+                  className="w-full h-full object-cover"
+                  loading="lazy"
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ================= FOOTER ================= */}
       <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
