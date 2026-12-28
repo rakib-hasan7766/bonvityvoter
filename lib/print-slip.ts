@@ -58,6 +58,46 @@ export const FONT_STYLE_OPTIONS: {
   },
 ];
 
+export type FreeformLayerType =
+  | "header"
+  | "candidate"
+  | "slogan"
+  | "serial"
+  | "field"
+  | "fields_table"
+  | "logo"
+  | "watermark"
+  | "custom_text"
+  | "badge"
+  | "divider"
+  | "image"
+  | "footer";
+
+export interface FreeformLayer {
+  id: string;
+  type: FreeformLayerType;
+  label: string;
+  fieldKey?: SlipFieldKey;
+  text?: string;
+  imageUrl?: string;
+  x: number;
+  y: number;
+  width: number;
+  fontSize: number;
+  fontWeight: "normal" | "bold" | "extrabold";
+  align: "left" | "center" | "right";
+  color: string;
+  bgColor: string;
+  borderColor: string;
+  borderWidth: number;
+  borderRadius: number;
+  padding: number;
+  opacity: number;
+  rotation: number;
+  visible: boolean;
+  locked?: boolean;
+}
+
 export interface PrintLayoutConfig {
   headerTitle: string;
   candidateLine: string;
@@ -79,6 +119,204 @@ export interface PrintLayoutConfig {
   fieldOrder: SlipFieldKey[];
   visibleFields: Record<SlipFieldKey, boolean>;
   fieldLabels: Record<SlipFieldKey, string>;
+  designerMode?: "structured" | "freeform";
+  canvasHeightPx?: number;
+  freeformLayers?: FreeformLayer[];
+}
+
+export function createDefaultFreeformLayers(
+  cfg: Partial<PrintLayoutConfig> = {}
+): FreeformLayer[] {
+  const accent = cfg.accentColor || "#2563eb";
+  return [
+    {
+      id: "layer-wm",
+      type: "watermark",
+      label: "ওয়াটারমার্ক",
+      text: cfg.watermarkText || "বনভেটি",
+      imageUrl: cfg.watermarkImageUrl || "",
+      x: 15,
+      y: 34,
+      width: 70,
+      fontSize: 30,
+      fontWeight: "extrabold",
+      align: "center",
+      color: accent,
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 0,
+      opacity: cfg.watermarkOpacity ?? 0.1,
+      rotation: -20,
+      visible: cfg.showWatermark ?? true,
+    },
+    {
+      id: "layer-logo",
+      type: "logo",
+      label: "লোগো",
+      imageUrl: cfg.logoUrl || "",
+      x: 38,
+      y: 3,
+      width: 24,
+      fontSize: 12,
+      fontWeight: "bold",
+      align: "center",
+      color: accent,
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 8,
+      padding: 2,
+      opacity: 1,
+      rotation: 0,
+      visible: Boolean(cfg.showLogo && cfg.logoUrl),
+    },
+    {
+      id: "layer-header",
+      type: "header",
+      label: "হেডার শিরোনাম",
+      text: cfg.headerTitle || "খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
+      x: 5,
+      y: 12,
+      width: 90,
+      fontSize: 15,
+      fontWeight: "extrabold",
+      align: "center",
+      color: accent,
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 2,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    },
+    {
+      id: "layer-candidate",
+      type: "candidate",
+      label: "প্রার্থীর নাম",
+      text: cfg.candidateLine || "প্রার্থী: মোঃ আব্দুল করিম • বনভেটি",
+      x: 5,
+      y: 19,
+      width: 90,
+      fontSize: 11,
+      fontWeight: "bold",
+      align: "center",
+      color: "#475569",
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 2,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    },
+    {
+      id: "layer-div-1",
+      type: "divider",
+      label: "বিভাজক রেখা",
+      x: 6,
+      y: 26,
+      width: 88,
+      fontSize: 10,
+      fontWeight: "normal",
+      align: "center",
+      color: "#94a3b8",
+      bgColor: "transparent",
+      borderColor: "#cbd5e1",
+      borderWidth: 1,
+      borderRadius: 0,
+      padding: 0,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    },
+    {
+      id: "layer-serial",
+      type: "serial",
+      label: "ক্রমিক ব্যাজ",
+      x: 20,
+      y: 29,
+      width: 60,
+      fontSize: 16,
+      fontWeight: "extrabold",
+      align: "center",
+      color: accent,
+      bgColor: "#eff6ff",
+      borderColor: accent,
+      borderWidth: 1,
+      borderRadius: 10,
+      padding: 6,
+      opacity: 1,
+      rotation: 0,
+      visible: cfg.showSerialBadge ?? true,
+    },
+    {
+      id: "layer-table",
+      type: "fields_table",
+      label: "ভোটার তথ্য তালিকা",
+      x: 5,
+      y: 41,
+      width: 90,
+      fontSize: 11.5,
+      fontWeight: "normal",
+      align: "left",
+      color: "#0f172a",
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 6,
+      padding: 4,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    },
+    {
+      id: "layer-slogan",
+      type: "slogan",
+      label: "স্লোগান",
+      text: cfg.slogan || "আপনার মূল্যবান ভোট দিন • উন্নয়নের পক্ষে থাকুন",
+      x: 5,
+      y: 83,
+      width: 90,
+      fontSize: 10.5,
+      fontWeight: "bold",
+      align: "center",
+      color: accent,
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 2,
+      opacity: 1,
+      rotation: 0,
+      visible: true,
+    },
+    {
+      id: "layer-footer",
+      type: "footer",
+      label: "ফুটার / সময়",
+      text: cfg.electionDateText || "ভোটের দিন: সকাল ৮টা - বিকাল ৪টা",
+      x: 5,
+      y: 90,
+      width: 90,
+      fontSize: 10,
+      fontWeight: "normal",
+      align: "center",
+      color: "#475569",
+      bgColor: "transparent",
+      borderColor: "transparent",
+      borderWidth: 0,
+      borderRadius: 0,
+      padding: 2,
+      opacity: 1,
+      rotation: 0,
+      visible: cfg.showFooter ?? true,
+    },
+  ];
 }
 
 export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
@@ -94,7 +332,7 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
   showWatermark: true,
   watermarkOpacity: 0.09,
   fontStyle: "hind_siliguri",
-  accentColor: "#059669",
+  accentColor: "#2563eb",
   borderStyle: "dashed",
   fontScale: 1,
   showSerialBadge: true,
@@ -128,12 +366,15 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
     ward_name: "পাড়া",
     address_full: "ঠিকানা",
   },
+  designerMode: "freeform",
+  canvasHeightPx: 460,
+  freeformLayers: createDefaultFreeformLayers({ accentColor: "#2563eb" }),
 };
 
 export const PRINT_LAYOUT_STORAGE_KEY = "bonbheti_print_layout_v2";
 
 export function getFontStyleMeta(id?: string) {
-  return FONT_STYLE_OPTIONS.find(f => f.id === id) || FONT_STYLE_OPTIONS[0];
+  return FONT_STYLE_OPTIONS.find((f) => f.id === id) || FONT_STYLE_OPTIONS[0];
 }
 
 export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
@@ -144,7 +385,7 @@ export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
       window.localStorage.getItem("bonbheti_print_layout_v1");
     if (!raw) return DEFAULT_PRINT_LAYOUT;
     const parsed = JSON.parse(raw);
-    return {
+    const merged: PrintLayoutConfig = {
       ...DEFAULT_PRINT_LAYOUT,
       ...parsed,
       visibleFields: {
@@ -160,6 +401,10 @@ export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
           ? parsed.fieldOrder
           : DEFAULT_PRINT_LAYOUT.fieldOrder,
     };
+    if (!Array.isArray(merged.freeformLayers) || merged.freeformLayers.length === 0) {
+      merged.freeformLayers = createDefaultFreeformLayers(merged);
+    }
+    return merged;
   } catch {
     return DEFAULT_PRINT_LAYOUT;
   }
@@ -179,7 +424,7 @@ export function printMultipleVoterSlips(
   customLayout?: Partial<PrintLayoutConfig>
 ) {
   if (!voters || voters.length === 0) return;
-  const w = window.open("", "_blank", "width=440,height=680");
+  const w = window.open("", "_blank", "width=460,height=700");
   if (!w) return;
 
   const base = loadPrintLayoutFromStorage();
@@ -210,78 +455,197 @@ export function printMultipleVoterSlips(
   const fontMeta = getFontStyleMeta(cfg.fontStyle);
   const safeColor = /^#[0-9a-fA-F]{6}$/.test(cfg.accentColor)
     ? cfg.accentColor
-    : "#059669";
+    : "#2563eb";
   const scale = Math.min(1.4, Math.max(0.75, Number(cfg.fontScale) || 1));
   const wmOpacity = Math.min(
     0.35,
     Math.max(0.03, Number(cfg.watermarkOpacity) || 0.09)
   );
 
-  const logoHtml =
-    cfg.showLogo && cfg.logoUrl
-      ? `<img src="${esc(cfg.logoUrl)}" alt="logo" class="logo" />`
-      : "";
+  const isFreeform =
+    cfg.designerMode === "freeform" &&
+    Array.isArray(cfg.freeformLayers) &&
+    cfg.freeformLayers.length > 0;
 
-  const showWmText =
-    cfg.showWatermark &&
-    (cfg.watermarkMode === "text" || cfg.watermarkMode === "both") &&
-    cfg.watermarkText;
-  const showWmImg =
-    cfg.showWatermark &&
-    (cfg.watermarkMode === "image" || cfg.watermarkMode === "both") &&
-    cfg.watermarkImageUrl;
+  const canvasRatio = (cfg.canvasHeightPx || 460) / 340;
+  const slipWidthMm = size === "58mm" ? 54 : size === "80mm" ? 76 : 170;
+  const slipHeightMm = Math.round(slipWidthMm * canvasRatio);
+  const sizeFactor = size === "58mm" ? 0.72 : size === "80mm" ? 0.92 : 1.45;
 
-  const watermarkHtml =
-    showWmText || showWmImg
-      ? `<div class="watermark">
-          ${
-            showWmImg
-              ? `<img src="${esc(
-                  cfg.watermarkImageUrl
-                )}" alt="watermark" class="wm-img" />`
-              : ""
-          }
-          ${
-            showWmText
-              ? `<span class="wm-text">${esc(cfg.watermarkText)}</span>`
-              : ""
-          }
+  let slipsHtml = "";
+
+  if (isFreeform) {
+    slipsHtml = voters
+      .map((voter) => {
+        const layersHtml = (cfg.freeformLayers || [])
+          .filter((l) => l.visible)
+          .map((layer, idx) => {
+            const fSize = Math.max(7, Math.round(layer.fontSize * scale * sizeFactor));
+            const baseStyle = `position:absolute;left:${layer.x}%;top:${layer.y}%;width:${layer.width}%;font-size:${fSize}px;font-weight:${layer.fontWeight};text-align:${layer.align};color:${esc(
+              layer.color
+            )};background:${esc(layer.bgColor)};border:${layer.borderWidth}px solid ${esc(
+              layer.borderColor
+            )};border-radius:${layer.borderRadius}px;padding:${Math.round(
+              layer.padding * sizeFactor
+            )}px;opacity:${layer.opacity};transform:rotate(${
+              layer.rotation
+            }deg);z-index:${layer.type === "watermark" ? 0 : idx + 1};line-height:1.3;`;
+
+            if (layer.type === "divider") {
+              return `<div style="${baseStyle}height:0;padding:0;border-bottom:${Math.max(
+                1,
+                layer.borderWidth
+              )}px dashed ${esc(layer.borderColor || "#94a3b8")};border-top:none;border-left:none;border-right:none;"></div>`;
+            }
+
+            if (layer.type === "logo" || layer.type === "image") {
+              const src = layer.imageUrl || (layer.type === "logo" ? cfg.logoUrl : "");
+              if (!src) return "";
+              return `<div style="${baseStyle}"><img src="${esc(
+                src
+              )}" alt="" style="max-height:${Math.round(
+                44 * sizeFactor
+              )}px;max-width:100%;object-fit:contain;margin:${
+                layer.align === "center" ? "0 auto" : "0"
+              };display:block;" /></div>`;
+            }
+
+            if (layer.type === "watermark") {
+              const wmImg = layer.imageUrl || cfg.watermarkImageUrl;
+              const wmTxt = layer.text ?? cfg.watermarkText;
+              return `<div style="${baseStyle}pointer-events:none;">${
+                wmImg
+                  ? `<img src="${esc(
+                      wmImg
+                    )}" alt="" style="max-height:${Math.round(
+                      72 * sizeFactor
+                    )}px;max-width:100%;object-fit:contain;margin:0 auto;display:block;" />`
+                  : ""
+              }${wmTxt ? `<span>${esc(wmTxt)}</span>` : ""}</div>`;
+            }
+
+            if (layer.type === "serial") {
+              return `<div style="${baseStyle}">${esc(
+                cfg.fieldLabels.serial_no || "ক্রমিক নং"
+              )}: ${esc(voter?.serial_no || "-")}</div>`;
+            }
+
+            if (layer.type === "field" && layer.fieldKey) {
+              const lbl = cfg.fieldLabels[layer.fieldKey] || layer.fieldKey;
+              const val = voter?.[layer.fieldKey] ?? "-";
+              return `<div style="${baseStyle}">${esc(lbl)}: <strong>${esc(
+                val || "-"
+              )}</strong></div>`;
+            }
+
+            if (layer.type === "fields_table") {
+              const rows = cfg.fieldOrder
+                .filter((k) => k !== "serial_no" && cfg.visibleFields[k])
+                .map((k) => {
+                  const lbl = cfg.fieldLabels[k] || k;
+                  const val = voter?.[k] ?? "-";
+                  return `<div style="display:flex;justify-content:space-between;gap:6px;padding:${Math.round(
+                    2.5 * sizeFactor
+                  )}px 0;border-bottom:1px dotted #e2e8f0;"><span style="color:#64748b;">${esc(
+                    lbl
+                  )}</span><span style="font-weight:700;text-align:right;max-width:68%;">${esc(
+                    val || "-"
+                  )}</span></div>`;
+                })
+                .join("");
+              return `<div style="${baseStyle}">${rows}</div>`;
+            }
+
+            const rawText =
+              layer.type === "header"
+                ? layer.text ?? cfg.headerTitle
+                : layer.type === "candidate"
+                ? layer.text ?? cfg.candidateLine
+                : layer.type === "slogan"
+                ? layer.text ?? cfg.slogan
+                : layer.type === "footer"
+                ? layer.text ?? cfg.electionDateText
+                : layer.text || "";
+
+            const resolvedText = rawText
+              .replace(/\{name\}/g, voter?.name || "-")
+              .replace(/\{serial_no\}/g, voter?.serial_no || "-")
+              .replace(/\{ward_name\}/g, voter?.ward_name || "-")
+              .replace(/\{address_full\}/g, voter?.address_full || "-");
+
+            return `<div style="${baseStyle}">${esc(resolvedText)}</div>`;
+          })
+          .join("");
+
+        return `<div class="slip freeform-slip">${layersHtml}</div>`;
+      })
+      .join("\n");
+  } else {
+    const logoHtml =
+      cfg.showLogo && cfg.logoUrl
+        ? `<img src="${esc(cfg.logoUrl)}" alt="logo" class="logo" />`
+        : "";
+
+    const showWmText =
+      cfg.showWatermark &&
+      (cfg.watermarkMode === "text" || cfg.watermarkMode === "both") &&
+      cfg.watermarkText;
+    const showWmImg =
+      cfg.showWatermark &&
+      (cfg.watermarkMode === "image" || cfg.watermarkMode === "both") &&
+      cfg.watermarkImageUrl;
+
+    const watermarkHtml =
+      showWmText || showWmImg
+        ? `<div class="watermark">
+            ${
+              showWmImg
+                ? `<img src="${esc(
+                    cfg.watermarkImageUrl
+                  )}" alt="watermark" class="wm-img" />`
+                : ""
+            }
+            ${
+              showWmText
+                ? `<span class="wm-text">${esc(cfg.watermarkText)}</span>`
+                : ""
+            }
+          </div>`
+        : "";
+
+    const headerSloganHtml =
+      !cfg.showFooter && cfg.slogan
+        ? `<div class="slogan">${esc(cfg.slogan)}</div>`
+        : "";
+
+    const footerHtml = cfg.showFooter
+      ? `<div class="foot">
+          ${cfg.slogan ? `<p>${esc(cfg.slogan)}</p>` : ""}
+          <small>${esc(cfg.electionDateText)}</small>
         </div>`
       : "";
 
-  const headerSloganHtml =
-    !cfg.showFooter && cfg.slogan
-      ? `<div class="slogan">${esc(cfg.slogan)}</div>`
-      : "";
+    slipsHtml = voters
+      .map((voter) => {
+        const rowsHtml = cfg.fieldOrder
+          .filter((k) => k !== "serial_no" && cfg.visibleFields[k])
+          .map((k) => {
+            const label = cfg.fieldLabels[k] || k;
+            const val = voter?.[k] ?? "-";
+            return `<div class="row"><span>${esc(label)}</span><span>${esc(
+              val || "-"
+            )}</span></div>`;
+          })
+          .join("");
 
-  const footerHtml = cfg.showFooter
-    ? `<div class="foot">
-        ${cfg.slogan ? `<p>${esc(cfg.slogan)}</p>` : ""}
-        <small>${esc(cfg.electionDateText)}</small>
-      </div>`
-    : "";
+        const serialHtml =
+          cfg.showSerialBadge && cfg.visibleFields.serial_no
+            ? `<div class="serial">${esc(
+                cfg.fieldLabels.serial_no || "ক্রমিক নং"
+              )}: ${esc(voter.serial_no)}</div>`
+            : "";
 
-  const slipsHtml = voters
-    .map((voter) => {
-      const rowsHtml = cfg.fieldOrder
-        .filter((k) => k !== "serial_no" && cfg.visibleFields[k])
-        .map((k) => {
-          const label = cfg.fieldLabels[k] || k;
-          const val = voter?.[k] ?? "-";
-          return `<div class="row"><span>${esc(label)}</span><span>${esc(
-            val || "-"
-          )}</span></div>`;
-        })
-        .join("");
-
-      const serialHtml =
-        cfg.showSerialBadge && cfg.visibleFields.serial_no
-          ? `<div class="serial">${esc(
-              cfg.fieldLabels.serial_no || "ক্রমিক নং"
-            )}: ${esc(voter.serial_no)}</div>`
-          : "";
-
-      return `<div class="slip">
+        return `<div class="slip">
   ${watermarkHtml}
   <div class="content">
     <div class="head">
@@ -295,8 +659,9 @@ export function printMultipleVoterSlips(
     ${footerHtml}
   </div>
 </div>`;
-    })
-    .join("\n");
+      })
+      .join("\n");
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="bn"><head><meta charset="UTF-8" /><title>ভোটার স্লিপ (${
@@ -312,7 +677,7 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
 .slip {
   position: relative;
   overflow: hidden;
-  width: ${size === "58mm" ? "54mm" : size === "80mm" ? "76mm" : "170mm"};
+  width: ${slipWidthMm}mm;
   margin: 0 auto 10px auto;
   padding: ${size === "A4" ? "20px" : "7px"};
   border: ${
@@ -323,6 +688,10 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
   border-radius: ${size === "A4" ? "12px" : "4px"};
   page-break-after: always;
   break-after: page;
+}
+.freeform-slip {
+  height: ${slipHeightMm}mm;
+  padding: 0;
 }
 .slip:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
 .watermark {
