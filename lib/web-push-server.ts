@@ -28,13 +28,25 @@ export async function getWebPush(): Promise<typeof webpushType | null> {
   return wp;
 }
 
-export function getSupabaseAdmin() {
+export function getSupabaseAdmin(keyOverride?: string) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const serviceRoleKey =
+    keyOverride?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.SUPABASE_SECRET_KEY?.trim();
   if (!url || !serviceRoleKey) return null;
   return createClient(url, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+}
+
+export function getSupabaseAdminFallback() {
+  const primary = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const secondary = process.env.SUPABASE_SECRET_KEY?.trim();
+  if (secondary && secondary !== primary) {
+    return getSupabaseAdmin(secondary);
+  }
+  return null;
 }
 
 export async function verifyCallerUserId(token: string): Promise<string | null> {

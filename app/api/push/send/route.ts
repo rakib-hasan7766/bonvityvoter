@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getSupabaseAdmin,
+  getSupabaseAdminFallback,
   getWebPush,
   verifyCallerUserId,
 } from "@/lib/web-push-server";
@@ -25,7 +26,7 @@ interface PushRequestBody {
 export async function POST(req: NextRequest) {
   try {
     const wp = await getWebPush();
-    const admin = getSupabaseAdmin();
+    let admin = getSupabaseAdmin();
     if (!wp || !admin) {
       return NextResponse.json(
         { ok: false, skipped: true, reason: "Push env vars not configured" },
@@ -51,11 +52,23 @@ export async function POST(req: NextRequest) {
     if (token) {
       callerId = await verifyCallerUserId(token);
       if (callerId) {
-        const { data: profileRow } = await admin
+        let { data: profileRow, error: roleErr } = await admin
           .from("users")
           .select("role")
           .eq("id", callerId)
           .maybeSingle();
+        if (roleErr) {
+          const fb = getSupabaseAdminFallback();
+          if (fb) {
+            admin = fb;
+            const retry = await admin
+              .from("users")
+              .select("role")
+              .eq("id", callerId)
+              .maybeSingle();
+            profileRow = retry.data;
+          }
+        }
         callerRole = profileRow?.role || "user";
       }
     }
@@ -70,32 +83,44 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    let query = admin
-      .from("push_subscriptions")
-      .select("id, endpoint, p256dh, auth");
-
-    if (eventType === "notice") {
-      // Broadcast to all subscribed devices
-    } else if (eventType === "opinion") {
-      query = query.in("role", ["admin", "super_admin", "manager"]);
-    } else if (
-      eventType === "request" ||
-      eventType === "volunteer_application"
-    ) {
-      query = query.in("role", ["admin", "super_admin"]);
-    } else if (eventType === "volunteer_task") {
-      if (!targetUserId) {
-        return NextResponse.json(
-          { ok: false, error: "targetUserId required" },
-          { status: 400 }
-        );
+    const buildQuery = (client: typeof admin) => {
+      let q = client!
+        .from("push_subscriptions")
+        .select("id, endpoint, p256dh, auth");
+      if (eventType === "notice") {
+        // Broadcast to all subscribed devices
+      } else if (eventType === "opinion") {
+        q = q.in("role", ["admin", "super_admin", "manager"]);
+      } else if (
+        eventType === "request" ||
+        eventType === "volunteer_application"
+      ) {
+        q = q.in("role", ["admin", "super_admin"]);
+      } else if (eventType === "volunteer_task") {
+        q = q.eq("user_id", targetUserId!);
+      } else if (eventType === "test") {
+        q = q.eq("user_id", callerId!);
       }
-      query = query.eq("user_id", targetUserId);
-    } else if (eventType === "test") {
-      query = query.eq("user_id", callerId!);
+      return q;
+    };
+
+    if (eventType === "volunteer_task" && !targetUserId) {
+      return NextResponse.json(
+        { ok: false, error: "targetUserId required" },
+        { status: 400 }
+      );
     }
 
-    const { data: subs, error } = await query;
+    let { data: subs, error } = await buildQuery(admin);
+    if (error) {
+      const fb = getSupabaseAdminFallback();
+      if (fb) {
+        admin = fb;
+        const retry = await buildQuery(admin);
+        subs = retry.data;
+        error = retry.error;
+      }
+    }
     if (error) {
       return NextResponse.json(
         { ok: false, error: error.message },
