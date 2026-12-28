@@ -79,15 +79,15 @@ export function VolunteerHubTab({
 
   return (
     <div className="space-y-5">
-      <div className="bg-gradient-to-r from-emerald-900 to-emerald-800 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-gradient-to-r from-blue-900 to-blue-800 text-white rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950">
+          <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-500 text-slate-900">
             স্বেচ্ছাসেবক ড্যাশবোর্ড
           </span>
           <h1 className="text-lg sm:text-xl font-black mt-1.5">
             স্বাগতম, {volunteerName}
           </h1>
-          <p className="text-xs text-emerald-100 mt-0.5">
+          <p className="text-xs text-blue-100 mt-0.5">
             আপনার নির্ধারিত দায়িত্ব, দৈনিক কাজের রিপোর্ট ও মাঠ পর্যায়ের টুলস
           </p>
         </div>
@@ -95,7 +95,7 @@ export function VolunteerHubTab({
           <button
             type="button"
             onClick={onGoToSearch}
-            className="px-3.5 py-2 rounded-xl bg-white text-emerald-900 text-xs font-extrabold cursor-pointer hover:bg-emerald-50"
+            className="px-3.5 py-2 rounded-xl bg-white text-blue-900 text-xs font-extrabold cursor-pointer hover:bg-blue-50"
           >
             ভোটার সার্চ ও স্লিপ →
           </button>
@@ -109,32 +109,32 @@ export function VolunteerHubTab({
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+        <div className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">মোট দায়িত্ব</p>
           <p className="text-xl font-black text-slate-900 mt-1">
             {toBn(tasks.length)} টি
           </p>
-          <p className="text-[10px] text-emerald-700 font-semibold mt-0.5">
+          <p className="text-[10px] text-blue-700 font-semibold mt-0.5">
             সম্পন্ন: {toBn(completedTasks)} টি
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+        <div className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">লক্ষ্যমাত্রা অগ্রগতি</p>
-          <p className="text-xl font-black text-emerald-700 mt-1">
+          <p className="text-xl font-black text-blue-700 mt-1">
             {toBn(overallPct)}%
           </p>
           <p className="text-[10px] text-slate-500 mt-0.5">
             {toBn(totalDone)} / {toBn(totalTarget)}
           </p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+        <div className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">রিপোর্টকৃত স্লিপ</p>
           <p className="text-xl font-black text-sky-700 mt-1">
             {toBn(totalCheckinSlips)}
           </p>
           <p className="text-[10px] text-slate-500 mt-0.5">দৈনিক লগ অনুযায়ী</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs">
+        <div className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-xs">
           <p className="text-[11px] font-semibold text-slate-500">বাড়ি ভিজিট</p>
           <p className="text-xl font-black text-amber-700 mt-1">
             {toBn(totalHouses)}
@@ -150,7 +150,7 @@ export function VolunteerHubTab({
           অ্যাডমিন প্রদত্ত দায়িত্বসমূহ ({toBn(tasks.length)})
         </h2>
         {tasks.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
+          <div className="bg-white border border-blue-100 rounded-2xl p-6 text-center text-xs text-slate-500">
             এখনো আপনাকে কোনো নির্দিষ্ট দায়িত্ব দেওয়া হয়নি। অ্যাডমিন দায়িত্ব দিলে
             এখানে দেখা যাবে।
           </div>
@@ -171,13 +171,13 @@ export function VolunteerHubTab({
                   key={t.id}
                   className={`bg-white rounded-2xl p-4 shadow-xs space-y-3 border ${
                     t.status === "completed"
-                      ? "border-emerald-300 bg-emerald-50/20"
-                      : "border-slate-200"
+                      ? "border-blue-300 bg-blue-50/20"
+                      : "border-blue-100"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <span className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
                         {TASK_TYPE_LABELS[t.task_type] || "অন্যান্য"}
                       </span>
                       <h3 className="text-sm font-bold text-slate-900 mt-1">
@@ -216,11 +216,11 @@ export function VolunteerHubTab({
                       <span className="text-slate-600">
                         অগ্রগতি: {toBn(t.completed_count)} / {toBn(t.target_count)}
                       </span>
-                      <span className="text-emerald-700">{toBn(pct)}%</span>
+                      <span className="text-blue-700">{toBn(pct)}%</span>
                     </div>
                     <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full bg-emerald-600 rounded-full transition-all"
+                        className="h-full bg-blue-600 rounded-full transition-all"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -240,7 +240,7 @@ export function VolunteerHubTab({
                           });
                           setSavingTaskId(null);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[11px] font-bold cursor-pointer"
                       >
                         +১ সম্পন্ন
                       </button>
@@ -259,7 +259,7 @@ export function VolunteerHubTab({
                           });
                           setSavingTaskId(null);
                         }}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[11px] font-bold cursor-pointer"
                       >
                         +৫ সম্পন্ন
                       </button>
@@ -276,7 +276,7 @@ export function VolunteerHubTab({
                         }))
                       }
                       placeholder="কাজের আপডেট নোট লিখুন..."
-                      className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                      className="flex-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
                     />
                     <button
                       type="button"
@@ -286,7 +286,7 @@ export function VolunteerHubTab({
                         await onUpdateTask(t.id, { volunteer_note: noteVal });
                         setSavingTaskId(null);
                       }}
-                      className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
+                      className="px-3 py-2 rounded-xl bg-blue-700 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0"
                     >
                       {isSaving ? "..." : "সেভ"}
                     </button>
@@ -299,7 +299,7 @@ export function VolunteerHubTab({
       </section>
 
       <section className="grid lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
           <h2 className="text-sm font-extrabold text-slate-900">
             দৈনিক কাজের রিপোর্ট জমা দিন
           </h2>
@@ -333,7 +333,7 @@ export function VolunteerHubTab({
                   min={0}
                   value={slips}
                   onChange={(e) => setSlips(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs font-bold"
                 />
               </div>
               <div>
@@ -345,7 +345,7 @@ export function VolunteerHubTab({
                   min={0}
                   value={houses}
                   onChange={(e) => setHouses(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs font-bold"
                 />
               </div>
               <div>
@@ -357,7 +357,7 @@ export function VolunteerHubTab({
                   min={0}
                   value={assisted}
                   onChange={(e) => setAssisted(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold"
+                  className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs font-bold"
                 />
               </div>
             </div>
@@ -365,19 +365,19 @@ export function VolunteerHubTab({
               value={checkinNote}
               onChange={(e) => setCheckinNote(e.target.value)}
               placeholder="আজকের কাজের সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)..."
-              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+              className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
             />
             <button
               type="submit"
               disabled={submittingCheckin}
-              className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
             >
               {submittingCheckin ? "জমা হচ্ছে..." : "আজকের রিপোর্ট জমা দিন"}
             </button>
           </form>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
           <h2 className="text-sm font-extrabold text-slate-900">
             সাম্প্রতিক দৈনিক রিপোর্ট ({toBn(checkins.length)})
           </h2>
@@ -392,7 +392,7 @@ export function VolunteerHubTab({
                 >
                   <div className="flex items-center justify-between font-bold text-slate-800">
                     <span>{c.checkin_date}</span>
-                    <span className="text-emerald-700">
+                    <span className="text-blue-700">
                       স্লিপ {toBn(c.slips_distributed)} • বাড়ি {toBn(c.houses_visited)} •
                       সহায়তা {toBn(c.voters_assisted)}
                     </span>

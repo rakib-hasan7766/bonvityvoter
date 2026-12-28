@@ -26,12 +26,12 @@ export function SlipLogModal({
         className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[85vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-emerald-900 text-white p-4 flex justify-between items-center">
+        <div className="sticky top-0 bg-blue-900 text-white p-4 flex justify-between items-center">
           <div>
             <h3 className="text-sm font-bold">
               {user?.name || user?.email || "ইউজার"} — স্লিপ লগ
             </h3>
-            <p className="text-[11px] text-emerald-200">
+            <p className="text-[11px] text-blue-200">
               মোট {toBn(voters.length)} জন
             </p>
           </div>
@@ -50,12 +50,12 @@ export function SlipLogModal({
                 onClose();
                 onSelectVoter(v);
               }}
-              className="bg-slate-50 hover:bg-emerald-50 border rounded-xl p-3 cursor-pointer"
+              className="bg-slate-50 hover:bg-blue-50 border rounded-xl p-3 cursor-pointer"
             >
               <div className="flex justify-between">
                 <p className="text-xs font-bold">
                   {v.name}{" "}
-                  <span className="text-emerald-700">
+                  <span className="text-blue-700">
                     (#{toBn(v.serial_no)})
                   </span>
                 </p>

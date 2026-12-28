@@ -43,7 +43,7 @@ export function UploadTab({
   return (
     <div className="space-y-4">
       <h1 className="text-base font-bold text-slate-900">এক্সেল আপলোড</h1>
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+      <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3">
         <div className="grid sm:grid-cols-2 gap-3">
           <CustomSelect
             title="এলাকা"
@@ -76,8 +76,8 @@ export function UploadTab({
           }}
           className={`flex flex-col items-center justify-center border-2 border-dashed rounded-xl py-7 px-4 cursor-pointer text-sm transition ${
             uploadDragActive
-              ? "border-emerald-500 bg-emerald-50 text-emerald-800"
-              : "border-slate-300 bg-slate-50/60 text-slate-700 hover:border-emerald-400"
+              ? "border-blue-500 bg-blue-50 text-blue-800"
+              : "border-slate-300 bg-slate-50/60 text-slate-700 hover:border-blue-400"
           } ${uploading ? "opacity-50 pointer-events-none" : ""}`}
         >
           <span className="font-bold">
@@ -109,7 +109,7 @@ export function UploadTab({
                 key={`${l.name}-${i}`}
                 className={`flex items-center justify-between text-xs px-3 py-2 rounded-lg border ${
                   l.ok
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    ? "bg-blue-50 border-blue-200 text-blue-800"
                     : "bg-rose-50 border-rose-200 text-rose-700"
                 }`}
               >

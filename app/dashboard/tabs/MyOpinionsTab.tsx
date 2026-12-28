@@ -5,7 +5,7 @@ import { toBn } from "@/lib/voter-utils";
 import { formatDateTimeBn } from "../utils";
 
 function statusBadgeStyle(status: string): string {
-  if (status === "সমাধান") return "bg-emerald-100 text-emerald-800";
+  if (status === "সমাধান") return "bg-blue-100 text-blue-800";
   if (status === "চলছে" || status === "read") return "bg-sky-100 text-sky-800";
   return "bg-amber-100 text-amber-800";
 }
@@ -29,7 +29,7 @@ export function MyOpinionsTab({ opinions }: { opinions: OpinionRow[] }) {
       </div>
 
       {opinions.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 text-center space-y-1 shadow-sm">
+        <div className="bg-white border border-blue-100 rounded-xl p-6 text-center space-y-1 shadow-sm">
           <p className="text-sm font-bold text-slate-800">
             আপনার কোনো অভিযোগ নেই
           </p>
@@ -44,11 +44,11 @@ export function MyOpinionsTab({ opinions }: { opinions: OpinionRow[] }) {
             return (
               <div
                 key={op.id}
-                className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm space-y-2.5"
+                className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-sm space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   {op.tracking_code ? (
-                    <span className="text-[11px] font-extrabold bg-slate-900 text-white px-2.5 py-0.5 rounded tracking-wider">
+                    <span className="text-[11px] font-extrabold bg-blue-700 text-white px-2.5 py-0.5 rounded tracking-wider">
                       {op.tracking_code}
                     </span>
                   ) : (
@@ -68,11 +68,11 @@ export function MyOpinionsTab({ opinions }: { opinions: OpinionRow[] }) {
                   {op.message}
                 </p>
                 {op.admin_reply ? (
-                  <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-2.5">
-                    <p className="text-[10px] font-bold text-emerald-800">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-2.5">
+                    <p className="text-[10px] font-bold text-blue-800">
                       প্রার্থীর পক্ষ থেকে উত্তর:
                     </p>
-                    <p className="text-xs text-emerald-950 mt-0.5 whitespace-pre-line">
+                    <p className="text-xs text-blue-950 mt-0.5 whitespace-pre-line">
                       {op.admin_reply}
                     </p>
                   </div>

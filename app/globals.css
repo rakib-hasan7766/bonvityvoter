@@ -2,74 +2,117 @@
 @tailwind components;
 @tailwind utilities;
 
-* { -webkit-font-smoothing: antialiased; }
-html { scroll-behavior: smooth; }
+* {
+  -webkit-font-smoothing: antialiased;
+}
+html {
+  scroll-behavior: smooth;
+}
 body {
   font-family: 'Hind Siliguri', sans-serif;
-  background: #050A14;
-  color: #F8FAFC;
+  background: #ffffff;
+  color: #1e293b;
   overflow-x: hidden;
 }
-h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
-
-/* ===== FAST NAVBAR (No heavy blur lag) ===== */
-.nav-solid {
-  background: rgba(5, 10, 20, 0.94);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.65);
+h1, h2, h3, h4 {
+  font-family: 'Inter', 'Hind Siliguri', sans-serif;
 }
 
-/* ===== HERO LIGHTWEIGHT RADIAL GLOWS (Zero lag) ===== */
+/* ===== PIPRAPAY & LARAVEL-INSPIRED BLUE-WHITE NAVBAR ===== */
+.nav-solid {
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid #dbeafe;
+  box-shadow: 0 4px 24px -10px rgba(37, 99, 235, 0.12);
+}
+
+/* ===== ARCHITECTURAL BLUE-WHITE LINE GRID ("TAN TAN" STRAIGHT LINES) ===== */
+.arch-grid,
+.dot-grid {
+  background-color: #f8fbff;
+  background-image:
+    linear-gradient(to right, rgba(37, 99, 235, 0.11) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.11) 1px, transparent 1px);
+  background-size: 38px 38px;
+}
+.arch-grid-hero {
+  background-image:
+    linear-gradient(to right, rgba(37, 99, 235, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.16) 1px, transparent 1px);
+  background-size: 38px 38px;
+  mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, #000 60%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 35%, #000 60%, transparent 100%);
+}
 .hero-glow-1 {
-  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle at center, rgba(37, 99, 235, 0.14) 0%, rgba(56, 189, 248, 0.06) 45%, transparent 72%);
 }
 .hero-glow-2 {
-  background: radial-gradient(circle at center, rgba(245, 158, 11, 0.16) 0%, transparent 70%);
+  background: radial-gradient(circle at center, rgba(14, 165, 233, 0.14) 0%, rgba(59, 130, 246, 0.05) 45%, transparent 72%);
 }
 
-/* ===== GRADIENT TEXT ===== */
+/* ===== HIGH-CONTRAST BLUE-WHITE GRADIENTS ===== */
 .grad-text {
-  background: linear-gradient(135deg, #34D399 0%, #10B981 45%, #FBBF24 100%);
+  background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 52%, #0284c7 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 .grad-gold {
-  background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%);
+  background: linear-gradient(135deg, #1e40af 0%, #0284c7 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-/* ===== FAST GLASS CARD (No backdrop-filter = Smooth scroll) ===== */
-.glass-card {
-  background: linear-gradient(145deg, rgba(19, 30, 48, 0.92) 0%, rgba(11, 19, 33, 0.96) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.07), 0 10px 26px -12px rgba(0, 0, 0, 0.7);
-  transition: transform .28s ease, border-color .28s ease, box-shadow .28s ease;
+/* ===== LIGHT BLUE-WHITE BENTO CARD (Fast GPU-composited hover) ===== */
+.glass-card,
+.bento-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid #dbeafe;
+  box-shadow: 0 1px 3px rgba(30, 64, 175, 0.04), 0 10px 28px -14px rgba(37, 99, 235, 0.1);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.24s ease,
+    box-shadow 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.glass-card:hover {
+.glass-card:hover,
+.bento-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(52, 211, 153, 0.45);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.12), 0 16px 34px -12px rgba(16, 185, 129, 0.25);
+  border-color: #93c5fd;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.08), 0 22px 42px -16px rgba(37, 99, 235, 0.18);
 }
 
-/* ===== SCROLL REVEAL ===== */
+/* ===== SMOOTH SCROLL REVEAL (Laravel-style cubic-bezier) ===== */
 .reveal {
   opacity: 0;
-  transform: translateY(20px);
-  transition: opacity .65s ease, transform .65s ease;
+  transform: translateY(18px);
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.reveal.in { opacity: 1; transform: translateY(0); }
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0);
+}
 
 /* ===== HERO STAGGER ===== */
 @keyframes riseIn {
-  from { opacity: 0; transform: translateY(18px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.rise { opacity: 0; animation: riseIn .75s ease forwards; }
-.d1 { animation-delay: .08s; } .d2 { animation-delay: .18s; }
-.d3 { animation-delay: .28s; } .d4 { animation-delay: .38s; }
+.rise {
+  opacity: 0;
+  animation: riseIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.d1 { animation-delay: 0.05s; }
+.d2 { animation-delay: 0.12s; }
+.d3 { animation-delay: 0.2s; }
+.d4 { animation-delay: 0.28s; }
 
 /* ===== SHIMMER ===== */
 @keyframes shimmer {
@@ -77,25 +120,35 @@ h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
   100% { background-position: 200% 0; }
 }
 .shimmer {
-  background-image: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.28) 50%, transparent 65%);
+  background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
   background-size: 200% 100%;
-  animation: shimmer 3.4s infinite;
+  animation: shimmer 3.2s infinite;
 }
 
 /* ===== NAV ACTIVE UNDERLINE ===== */
-.nav-link { position: relative; transition: color .2s ease; }
+.nav-link {
+  position: relative;
+  transition: color 0.2s ease;
+}
 .nav-link::after {
   content: '';
   position: absolute;
-  left: 12px; right: 12px; bottom: 3px;
-  height: 2px; border-radius: 2px;
-  background: linear-gradient(90deg, #10B981, #FBBF24);
-  transform: scaleX(0); transform-origin: center;
-  transition: transform .25s ease;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #2563eb, #0284c7);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.nav-link:hover::after, .nav-link.active::after { transform: scaleX(1); }
+.nav-link:hover::after,
+.nav-link.active::after {
+  transform: scaleX(1);
+}
 
-/* ===== NOTICE BUTTON WIGGLE (GPU friendly) ===== */
+/* ===== NOTICE BUTTON WIGGLE ===== */
 @keyframes noticeWiggle {
   0%, 100% { transform: rotate(0deg) scale(1); }
   14% { transform: rotate(-10deg) scale(1.06); }
@@ -113,30 +166,30 @@ h1,h2,h3,h4 { font-family: 'Inter', 'Hind Siliguri', sans-serif; }
   animation-play-state: paused;
 }
 
-/* ===== SVG CARTOON ANIMATIONS (GPU friendly) ===== */
-@keyframes carDrive { 0%,100%{transform:translateX(0)} 50%{transform:translateX(9px)} }
-@keyframes roadDash { from{stroke-dashoffset:24} to{stroke-dashoffset:0} }
-@keyframes heartbeat { 0%,100%{transform:scale(1)} 45%{transform:scale(1.14)} 65%{transform:scale(1.04)} }
-@keyframes ecgDash { 0%{stroke-dashoffset:120;opacity:0} 25%{opacity:1} 100%{stroke-dashoffset:0;opacity:1} }
-@keyframes bookFloat { 0%,100%{transform:translateY(0) rotate(-1.5deg)} 50%{transform:translateY(-6px) rotate(1.5deg)} }
-@keyframes starTwinkle { 0%,100%{opacity:.3;transform:scale(.85)} 50%{opacity:1;transform:scale(1.15)} }
-@keyframes waterDrop { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)} }
-@keyframes rippleExpand { 0%{transform:scale(.55);opacity:.7} 100%{transform:scale(1.5);opacity:0} }
-@keyframes shieldPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
-@keyframes radarRotate { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
-@keyframes ballSpin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+/* ===== SVG MICRO-ANIMATIONS (GPU friendly) ===== */
+@keyframes carDrive { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(9px); } }
+@keyframes roadDash { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes heartbeat { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.14); } 65% { transform: scale(1.04); } }
+@keyframes ecgDash { 0% { stroke-dashoffset: 120; opacity: 0; } 25% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+@keyframes bookFloat { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }
+@keyframes starTwinkle { 0%, 100% { opacity: 0.3; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1.15); } }
+@keyframes waterDrop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes rippleExpand { 0% { transform: scale(0.55); opacity: 0.7; } 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes shieldPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+@keyframes radarRotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes ballSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 
 .anim-car { animation: carDrive 1.9s ease-in-out infinite; }
 .anim-dash { animation: roadDash 1s linear infinite; }
-.anim-heart { animation: heartbeat 1.6s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
+.anim-heart { animation: heartbeat 1.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 .anim-ecg { stroke-dasharray: 120; animation: ecgDash 2.2s linear infinite; }
-.anim-book { animation: bookFloat 2.8s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
-.anim-star { animation: starTwinkle 2s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
-.anim-drop { animation: waterDrop 2.1s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
-.anim-ripple { animation: rippleExpand 2.2s ease-out infinite; transform-origin:center; transform-box:fill-box; }
-.anim-shield { animation: shieldPulse 2.2s ease-in-out infinite; transform-origin:center; transform-box:fill-box; }
-.anim-radar { animation: radarRotate 6s linear infinite; transform-origin:center; transform-box:fill-box; }
-.anim-ball { animation: ballSpin 3s linear infinite; transform-origin:center; transform-box:fill-box; }
+.anim-book { animation: bookFloat 2.8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-star { animation: starTwinkle 2s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-drop { animation: waterDrop 2.1s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-ripple { animation: rippleExpand 2.2s ease-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-shield { animation: shieldPulse 2.2s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.anim-radar { animation: radarRotate 6s linear infinite; transform-origin: center; transform-box: fill-box; }
+.anim-ball { animation: ballSpin 3s linear infinite; transform-origin: center; transform-box: fill-box; }
 
 @media (prefers-reduced-motion: reduce) {
   .notice-wiggle,

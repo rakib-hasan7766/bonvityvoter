@@ -68,7 +68,7 @@ export function NoticeTab({
         <button
           type="submit"
           disabled={savingNotice}
-          className="w-full bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+          className="w-full bg-blue-600 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
         >
           {savingNotice ? "সেভ হচ্ছে..." : "নোটিশ সেভ করুন"}
         </button>
@@ -107,7 +107,7 @@ export function NoticeTab({
         <button
           type="submit"
           disabled={savingImages}
-          className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+          className="w-full bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
         >
           {savingImages ? "সেভ হচ্ছে..." : "ছবির লিংক সেভ করুন"}
         </button>

@@ -29,7 +29,7 @@ export function CustomSelect({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`w-full flex items-center justify-between gap-2 bg-slate-50 border border-slate-300 hover:border-emerald-500 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors text-left cursor-pointer ${className}`}
+        className={`w-full flex items-center justify-between gap-2 bg-slate-50 border border-slate-300 hover:border-blue-500 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors text-left cursor-pointer ${className}`}
       >
         <span className="truncate">{current?.label || "নির্বাচন করুন"}</span>
         <svg
@@ -48,17 +48,17 @@ export function CustomSelect({
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+            className="w-full max-w-xs bg-white rounded-2xl shadow-2xl border border-blue-100 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-emerald-50 to-white">
-              <p className="font-bold text-xs text-emerald-900">
+            <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-50 to-white">
+              <p className="font-bold text-xs text-blue-900">
                 {title || "নির্বাচন করুন"}
               </p>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-xs cursor-pointer"
+                className="w-7 h-7 rounded-lg bg-white border border-blue-100 hover:bg-slate-100 flex items-center justify-center text-slate-500 text-xs cursor-pointer"
               >
                 ✕
               </button>
@@ -76,7 +76,7 @@ export function CustomSelect({
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
                       active
-                        ? "bg-emerald-600 text-white"
+                        ? "bg-blue-600 text-white"
                         : "hover:bg-slate-100 text-slate-700"
                     }`}
                   >
@@ -85,7 +85,7 @@ export function CustomSelect({
                       {opt.desc && (
                         <p
                           className={`text-[10px] truncate mt-0.5 ${
-                            active ? "text-emerald-100" : "text-slate-400"
+                            active ? "text-blue-100" : "text-slate-400"
                           }`}
                         >
                           {opt.desc}

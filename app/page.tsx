@@ -10,8 +10,10 @@ import {
   PublicInfoData,
   parsePublicInfo,
 } from "@/lib/public-info";
-import AdminLoginModal, { SAVED_CREDENTIALS_KEY } from "@/components/AdminLoginModal";
-import { CustomSelect } from "@/components/ui/CustomSelect";
+import AdminLoginModal from "@/components/AdminLoginModal";
+import { VideoShowcase } from "@/components/home/VideoShowcase";
+import { TrackOpinionModal } from "@/components/home/TrackOpinionModal";
+import { VolunteerModal } from "@/components/home/VolunteerModal";
 import { triggerWebPush } from "@/lib/push-client";
 
 const DEFAULT: Record<string, string> = {
@@ -52,7 +54,7 @@ const NOTICE_SEEN_KEY = "bonbheti_seen_notice_version";
 
 function BrandMark() {
   return (
-    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-emerald-800 flex items-center justify-center shadow-md shadow-emerald-600/40 ring-1 ring-emerald-400/40 shrink-0">
+    <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-500 via-blue-600 to-blue-800 flex items-center justify-center shadow-md shadow-blue-600/40 ring-1 ring-blue-400/40 shrink-0">
       <svg viewBox="0 0 32 32" className="w-5 h-5" fill="none">
         <circle
           cx="16"
@@ -177,18 +179,6 @@ export default function Home() {
 
   const [trackModalOpen, setTrackModalOpen] = useState(false);
   const [volunteerModalOpen, setVolunteerModalOpen] = useState(false);
-  const [volName, setVolName] = useState("");
-  const [volPhone, setVolPhone] = useState("");
-  const [volAreaId, setVolAreaId] = useState("");
-  const [volWard, setVolWard] = useState("");
-  const [volMsg, setVolMsg] = useState("");
-  const [volSending, setVolSending] = useState(false);
-  const [volDone, setVolDone] = useState("");
-  const [volCredentials, setVolCredentials] = useState<{
-    email: string;
-    password: string;
-  } | null>(null);
-  const [volCredsCopied, setVolCredsCopied] = useState(false);
 
   useEffect(() => {
     try {
@@ -386,7 +376,7 @@ export default function Home() {
       num: "০১",
       title: "রাস্তা ও ড্রেনেজ",
       desc: "প্রতিটি পাড়ায় মসৃণ রাস্তা ও বর্ষায় জলাবদ্ধতামুক্ত আধুনিক ড্রেনেজ।",
-      glow: "from-emerald-500/25",
+      glow: "from-blue-500/25",
     },
     {
       num: "০২",
@@ -398,7 +388,7 @@ export default function Home() {
       num: "০৩",
       title: "শিক্ষা",
       desc: "মানসম্মত প্রাথমিক শিক্ষা ও মেধাবী শিক্ষার্থীদের জন্য বৃত্তি সহায়তা।",
-      glow: "from-amber-500/25",
+      glow: "from-sky-500/25",
     },
     {
       num: "০৪",
@@ -426,15 +416,15 @@ export default function Home() {
 
   if (checkingGuard) {
     return (
-      <main className="min-h-screen bg-[#050A14] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin" />
+      <main className="min-h-screen bg-white arch-grid flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
       </main>
     );
   }
 
   if (maintenanceLocked && !isAdminLoggedIn) {
     return (
-      <main className="min-h-screen bg-[#050A14] text-white flex items-center justify-center p-4">
+      <main className="min-h-screen bg-white arch-grid text-slate-900 flex items-center justify-center p-4">
         <AdminLoginModal
           mode={authModal || "login"}
           lockClose={true}
@@ -450,7 +440,7 @@ export default function Home() {
   }
 
   return (
-    <main className="bg-[#050A14] text-white overflow-x-hidden selection:bg-emerald-500/30">
+    <main className="bg-white arch-grid text-slate-800 overflow-x-hidden selection:bg-blue-100 selection:text-blue-900">
       {/* ================= NAVBAR ================= */}
       <header
         className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ${
@@ -463,46 +453,46 @@ export default function Home() {
               <img
                 src={c.hero_image}
                 alt="প্রার্থী"
-                className="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-400/80 shadow-md"
+                className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-400/80 shadow-md"
               />
-              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 border-[#050A14]" />
+              <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-blue-400 rounded-full border-2 border-white" />
             </div>
             <div className="leading-tight">
-              <p className="font-bold text-[13px] sm:text-sm tracking-tight text-white">
+              <p className="font-bold text-[13px] sm:text-sm tracking-tight text-slate-900">
                 মোঃ আব্দুল করিম
               </p>
-              <p className="text-[9px] sm:text-[10px] text-emerald-300/90 font-medium">
+              <p className="text-[9px] sm:text-[10px] text-blue-700/90 font-medium">
                 বনভেটি, খরনা ইউনিয়ন • ২০২৭
               </p>
             </div>
           </a>
 
           <nav className="hidden md:flex items-center gap-1 text-[13px] font-medium">
-            <a href="#" className="nav-link active px-2.5 py-1.5 text-emerald-300">
+            <a href="#" className="nav-link active px-2.5 py-1.5 text-blue-700">
               হোম
             </a>
             <a
               href="#voter-lookup"
-              className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 transition-all font-bold text-xs"
+              className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-500/25 transition-all font-bold text-xs"
             >
               ভোটকেন্দ্র ও ক্রমিক খুঁজুন
             </a>
             <button
               type="button"
               onClick={() => setTrackModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 transition-all font-semibold text-xs cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 transition-all font-semibold text-xs cursor-pointer"
             >
               🔍 অভিযোগ ট্র্যাক
             </button>
             <a
               href="#story"
-              className="nav-link px-2.5 py-1.5 text-slate-300 hover:text-white"
+              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-white"
             >
               গল্প
             </a>
             <a
               href="#plan"
-              className="nav-link px-2.5 py-1.5 text-slate-300 hover:text-white"
+              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-white"
             >
               পরিকল্পনা
             </a>
@@ -512,7 +502,7 @@ export default function Home() {
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/30 hover:bg-amber-400/30 transition-all font-bold cursor-pointer shrink-0"
+                className="notice-wiggle animate-bounce ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-sky-400/70 bg-sky-400/20 text-sky-200 ring-2 ring-sky-400/30 shadow-lg shadow-sky-500/30 hover:bg-sky-400/30 transition-all font-bold cursor-pointer shrink-0"
               >
                 <span>🔔</span>
                 <span>নোটিশ</span>
@@ -522,21 +512,21 @@ export default function Home() {
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="ml-1 px-3.5 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
+                className="ml-1 px-3.5 py-1.5 rounded-xl border border-blue-400/40 bg-blue-500/15 text-blue-800 hover:bg-blue-500/25 transition-all font-semibold"
               >
                 {isAdminLoggedIn ? "ড্যাশবোর্ড →" : "প্যানেল →"}
               </a>
             ) : (
               <button
                 onClick={() => setAuthModal("login")}
-                className="ml-1 px-3.5 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
+                className="ml-1 px-3.5 py-1.5 rounded-xl border border-slate-200 bg-blue-50/70 text-slate-700 hover:border-blue-400 hover:text-blue-700 transition-all font-semibold cursor-pointer"
               >
                 লগইন
               </button>
             )}
             <a
               href="#opinion"
-              className="ml-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-3.5 py-1.5 rounded-xl font-bold shadow-lg shadow-emerald-600/25 transition-all"
+              className="ml-1 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-white px-3.5 py-1.5 rounded-xl font-bold shadow-lg shadow-blue-600/25 transition-all"
             >
               মতামত দিন
             </a>
@@ -545,14 +535,14 @@ export default function Home() {
           <div className="flex items-center gap-1.5 md:hidden">
             <a
               href="#voter-lookup"
-              className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200"
+              className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-800"
             >
               ক্রমিক
             </a>
             <button
               type="button"
               onClick={() => setTrackModalOpen(true)}
-              className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100 cursor-pointer"
+              className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-blue-50 border border-slate-200 text-slate-800 cursor-pointer"
               title="অভিযোগ ট্র্যাক"
             >
               🔍 ট্র্যাক
@@ -562,7 +552,7 @@ export default function Home() {
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-1.5 rounded-lg border border-amber-400/70 bg-amber-400/20 text-amber-200 cursor-pointer"
+                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-1.5 rounded-lg border border-sky-400/70 bg-sky-400/20 text-sky-200 cursor-pointer"
               >
                 <span>🔔</span>
               </button>
@@ -570,21 +560,21 @@ export default function Home() {
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600/90 text-white"
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-blue-600/90 text-white"
               >
                 ড্যাশবোর্ড
               </a>
             ) : (
               <button
                 onClick={() => setAuthModal("login")}
-                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-blue-600/90 text-white cursor-pointer"
               >
                 লগইন
               </button>
             )}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+              className="w-8 h-8 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
               aria-label="Menu"
             >
               <svg
@@ -605,32 +595,32 @@ export default function Home() {
         </div>
 
         {menuOpen && (
-          <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-[#07121F] border border-emerald-500/20 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
+          <div className="md:hidden absolute right-3 top-16 w-60 rounded-2xl bg-white border border-slate-200 shadow-2xl p-2.5 space-y-1 text-xs font-medium z-50">
             <a
               href="#"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-emerald-500/15 text-emerald-300 font-bold"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-blue-50 text-blue-800 font-bold"
             >
               <span>🏠</span> হোম
             </a>
             <a
               href="#story"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
               <span>📖</span> আমার গল্প
             </a>
             <a
               href="#plan"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
               <span>📋</span> পরিকল্পনা
             </a>
             <a
               href="#gallery"
               onClick={() => setMenuOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-200 hover:bg-white/5"
+              className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
               <span>🖼️</span> গ্যালারি
             </a>
@@ -641,17 +631,17 @@ export default function Home() {
                   setMenuOpen(false);
                   handleNoticeClick();
                 }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-amber-300 hover:bg-amber-400/10 cursor-pointer"
+                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sky-700 hover:bg-sky-400/10 cursor-pointer"
               >
                 <span>🔔</span> নোটিশ
               </button>
             )}
-            <div className="border-t border-white/10 pt-1.5 mt-1.5 space-y-1.5">
+            <div className="border-t border-slate-200 pt-1.5 mt-1.5 space-y-1.5">
               {isLoggedIn ? (
                 <a
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
-                  className="block text-center w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold"
+                  className="block text-center w-full py-2 rounded-xl border border-blue-400/40 text-blue-700 text-xs font-bold"
                 >
                   ড্যাশবোর্ডে যান →
                 </a>
@@ -661,7 +651,7 @@ export default function Home() {
                     setMenuOpen(false);
                     setAuthModal("register");
                   }}
-                  className="w-full py-2 rounded-xl border border-emerald-400/40 text-emerald-300 text-xs font-bold cursor-pointer"
+                  className="w-full py-2 rounded-xl border border-blue-400/40 text-blue-700 text-xs font-bold cursor-pointer"
                 >
                   নতুন রেজিস্ট্রেশন
                 </button>
@@ -669,7 +659,7 @@ export default function Home() {
               <a
                 href="#opinion"
                 onClick={() => setMenuOpen(false)}
-                className="block text-center w-full py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white font-bold text-xs"
+                className="block text-center w-full py-2 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold text-xs"
               >
                 মতামত দিন
               </a>
@@ -682,46 +672,31 @@ export default function Home() {
       <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
         <div
           className="absolute top-[-110px] right-[-80px] w-[520px] h-[520px] rounded-full hero-glow-1 pointer-events-none opacity-95"
-          style={{
-            background:
-              "radial-gradient(circle at center, rgba(16, 185, 129, 0.36) 0%, rgba(16, 185, 129, 0.12) 42%, transparent 72%)",
-          }}
         />
         <div
           className="absolute bottom-[-110px] left-[-80px] w-[480px] h-[480px] rounded-full hero-glow-2 pointer-events-none opacity-95"
-          style={{
-            background:
-              "radial-gradient(circle at center, rgba(245, 158, 11, 0.28) 0%, rgba(245, 158, 11, 0.08) 45%, transparent 72%)",
-          }}
         />
-        <div
-          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-          style={{
-            backgroundImage:
-              "linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px)",
-            backgroundSize: "56px 56px",
-          }}
-        />
+        <div className="absolute inset-0 arch-grid-hero pointer-events-none" />
 
         <div className="relative max-w-7xl mx-auto px-4 py-12 grid lg:grid-cols-2 gap-10 items-center w-full">
           <div>
-            <div className="rise d1 inline-flex items-center gap-2 bg-emerald-500/10 border border-emerald-400/20 rounded-full px-3.5 py-1 text-[11px] text-emerald-300 font-semibold">
-              <span className="w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
+            <div className="rise d1 inline-flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full px-3.5 py-1 text-[11px] text-blue-700 font-semibold">
+              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse" />
               {c.hero_badge}
             </div>
 
-            <h1 className="rise d2 mt-4 text-3xl sm:text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-white">
+            <h1 className="rise d2 mt-4 text-3xl sm:text-5xl md:text-6xl font-black leading-[1.1] tracking-tight text-slate-900">
               {renderTitle(c.hero_title)}
             </h1>
 
-            <p className="rise d3 mt-4 text-slate-200 text-sm sm:text-base max-w-lg leading-relaxed">
+            <p className="rise d3 mt-4 text-slate-700 text-sm sm:text-base max-w-lg leading-relaxed">
               {c.hero_subtitle}
             </p>
 
             <div className="rise d4 flex flex-wrap gap-2.5 mt-6">
               <a
                 href="#plan"
-                className="group relative bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all flex items-center gap-2 overflow-hidden"
+                className="group relative bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-white px-5 py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-600/30 transition-all flex items-center gap-2 overflow-hidden"
               >
                 <span className="shimmer absolute inset-0" />
                 <span className="relative">{c.hero_cta}</span>
@@ -737,7 +712,7 @@ export default function Home() {
               </a>
               <a
                 href="#story"
-                className="bg-white/10 border border-white/25 text-white px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/15 hover:border-emerald-400/50 transition-all"
+                className="bg-white border border-slate-300 text-slate-800 px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/15 hover:border-blue-400/50 transition-all"
               >
                 আমার গল্প পড়ুন
               </a>
@@ -746,42 +721,42 @@ export default function Home() {
             <div className="rise d4 mt-5 grid grid-cols-3 gap-2 max-w-lg">
               <a
                 href="#voter-lookup"
-                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
               >
-                <span className="block text-[11px] font-bold text-emerald-300">লগইন ছাড়াই</span>
-                <span className="block text-[10px] text-slate-300 mt-0.5">কেন্দ্র ও ক্রমিক খুঁজুন</span>
+                <span className="block text-[11px] font-bold text-blue-700">লগইন ছাড়াই</span>
+                <span className="block text-[10px] text-slate-600 mt-0.5">কেন্দ্র ও ক্রমিক খুঁজুন</span>
               </a>
               <Link
                 href="/info#voting-guide"
-                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
               >
-                <span className="block text-[11px] font-bold text-amber-300">ভোটের নিয়ম</span>
-                <span className="block text-[10px] text-slate-300 mt-0.5">জরুরি নম্বর</span>
+                <span className="block text-[11px] font-bold text-sky-700">ভোটের নিয়ম</span>
+                <span className="block text-[10px] text-slate-600 mt-0.5">জরুরি নম্বর</span>
               </Link>
               <a
                 href="#opinion"
-                className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
+                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
               >
-                <span className="block text-[11px] font-bold text-sky-300">মতামত দিন</span>
-                <span className="block text-[10px] text-slate-300 mt-0.5">সরাসরি বার্তা</span>
+                <span className="block text-[11px] font-bold text-sky-700">মতামত দিন</span>
+                <span className="block text-[10px] text-slate-600 mt-0.5">সরাসরি বার্তা</span>
               </a>
             </div>
 
-            <div className="rise d4 mt-6 flex items-center gap-4 text-[11px] text-slate-200 flex-wrap">
+            <div className="rise d4 mt-6 flex items-center gap-4 text-[11px] text-slate-700 flex-wrap">
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 বনভেটির সন্তান
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 ১৫+ বছর জনসেবা
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="w-4 h-4 rounded-full bg-emerald-500/25 text-emerald-300 flex items-center justify-center text-[9px] font-bold">
+                <span className="w-4 h-4 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center text-[9px] font-bold">
                   ✓
                 </span>
                 দলমতের ঊর্ধ্বে
@@ -791,22 +766,30 @@ export default function Home() {
 
           <div className="relative rise d3 flex justify-center">
             <div
-              className="absolute inset-4 rounded-full pointer-events-none"
+              className="absolute inset-2 rounded-full pointer-events-none"
               style={{
                 background:
-                  "radial-gradient(circle at center, rgba(16, 185, 129, 0.34) 0%, rgba(251, 191, 36, 0.14) 50%, transparent 75%)",
+                  "radial-gradient(circle at center, rgba(37, 99, 235, 0.22) 0%, rgba(14, 165, 233, 0.12) 48%, transparent 74%)",
               }}
             />
-            <div className="relative w-[240px] sm:w-[310px] md:w-[350px]">
-              <div className="relative glass-card rounded-3xl p-2.5">
-                <div className="aspect-[4/5] rounded-2xl overflow-hidden">
+            <div className="relative w-[250px] sm:w-[320px] md:w-[360px] pb-4">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-3 top-3 bottom-6 rounded-[30px] -rotate-3 bg-gradient-to-br from-blue-100 via-sky-50 to-white border border-blue-200/90 shadow-sm"
+              />
+              <div className="relative bg-white rounded-[30px] p-3 border border-blue-200 shadow-[0_22px_50px_-16px_rgba(37,99,235,0.24)] ring-4 ring-blue-50/90 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative aspect-[4/5] rounded-[22px] overflow-hidden bg-blue-50 border border-blue-100">
                   <img
                     src={c.hero_image}
                     alt="প্রার্থী"
                     className="w-full h-full object-cover"
                   />
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                    জনগণের প্রার্থী
+                  </div>
                 </div>
-                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-xl whitespace-nowrap">
+                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-5 py-2 rounded-2xl font-extrabold text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
                   মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
                 </div>
               </div>
@@ -817,12 +800,12 @@ export default function Home() {
 
       {/* ================= COMPACT STATS BAR ================= */}
       <section className="relative -mt-4 z-10 max-w-5xl mx-auto px-4">
-        <div className="bg-slate-900/95 border border-white/20 rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-white/15 overflow-hidden shadow-xl">
+        <div className="bg-white border border-slate-200 rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-x divide-slate-200 overflow-hidden shadow-xl">
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={15} />+
             </p>
-            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
+            <p className="text-[11px] text-slate-700 mt-0.5 font-semibold">
               বছরের জনসেবা
             </p>
           </div>
@@ -830,7 +813,7 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={6} />+
             </p>
-            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
+            <p className="text-[11px] text-slate-700 mt-0.5 font-semibold">
               প্রধান সেবা খাত
             </p>
           </div>
@@ -838,7 +821,7 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={9} />
             </p>
-            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
+            <p className="text-[11px] text-slate-700 mt-0.5 font-semibold">
               খরনা ইউনিয়ন ওয়ার্ড
             </p>
           </div>
@@ -846,14 +829,14 @@ export default function Home() {
             <p className="text-xl sm:text-3xl font-black grad-gold">
               <Counter target={100} />%
             </p>
-            <p className="text-[11px] text-slate-200 mt-0.5 font-semibold">
+            <p className="text-[11px] text-slate-700 mt-0.5 font-semibold">
               মানুষের পাশে থাকার অঙ্গীকার
             </p>
           </div>
         </div>
       </section>
       <section className="max-w-5xl mx-auto px-4 pt-8">
-        <p className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-100 leading-relaxed">
+        <p className="rounded-2xl border border-sky-400/40 bg-sky-50 p-4 text-sm text-sky-900 font-medium leading-relaxed">
           খরনা ইউনিয়ন পরিষদের ২১ জানুয়ারি ২০২৭-এর নির্বাচন স্থগিত করা হয়েছে। নতুন তারিখ জানতে উপজেলা নির্বাচন অফিসে যোগাযোগ করুন।
         </p>
       </section>
@@ -862,26 +845,26 @@ export default function Home() {
       {/* ================= NOTICE SECTION ================= */}
       {notice.enabled && notice.title && (
         <section id="notice" className="max-w-5xl mx-auto px-4 pt-8 scroll-mt-24">
-          <div className="glass-card rounded-2xl border border-amber-400/30 bg-gradient-to-r from-amber-500/10 via-[#071422] to-emerald-500/10 p-4 sm:p-5 flex items-start gap-3.5 shadow-xl">
-            <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-lg shrink-0">
+          <div className="glass-card rounded-2xl border border-sky-400/30 bg-gradient-to-r from-sky-500/10 via-white to-blue-500/10 p-4 sm:p-5 flex items-start gap-3.5 shadow-xl">
+            <div className="w-10 h-10 rounded-xl bg-sky-400/20 border border-sky-300/40 flex items-center justify-center text-lg shrink-0">
               📢
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-slate-950 px-2 py-0.5 rounded-md">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider bg-sky-400 text-slate-950 px-2 py-0.5 rounded-md">
                   জরুরি নোটিশ
                 </span>
                 {notice.updated_at && (
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-slate-500">
                     {new Date(notice.updated_at).toLocaleDateString("bn-BD")}
                   </span>
                 )}
               </div>
-              <h3 className="text-sm sm:text-base font-extrabold text-white mt-1.5">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 mt-1.5">
                 {notice.title}
               </h3>
               {notice.body && (
-                <p className="text-xs sm:text-sm text-slate-300 mt-1 leading-relaxed whitespace-pre-line">
+                <p className="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed whitespace-pre-line">
                   {notice.body}
                 </p>
               )}
@@ -894,7 +877,7 @@ export default function Home() {
       <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
         <div className="glass-card rounded-3xl p-5 sm:p-7 reveal grid lg:grid-cols-3 gap-5 items-center">
           <div className="flex items-center gap-4 lg:block">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-white/10 shrink-0 lg:mb-3">
+            <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-slate-200 shrink-0 lg:mb-3">
               <img
                 src={c.about_image}
                 alt="মোঃ আব্দুল করিম"
@@ -902,43 +885,43 @@ export default function Home() {
               />
             </div>
             <div>
-              <span className="inline-block text-amber-400 font-bold text-[10px] tracking-widest uppercase bg-amber-500/10 border border-amber-400/20 px-2.5 py-0.5 rounded-full">
+              <span className="inline-block text-sky-700 font-bold text-[10px] tracking-widest uppercase bg-sky-500/10 border border-sky-400/20 px-2.5 py-0.5 rounded-full">
                 আমার গল্প
               </span>
               <h2 className="font-black text-base sm:text-lg text-white mt-1.5">
                 মোঃ আব্দুল করিম
               </h2>
-              <p className="text-[11px] text-emerald-400 font-semibold mt-0.5">
+              <p className="text-[11px] text-blue-700 font-semibold mt-0.5">
                 মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
               </p>
-              <p className="text-[11px] text-slate-400 mt-1">
+              <p className="text-[11px] text-slate-500 mt-1">
                 স্নাতক (সম্মান) — সমাজবিজ্ঞান
               </p>
             </div>
           </div>
 
-          <div className="lg:col-span-2 space-y-3 text-slate-300 text-xs sm:text-sm leading-relaxed">
-            <div className="border-l-4 border-emerald-500 pl-3.5 bg-emerald-500/5 py-2 rounded-r-xl">
-              <p className="text-emerald-200 font-semibold italic">
+          <div className="lg:col-span-2 space-y-3 text-slate-600 text-xs sm:text-sm leading-relaxed">
+            <div className="border-l-4 border-blue-500 pl-3.5 bg-blue-500/5 py-2 rounded-r-xl">
+              <p className="text-blue-800 font-semibold italic">
                 “রাজনীতি আমার কাছে ক্ষমতার প্রদর্শনী নয় — এটা মানুষের দেওয়া আমানত। যেখানে অন্যায় বা বিপদ, সেখানেই আমি পাশে আছি।”
               </p>
             </div>
             <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="font-bold text-white">শিকড় ও সেবা</p>
-                <p className="text-slate-400 mt-1">
+              <div className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3">
+                <p className="font-bold text-slate-900">শিকড় ও সেবা</p>
+                <p className="text-slate-500 mt-1">
                   বনভেটির কৃষক পরিবারে জন্ম; ১৫ বছর ধরে চিকিৎসা, ত্রাণ ও জরুরি সহায়তায় মানুষের পাশে।
                 </p>
               </div>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="font-bold text-white">শিক্ষা ও যুব</p>
-                <p className="text-slate-400 mt-1">
+              <div className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3">
+                <p className="font-bold text-slate-900">শিক্ষা ও যুব</p>
+                <p className="text-slate-500 mt-1">
                   অসচ্ছল শিক্ষার্থীদের বিনা মূল্যে টিউশন, বই ও ব্যক্তিগত তহবিল থেকে বৃত্তি সহায়তা।
                 </p>
               </div>
-              <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <p className="font-bold text-white">নিরাপত্তা ও ভাতা</p>
-                <p className="text-slate-400 mt-1">
+              <div className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3">
+                <p className="font-bold text-slate-900">নিরাপত্তা ও ভাতা</p>
+                <p className="text-slate-500 mt-1">
                   নারী ও প্রবীণদের নিরাপদ চলাচল এবং বয়স্ক-বিধবা ভাতা সঠিক মানুষের হাতে পৌঁছানো।
                 </p>
               </div>
@@ -947,16 +930,19 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ================= LARAVEL-INSPIRED VIDEO & CAMPAIGN SHOWCASE ================= */}
+      <VideoShowcase posterImage={c.hero_image} />
+
       {/* ================= PLAN ================= */}
       <section id="plan" className="max-w-6xl mx-auto px-4 sm:px-6 py-16">
         <div className="text-center max-w-xl mx-auto reveal">
-          <span className="inline-block text-emerald-400 font-bold text-xs tracking-widest uppercase bg-emerald-500/10 border border-emerald-400/20 px-3 py-1 rounded-full">
+          <span className="inline-block text-blue-700 font-bold text-xs tracking-widest uppercase bg-blue-50 border border-blue-200 px-3 py-1 rounded-full">
             আমার পরিকল্পনা
           </span>
           <h2 className="text-2xl sm:text-4xl font-black mt-3 tracking-tight">
             ৬+ মূল <span className="grad-text">অগ্রাধিকার</span>
           </h2>
-          <p className="text-slate-400 text-xs sm:text-sm mt-2">
+          <p className="text-slate-500 text-xs sm:text-sm mt-2">
             প্রতিটি পাড়ার মানুষের দৈনন্দিন সমস্যার বাস্তব সমাধান — কথায় নয়, কাজে।
           </p>
         </div>
@@ -972,7 +958,7 @@ export default function Home() {
               />
 
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-black tracking-wider text-amber-400/90 bg-amber-400/10 border border-amber-400/20 px-2 py-0.5 rounded-lg">
+                <span className="text-[11px] font-black tracking-wider text-sky-700/90 bg-sky-400/10 border border-sky-400/20 px-2 py-0.5 rounded-lg">
                   {p.num}
                 </span>
               </div>
@@ -1052,7 +1038,7 @@ export default function Home() {
               <h3 className="font-bold text-sm sm:text-base text-white leading-snug">
                 {p.title}
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-400 mt-1.5 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-relaxed">
                 {p.desc}
               </p>
             </div>
@@ -1064,7 +1050,7 @@ export default function Home() {
       <section id="public-info" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 reveal">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               ভোটকেন্দ্র ও জরুরি তথ্য
             </span>
             <h2 className="text-2xl sm:text-3xl font-black mt-2">
@@ -1073,19 +1059,19 @@ export default function Home() {
           </div>
           <Link
             href="/info#voting-guide"
-            className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-bold transition"
+            className="px-4 py-2 rounded-xl bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/30 text-blue-700 text-xs sm:text-sm font-bold transition"
           >
             ভোট দেওয়ার নিয়ম, জরুরি নম্বর ও সেবা গাইড →
           </Link>
         </div>
 
         <div className="grid md:grid-cols-2 gap-4 mt-7">
-          <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-            <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+          <div className="glass-card rounded-2xl p-5 border border-slate-200 space-y-3">
+            <h3 className="text-sm sm:text-base font-extrabold text-blue-700">
               সর্বশেষ নির্বাচনের খবর
             </h3>
             {publicInfo.news.filter((n) => n.published).length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 এখনও কোনো খবর প্রকাশিত হয়নি।
               </p>
             ) : (
@@ -1096,12 +1082,12 @@ export default function Home() {
                   .map((n) => (
                     <div
                       key={n.id}
-                      className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-1"
+                      className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3 space-y-1"
                     >
-                      <p className="text-xs sm:text-sm font-bold text-white">
+                      <p className="text-xs sm:text-sm font-bold text-slate-900">
                         {n.title}
                       </p>
-                      <p className="text-xs text-slate-300 line-clamp-2">
+                      <p className="text-xs text-slate-600 line-clamp-2">
                         {n.body}
                       </p>
                     </div>
@@ -1110,12 +1096,12 @@ export default function Home() {
             )}
           </div>
 
-          <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
-            <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+          <div className="glass-card rounded-2xl p-5 border border-slate-200 space-y-3">
+            <h3 className="text-sm sm:text-base font-extrabold text-blue-700">
               ভোটকেন্দ্রের তালিকা
             </h3>
             {publicInfo.centers.length === 0 ? (
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-slate-500">
                 ভোটকেন্দ্রের তথ্য শীঘ্রই যুক্ত হবে।
               </p>
             ) : (
@@ -1123,13 +1109,13 @@ export default function Home() {
                 {publicInfo.centers.slice(0, 4).map((center) => (
                   <div
                     key={center.id}
-                    className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                    className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl p-3 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs sm:text-sm font-bold text-white truncate">
+                      <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                         {center.name}
                       </p>
-                      <p className="text-[11px] text-slate-400 truncate">
+                      <p className="text-[11px] text-slate-500 truncate">
                         {center.address}
                       </p>
                     </div>
@@ -1138,7 +1124,7 @@ export default function Home() {
                         href={center.mapUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold shrink-0"
+                        className="px-2.5 py-1.5 rounded-lg bg-blue-100 text-blue-800 text-[11px] font-bold shrink-0"
                       >
                         ম্যাপ →
                       </a>
@@ -1153,15 +1139,15 @@ export default function Home() {
 
       {/* ================= PUBLIC VOTER CENTER LOOKUP ================= */}
       <section id="voter-lookup" className="max-w-3xl mx-auto px-4 sm:px-6 py-12 scroll-mt-20 reveal">
-        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-emerald-400/25 space-y-4">
+        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-blue-400/25 space-y-4">
           <div>
-            <span className="text-emerald-300 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               লগইন ছাড়াই
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
               আপনার <span className="grad-text">ভোটকেন্দ্র ও ক্রমিক</span> খুঁজুন
             </h2>
-            <p className="text-xs text-slate-300 mt-1">
+            <p className="text-xs text-slate-600 mt-1">
               লগইন ছাড়াই নাম, পিতা বা মাতার নাম এবং জন্মসাল দিয়ে আপনার ভোটার ক্রমিক নম্বর ও ভোটকেন্দ্র বের করুন।
             </p>
           </div>
@@ -1202,7 +1188,7 @@ export default function Home() {
               value={vcName}
               onChange={(e) => setVcName(e.target.value)}
               placeholder="আপনার নাম"
-              className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
             />
             <div className="grid sm:grid-cols-2 gap-2.5">
               <input
@@ -1210,20 +1196,20 @@ export default function Home() {
                 value={vcParent}
                 onChange={(e) => setVcParent(e.target.value)}
                 placeholder="পিতা বা মাতার নাম"
-                className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
               <input
                 required
                 value={vcYear}
                 onChange={(e) => setVcYear(e.target.value)}
                 placeholder="জন্মসাল (যেমন: ১৯৯৯)"
-                className="w-full bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
             </div>
             <button
               type="submit"
               disabled={vcLoading}
-              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
+              className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
             >
               {vcLoading ? "খুঁজছে..." : "কেন্দ্র ও ক্রমিক দেখুন"}
             </button>
@@ -1234,7 +1220,7 @@ export default function Home() {
             </p>
           )}
           {vcMatches !== null && vcMatches.length === 0 && (
-            <p className="text-xs text-slate-300">
+            <p className="text-xs text-slate-600">
               প্রদত্ত তথ্যের সাথে মিল রেখে কোনো ভোটার পাওয়া যায়নি।
             </p>
           )}
@@ -1243,17 +1229,17 @@ export default function Home() {
               {vcMatches.map((m, idx) => (
                 <div
                   key={`${m.serial_no}-${idx}`}
-                  className="bg-white/5 border border-emerald-400/25 rounded-xl p-3 flex items-center justify-between gap-2"
+                  className="bg-slate-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-white truncate">
+                    <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                       {m.name}
                     </p>
-                    <p className="text-[11px] text-slate-200 truncate">
+                    <p className="text-[11px] text-slate-700 truncate">
                       ভোটকেন্দ্র: {m.voting_center}
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold shrink-0">
+                  <span className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold shrink-0">
                     ক্রমিক #{m.serial_no}
                   </span>
                 </div>
@@ -1266,13 +1252,13 @@ export default function Home() {
       {/* ================= OPINION ================= */}
       <section id="opinion" className="max-w-3xl mx-auto px-4 py-16 reveal">
         <div className="glass-card rounded-3xl p-6 sm:p-8 text-center">
-          <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+          <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
             আপনার মতামত
           </span>
           <h2 className="text-2xl sm:text-3xl font-black mt-2">
             এলাকার <span className="grad-text">সমস্যা</span> আমাদের জানান
           </h2>
-          <p className="text-slate-400 text-xs sm:text-sm mt-2">
+          <p className="text-slate-500 text-xs sm:text-sm mt-2">
             আপনার পরামর্শ ও অভিযোগ সরাসরি পৌঁছাবে প্রার্থীর কাছে — সম্পূর্ণ গোপনীয়।
           </p>
 
@@ -1322,13 +1308,13 @@ export default function Home() {
                 required
                 value={opinionName}
                 onChange={(e) => setOpinionName(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
                 placeholder="আপনার নাম"
               />
               <input
                 value={opinionPhone}
                 onChange={(e) => setOpinionPhone(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
                 placeholder="মোবাইল (ঐচ্ছিক)"
               />
             </div>
@@ -1337,25 +1323,25 @@ export default function Home() {
               rows={3}
               value={opinionMessage}
               onChange={(e) => setOpinionMessage(e.target.value)}
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-4 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               placeholder="আপনার মতামত..."
             />
             <button
               type="submit"
               disabled={opinionSending}
-              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-60 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-emerald-600/30 transition-all cursor-pointer"
+              className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 disabled:opacity-60 text-white py-3 rounded-xl font-bold text-sm shadow-lg shadow-blue-600/30 transition-all cursor-pointer"
             >
               {opinionSending ? "পাঠানো হচ্ছে..." : "পাঠান"}
             </button>
           </form>
 
           {/* অভিযোগের অবস্থা দেখুন */}
-          <div className="mt-8 pt-6 border-t border-white/10 text-left space-y-3">
+          <div className="mt-8 pt-6 border-t border-slate-200 text-left space-y-3">
             <div>
-              <h3 className="text-sm sm:text-base font-extrabold text-white">
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
                 অভিযোগের অবস্থা দেখুন
               </h3>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-slate-500 mt-0.5">
                 ট্র্যাকিং নম্বর (এবং মোবাইল নম্বর দিয়ে থাকলে সেটি) দিন।
               </p>
             </div>
@@ -1397,18 +1383,18 @@ export default function Home() {
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
                 placeholder="যেমন: করিম-42"
-                className="bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
               <input
                 value={lookupPhone}
                 onChange={(e) => setLookupPhone(e.target.value)}
                 placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
-                className="bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
               <button
                 type="submit"
                 disabled={lookupLoading}
-                className="bg-white/10 hover:bg-white/20 border border-white/15 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+                className="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50"
               >
                 {lookupLoading ? "খুঁজছে..." : "অবস্থা দেখুন"}
               </button>
@@ -1421,34 +1407,34 @@ export default function Home() {
             )}
 
             {lookupResult && (
-              <div className="bg-white/5 border border-emerald-400/25 rounded-2xl p-4 space-y-2">
+              <div className="bg-slate-50 border border-blue-200 rounded-2xl p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-extrabold text-emerald-300 tracking-wider">
+                  <span className="text-xs font-extrabold text-blue-700 tracking-wider">
                     {lookupResult.tracking_code}
                   </span>
                   <span
                     className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
                       lookupResult.status === "সমাধান"
-                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30"
+                        ? "bg-blue-100 text-blue-800 border border-blue-400/30"
                         : lookupResult.status === "চলছে"
-                        ? "bg-sky-500/20 text-sky-300 border border-sky-400/30"
-                        : "bg-amber-500/20 text-amber-300 border border-amber-400/30"
+                        ? "bg-sky-500/20 text-sky-700 border border-sky-400/30"
+                        : "bg-sky-500/20 text-sky-700 border border-sky-400/30"
                     }`}
                   >
                     {lookupResult.status}
                   </span>
                 </div>
                 {lookupResult.admin_reply ? (
-                  <div className="bg-emerald-950/50 border border-emerald-400/20 rounded-xl p-3">
-                    <p className="text-[11px] text-emerald-300 font-bold">
+                  <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                    <p className="text-[11px] text-blue-700 font-bold">
                       উত্তর:
                     </p>
-                    <p className="text-xs sm:text-sm text-slate-100 mt-1 whitespace-pre-line">
+                    <p className="text-xs sm:text-sm text-slate-800 mt-1 whitespace-pre-line">
                       {lookupResult.admin_reply}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     এখনও কোনো উত্তর যুক্ত হয়নি।
                   </p>
                 )}
@@ -1461,17 +1447,17 @@ export default function Home() {
       {/* ================= OPINION POPUP ================= */}
       {opinionPopup && (
         <div
-          className="fixed inset-0 z-[110] bg-[#02060E]/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[110] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setOpinionPopup(null)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-3xl glass-card border border-emerald-400/25 overflow-hidden shadow-2xl"
+            className="w-full max-w-sm rounded-3xl glass-card border border-blue-400/25 overflow-hidden shadow-2xl"
           >
             <div
               className={`p-5 flex items-center gap-3 ${
                 opinionPopup.type === "success"
-                  ? "bg-gradient-to-r from-emerald-600/90 to-emerald-800/90"
+                  ? "bg-gradient-to-r from-blue-600/90 to-blue-800/90"
                   : "bg-gradient-to-r from-rose-600/90 to-rose-800/90"
               }`}
             >
@@ -1482,20 +1468,20 @@ export default function Home() {
                 <p className="text-xs uppercase tracking-wider text-white/75 font-bold">
                   বনভেটি • খরনা ইউনিয়ন
                 </p>
-                <h3 className="text-base font-extrabold text-white">
+                <h3 className="text-base font-extrabold text-slate-900">
                   {opinionPopup.title}
                 </h3>
               </div>
             </div>
 
             <div className="p-5 space-y-4">
-              <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {opinionPopup.message}
               </p>
               {opinionPopup.trackingCode && (
-                <div className="bg-emerald-950/60 border border-emerald-400/30 rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3 flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-[10px] text-emerald-300 font-bold uppercase">
+                    <p className="text-[10px] text-blue-700 font-bold uppercase">
                       ট্র্যাকিং নম্বর
                     </p>
                     <p className="text-base font-black text-white tracking-wider">
@@ -1513,7 +1499,7 @@ export default function Home() {
                         setCopiedCode(true);
                       } catch {}
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-bold cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-blue-800 text-xs font-bold cursor-pointer"
                   >
                     {copiedCode ? "কপি হয়েছে ✓" : "কপি করুন"}
                   </button>
@@ -1522,7 +1508,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setOpinionPopup(null)}
-                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold text-xs cursor-pointer transition"
+                className="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 text-slate-950 font-extrabold text-xs cursor-pointer transition"
               >
                 ঠিক আছে
               </button>
@@ -1532,321 +1518,18 @@ export default function Home() {
       )}
 
       {/* ================= TRACK OPINION MODAL (TOPBAR) ================= */}
-      {trackModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setTrackModalOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-3xl bg-slate-900 border border-emerald-400/30 p-5 sm:p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
-                  অভিযোগ ট্র্যাক করুন
-                </p>
-                <h3 className="text-lg font-black text-white mt-0.5">
-                  আপনার অভিযোগের অবস্থা দেখুন
-                </h3>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  আপনার নাম ও ২ সংখ্যার ট্র্যাকিং কোড দিন (যেমন: করিম-42)
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTrackModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!lookupCode.trim()) return;
-                setLookupLoading(true);
-                setLookupError("");
-                setLookupResult(null);
-                try {
-                  const { data, error } = await supabase.rpc(
-                    "lookup_opinion_status",
-                    {
-                      p_tracking_code: lookupCode.trim(),
-                      p_phone: lookupPhone.trim() || null,
-                    }
-                  );
-                  if (error) throw error;
-                  if (!data?.found) {
-                    setLookupError(
-                      data?.phone_required
-                        ? "সঠিক মোবাইল নম্বর দিন।"
-                        : "এই ট্র্যাকিং নম্বরে কোনো অভিযোগ পাওয়া যায়নি।"
-                    );
-                  } else {
-                    setLookupResult(data);
-                  }
-                } catch (err: any) {
-                  setLookupError(err?.message || "খোঁজা যায়নি, আবার চেষ্টা করুন।");
-                } finally {
-                  setLookupLoading(false);
-                }
-              }}
-              className="space-y-2.5"
-            >
-              <input
-                required
-                value={lookupCode}
-                onChange={(e) => setLookupCode(e.target.value)}
-                placeholder="ট্র্যাকিং কোড (যেমন: করিম-42)"
-                className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              />
-              <input
-                value={lookupPhone}
-                onChange={(e) => setLookupPhone(e.target.value)}
-                placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
-                className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              />
-              <button
-                type="submit"
-                disabled={lookupLoading}
-                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
-              >
-                {lookupLoading ? "খুঁজছে..." : "অবস্থা দেখুন"}
-              </button>
-            </form>
-            {lookupError && (
-              <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl px-3.5 py-2.5">
-                {lookupError}
-              </p>
-            )}
-            {lookupResult && (
-              <div className="bg-white/5 border border-emerald-400/25 rounded-2xl p-4 space-y-2">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-extrabold text-emerald-300 tracking-wider">
-                    {lookupResult.tracking_code}
-                  </span>
-                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                    {lookupResult.status}
-                  </span>
-                </div>
-                {lookupResult.admin_reply ? (
-                  <p className="text-xs text-slate-100 bg-emerald-950/50 border border-emerald-400/20 rounded-xl p-3 whitespace-pre-line">
-                    {lookupResult.admin_reply}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-300">এখনও কোনো উত্তর যুক্ত হয়নি।</p>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      <TrackOpinionModal
+        open={trackModalOpen}
+        onClose={() => setTrackModalOpen(false)}
+      />
 
       {/* ================= VOLUNTEER APPLICATION MODAL (FOOTER LINK) ================= */}
-      {volunteerModalOpen && (
-        <div
-          className="fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setVolunteerModalOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-900 border border-emerald-400/30 p-5 sm:p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-amber-400 font-bold text-[11px] tracking-widest uppercase">
-                  টিমে যোগ দিন
-                </span>
-                <h3 className="text-lg font-black text-white mt-0.5">
-                  স্বেচ্ছাসেবক আবেদন
-                </h3>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  আবেদন করলেই আপনার লগইন ইমেইল ও পাসওয়ার্ড স্বয়ংক্রিয়ভাবে তৈরি ও সেভ হবে।
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVolunteerModalOpen(false)}
-                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {!volCredentials ? (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!volName.trim() || !volPhone.trim()) return;
-                  setVolSending(true);
-                  setVolDone("");
-                  try {
-                    const digits = volPhone.replace(/\D/g, "").slice(-6) || "1001";
-                    const rand2 = Math.floor(10 + Math.random() * 90);
-                    const genEmail = `vol.${digits}.${rand2}@bonvity.local`;
-                    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-                    const randChars =
-                      chars[Math.floor(Math.random() * chars.length)] +
-                      chars[Math.floor(Math.random() * chars.length)];
-                    const genPass = `BV@${Math.floor(1000 + Math.random() * 9000)}${randChars}`;
-
-                    let createdUserId: string | null = null;
-                    const { data: signUpData, error: signUpErr } =
-                      await supabase.auth.signUp({
-                        email: genEmail,
-                        password: genPass,
-                        options: { data: { name: volName.trim() } },
-                      });
-                    if (!signUpErr && signUpData?.user?.id) {
-                      createdUserId = signUpData.user.id;
-                    }
-
-                    const { error } = await supabase.rpc(
-                      "submit_volunteer_application",
-                      {
-                        p_name: volName.trim(),
-                        p_phone: volPhone.trim(),
-                        p_area_id: volAreaId || null,
-                        p_ward_name: volWard.trim() || null,
-                        p_message: volMsg.trim() || null,
-                        p_user_id: createdUserId,
-                        p_generated_email: genEmail,
-                      }
-                    );
-                    if (error) throw error;
-                    triggerWebPush({
-                      eventType: "volunteer_application",
-                      title: "নতুন স্বেচ্ছাসেবক আবেদন",
-                      body: `${volName.trim()} (${volPhone.trim()}) স্বেচ্ছাসেবক হতে আবেদন করেছেন।`,
-                      url: "/dashboard",
-                    });
-
-                    try {
-                      window.localStorage.setItem(
-                        SAVED_CREDENTIALS_KEY,
-                        JSON.stringify({ email: genEmail, password: genPass })
-                      );
-                    } catch {}
-
-                    setVolCredentials({ email: genEmail, password: genPass });
-                    setVolCredsCopied(false);
-                    setVolName("");
-                    setVolPhone("");
-                    setVolWard("");
-                    setVolMsg("");
-                    setVolDone(
-                      "ধন্যবাদ! আপনার স্বেচ্ছাসেবক আবেদন ও অ্যাকাউন্ট তৈরি হয়েছে।"
-                    );
-                  } catch (err: any) {
-                    setVolDone(err?.message || "আবেদন পাঠানো যায়নি।");
-                  } finally {
-                    setVolSending(false);
-                  }
-                }}
-                className="space-y-2.5"
-              >
-                <input
-                  required
-                  value={volName}
-                  onChange={(e) => setVolName(e.target.value)}
-                  placeholder="আপনার নাম"
-                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-                />
-                <input
-                  required
-                  value={volPhone}
-                  onChange={(e) => setVolPhone(e.target.value)}
-                  placeholder="মোবাইল নম্বর"
-                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-                />
-                <CustomSelect
-                  title="এলাকা নির্বাচন করুন"
-                  value={volAreaId}
-                  onChange={setVolAreaId}
-                  className="!bg-slate-950/80 !border-white/20 !text-white !py-2.5 !rounded-xl"
-                  options={[
-                    { value: "", label: "এলাকা নির্বাচন করুন (ঐচ্ছিক)" },
-                    ...publicAreas.map((a) => ({ value: a.id, label: a.name })),
-                  ]}
-                />
-                <input
-                  value={volWard}
-                  onChange={(e) => setVolWard(e.target.value)}
-                  placeholder="পাড়া (ঐচ্ছিক)"
-                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-                />
-                <input
-                  value={volMsg}
-                  onChange={(e) => setVolMsg(e.target.value)}
-                  placeholder="কীভাবে সাহায্য করতে চান (ঐচ্ছিক)"
-                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-                />
-                <button
-                  type="submit"
-                  disabled={volSending}
-                  className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
-                >
-                  {volSending ? "তৈরি হচ্ছে..." : "আবেদন ও অ্যাকাউন্ট তৈরি করুন"}
-                </button>
-              </form>
-            ) : (
-              <div className="space-y-3">
-                <div className="bg-emerald-950/60 border border-emerald-400/35 rounded-2xl p-4 space-y-2">
-                  <p className="text-xs font-bold text-emerald-300">
-                    ✓ পাসওয়ার্ড অটো-সেভ করা হয়েছে!
-                  </p>
-                  <div className="text-xs space-y-1 text-slate-200">
-                    <p>
-                      <span className="text-slate-400">ইমেইল:</span>{" "}
-                      <strong className="text-white select-all">
-                        {volCredentials.email}
-                      </strong>
-                    </p>
-                    <p>
-                      <span className="text-slate-400">পাসওয়ার্ড:</span>{" "}
-                      <strong className="text-amber-300 select-all">
-                        {volCredentials.password}
-                      </strong>
-                    </p>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(
-                          `Email: ${volCredentials.email}\nPassword: ${volCredentials.password}`
-                        );
-                        setVolCredsCopied(true);
-                      } catch {}
-                    }}
-                    className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {volCredsCopied ? "কপি হয়েছে ✓" : "তথ্য কপি করুন"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVolunteerModalOpen(false);
-                      setAuthModal("login");
-                    }}
-                    className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                  >
-                    এখনই লগইন করুন →
-                  </button>
-                </div>
-              </div>
-            )}
-            {volDone && (
-              <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-2.5">
-                {volDone}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+      <VolunteerModal
+        open={volunteerModalOpen}
+        areas={publicAreas}
+        onClose={() => setVolunteerModalOpen(false)}
+        onOpenLogin={() => setAuthModal("login")}
+      />
 
       {/* ================= SEPARATE LOGIN MODAL ================= */}
       <AdminLoginModal
@@ -1865,7 +1548,7 @@ export default function Home() {
         <section id="gallery" className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
           <div className="flex items-end justify-between reveal">
             <div>
-              <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
                 গ্যালারি
               </span>
               <h2 className="text-xl sm:text-2xl font-black mt-1">
@@ -1877,7 +1560,7 @@ export default function Home() {
             {[c.gallery_1, c.gallery_2, c.gallery_3, c.gallery_4].map((url, i) => (
               <div
                 key={i}
-                className="reveal aspect-square rounded-2xl overflow-hidden border border-white/10 hover:border-emerald-400/50 transition-all duration-300 shadow-lg group relative"
+                className="reveal aspect-square rounded-2xl overflow-hidden border border-slate-200 hover:border-blue-400/50 transition-all duration-300 shadow-lg group relative"
               >
                 <img
                   src={url}
@@ -1892,13 +1575,13 @@ export default function Home() {
       )}
 
       {/* ================= FOOTER ================= */}
-      <footer className="border-t border-white/10 bg-[#030710] text-slate-400 py-10 mt-8">
+      <footer className="border-t border-slate-200 bg-slate-50 text-slate-600 py-10 mt-8">
         <div className="max-w-6xl mx-auto px-5 grid md:grid-cols-4 gap-8">
           <div>
-            <p className="font-bold text-white text-sm tracking-wide">
+            <p className="font-bold text-slate-900 text-sm tracking-wide">
               মোঃ আব্দুল করিম
             </p>
-            <p className="text-[11px] text-emerald-300/90 mt-0.5">
+            <p className="text-[11px] text-blue-700/90 mt-0.5">
               বনভেটি, খরনা ইউনিয়ন • ২০২৭
             </p>
             <p className="text-xs mt-3 leading-relaxed">
@@ -1906,38 +1589,38 @@ export default function Home() {
             </p>
           </div>
           <div>
-            <p className="text-white font-bold text-xs mb-3">দ্রুত লিংক</p>
+            <p className="text-slate-900 font-bold text-xs mb-3">দ্রুত লিংক</p>
             <ul className="space-y-1.5 text-xs">
               <li>
-                <a href="#voter-lookup" className="hover:text-emerald-400 transition-colors">
+                <a href="#voter-lookup" className="hover:text-blue-700 transition-colors">
                   ভোটকেন্দ্র ও ক্রমিক খুঁজুন
                 </a>
               </li>
               <li>
-                <a href="#story" className="hover:text-emerald-400 transition-colors">
+                <a href="#story" className="hover:text-blue-700 transition-colors">
                   আমার গল্প
                 </a>
               </li>
               <li>
-                <a href="#plan" className="hover:text-emerald-400 transition-colors">
+                <a href="#plan" className="hover:text-blue-700 transition-colors">
                   পরিকল্পনা
                 </a>
               </li>
             </ul>
           </div>
           <div>
-            <p className="text-white font-bold text-xs mb-3">যোগাযোগ</p>
+            <p className="text-slate-900 font-bold text-xs mb-3">যোগাযোগ</p>
             <ul className="space-y-1.5 text-xs">
               <li>✉️ info@kharnaunion.com</li>
               <li>📍 বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</li>
             </ul>
           </div>
           <div>
-            <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট ও টিম</p>
+            <p className="text-slate-900 font-bold text-xs mb-3">অ্যাকাউন্ট ও টিম</p>
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5"
+                className="text-xs text-blue-700 font-bold hover:underline block mb-1.5"
               >
                 ড্যাশবোর্ডে যান →
               </a>
@@ -1945,13 +1628,13 @@ export default function Home() {
               <>
                 <button
                   onClick={() => setAuthModal("login")}
-                  className="text-xs text-emerald-400 font-bold hover:underline block mb-1.5 cursor-pointer"
+                  className="text-xs text-blue-700 font-bold hover:underline block mb-1.5 cursor-pointer"
                 >
                   লগইন করুন →
                 </button>
                 <button
                   onClick={() => setAuthModal("register")}
-                  className="text-xs text-amber-400 font-bold hover:underline block mb-1.5 cursor-pointer"
+                  className="text-xs text-sky-700 font-bold hover:underline block mb-1.5 cursor-pointer"
                 >
                   রেজিস্ট্রেশন করুন →
                 </button>
@@ -1959,20 +1642,16 @@ export default function Home() {
             )}
             <button
               type="button"
-              onClick={() => {
-                setVolCredentials(null);
-                setVolDone("");
-                setVolunteerModalOpen(true);
-              }}
-              className="text-xs text-sky-300 font-bold hover:underline block cursor-pointer"
+              onClick={() => setVolunteerModalOpen(true)}
+              className="text-xs text-sky-700 font-bold hover:underline block cursor-pointer"
             >
               স্বেচ্ছাসেবক আবেদন →
             </button>
           </div>
         </div>
-        <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px] space-y-1">
+        <div className="border-t border-slate-200 mt-8 pt-5 text-center text-[11px] space-y-1">
           <p>© ২০২৭ মোঃ আব্দুল করিম — বনভেটি, খরনা ইউনিয়ন • সর্বস্বত্ব সংরক্ষিত</p>
-          <p className="text-slate-400 tracking-wider font-medium">
+          <p className="text-slate-500 tracking-wider font-medium">
             Developer:{" "}
             <span className="grad-text font-extrabold text-xs tracking-wide">
               Rakib Hasan

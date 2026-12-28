@@ -83,7 +83,7 @@ export function VolunteersTab({
         </div>
 
         {applications.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+          <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
             বর্তমানে কোনো স্বেচ্ছাসেবক আবেদন নেই।
           </div>
         ) : (
@@ -91,12 +91,12 @@ export function VolunteersTab({
             {applications.map((app) => (
               <div
                 key={app.id}
-                className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm space-y-2"
+                className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-sm space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-slate-900">{app.name}</p>
-                    <p className="text-xs text-emerald-700 font-semibold">
+                    <p className="text-xs text-blue-700 font-semibold">
                       📞 {app.phone}
                     </p>
                     {app.generated_email && (
@@ -112,7 +112,7 @@ export function VolunteersTab({
                   <span
                     className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                       app.status === "approved"
-                        ? "bg-emerald-100 text-emerald-800"
+                        ? "bg-blue-100 text-blue-800"
                         : app.status === "rejected"
                         ? "bg-rose-100 text-rose-800"
                         : "bg-amber-100 text-amber-800"
@@ -139,7 +139,7 @@ export function VolunteersTab({
                     <button
                       type="button"
                       onClick={() => onReview(app.id, true)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
                     >
                       অনুমোদন
                     </button>
@@ -158,7 +158,7 @@ export function VolunteersTab({
         )}
       </section>
 
-      <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
+      <section className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div>
           <h2 className="text-sm font-extrabold text-slate-900">
             স্বেচ্ছাসেবককে দায়িত্ব দিন (Admin / Super Admin)
@@ -226,13 +226,13 @@ export function VolunteersTab({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="দায়িত্বের শিরোনাম (যেমন: মধ্য পাড়া স্লিপ বিতরণ)"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+              className="bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
             />
             <input
               value={wardName}
               onChange={(e) => setWardName(e.target.value)}
               placeholder="পাড়া / ওয়ার্ড (ঐচ্ছিক)"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+              className="bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -241,25 +241,25 @@ export function VolunteersTab({
                 value={targetCount}
                 onChange={(e) => setTargetCount(e.target.value)}
                 placeholder="লক্ষ্যমাত্রা"
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
               />
               <input
                 type="date"
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+                className="bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
               />
             </div>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="বিস্তারিত নির্দেশনা (ঐচ্ছিক)..."
-              className="sm:col-span-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"
+              className="sm:col-span-2 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-xs"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+              className="bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
             >
               {submitting ? "যোগ হচ্ছে..." : "+ দায়িত্ব নির্ধারণ করুন"}
             </button>
@@ -272,7 +272,7 @@ export function VolunteersTab({
           নির্ধারিত দায়িত্ব ও অগ্রগতি ({toBn(tasks.length)})
         </h2>
         {tasks.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-5 text-center text-xs text-slate-500">
+          <div className="bg-white border border-blue-100 rounded-xl p-5 text-center text-xs text-slate-500">
             এখনো কোনো দায়িত্ব নির্ধারণ করা হয়নি।
           </div>
         ) : (
@@ -286,11 +286,11 @@ export function VolunteersTab({
               return (
                 <div
                   key={t.id}
-                  className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-xs space-y-2"
+                  className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-xs space-y-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200">
                         {TASK_TYPE_LABELS[t.task_type] || "অন্যান্য"}
                       </span>
                       <p className="text-sm font-bold text-slate-900 mt-1">{t.title}</p>
@@ -306,7 +306,7 @@ export function VolunteersTab({
                       <span
                         className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                           t.status === "completed"
-                            ? "bg-emerald-100 text-emerald-800"
+                            ? "bg-blue-100 text-blue-800"
                             : t.status === "in_progress"
                             ? "bg-sky-100 text-sky-800"
                             : "bg-amber-100 text-amber-800"
@@ -332,11 +332,11 @@ export function VolunteersTab({
                       <span>
                         {toBn(t.completed_count)} / {toBn(t.target_count)}
                       </span>
-                      <span className="text-emerald-700">{toBn(pct)}%</span>
+                      <span className="text-blue-700">{toBn(pct)}%</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-slate-100 overflow-hidden">
                       <div
-                        className="h-full bg-emerald-600 rounded-full"
+                        className="h-full bg-blue-600 rounded-full"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -364,12 +364,12 @@ export function VolunteersTab({
               return (
                 <div
                   key={c.id}
-                  className="bg-white border border-slate-200 rounded-xl p-3 text-xs space-y-1"
+                  className="bg-white border border-blue-100 rounded-xl p-3 text-xs space-y-1"
                 >
                   <p className="font-bold text-slate-900">
                     {vol?.name || vol?.email || "স্বেচ্ছাসেবক"}
                   </p>
-                  <p className="text-[11px] font-semibold text-emerald-700">
+                  <p className="text-[11px] font-semibold text-blue-700">
                     স্লিপ {toBn(c.slips_distributed)} • বাড়ি {toBn(c.houses_visited)} •
                     সহায়তা {toBn(c.voters_assisted)}
                   </p>

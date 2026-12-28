@@ -60,13 +60,13 @@ export function relationChipStyle(rel: RelationType): string {
     case "মা":
       return "bg-purple-600 text-white";
     case "নির্বাচিত ভোটার":
-      return "bg-emerald-900 text-white";
+      return "bg-blue-900 text-white";
     case "সম্ভাব্য আপন ভাই / বোন":
-      return "bg-emerald-600 text-white";
+      return "bg-blue-600 text-white";
     case "সম্ভাব্য ভাই / বোন":
-      return "bg-amber-400 text-slate-900";
+      return "bg-sky-500 text-slate-900";
     case "সম্ভাব্য বোন / ভাই":
-      return "bg-amber-400 text-slate-900";
+      return "bg-sky-500 text-slate-900";
     case "সন্তান":
       return "bg-teal-600 text-white";
     case "স্বামী / স্ত্রী":

@@ -44,9 +44,9 @@ export function SettingsTab({
       </h1>
       <form
         onSubmit={onSaveSettings}
-        className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3"
+        className="bg-white border border-blue-100 rounded-2xl p-4 shadow-sm space-y-3"
       >
-        <label className="flex items-center justify-between bg-amber-50 border border-amber-300 rounded-xl px-3.5 py-3 cursor-pointer">
+        <label className="flex items-center justify-between bg-amber-50 border border-sky-100 rounded-xl px-3.5 py-3 cursor-pointer">
           <div>
             <p className="text-xs font-extrabold text-amber-950">
               মেইনটেন্যান্স মোড (ON / OFF)
@@ -148,13 +148,13 @@ export function SettingsTab({
           <button
             type="submit"
             disabled={savingSettings}
-            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
           >
             {savingSettings ? "সেভ হচ্ছে..." : "সেটিংস সেভ করুন"}
           </button>
           <Link
             href="/maintenance"
-            className="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold flex items-center"
+            className="px-4 py-2.5 rounded-xl bg-blue-700 text-white text-xs font-bold flex items-center"
           >
             মেইনটেন্যান্স পেজ →
           </Link>
@@ -162,7 +162,7 @@ export function SettingsTab({
       </form>
 
       {canExportBackup && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-sm space-y-3">
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">
               Excel ব্যাকআপ ডাউনলোড
@@ -188,7 +188,7 @@ export function SettingsTab({
               type="button"
               disabled={exportingBackup}
               onClick={() => onExportBackup(backupAreaId)}
-              className="bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+              className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
             >
               {exportingBackup ? "তৈরি হচ্ছে..." : "Excel ডাউনলোড"}
             </button>

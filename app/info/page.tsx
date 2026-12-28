@@ -49,13 +49,13 @@ export default function PublicInfoPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#030816] text-slate-100 pb-20">
-      <header className="sticky top-0 z-40 bg-[#030816]/90 backdrop-blur-md border-b border-white/10">
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-20">
+      <header className="sticky top-0 z-40 bg-white/92 backdrop-blur-md border-b border-slate-200">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs shrink-0"
+              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs shrink-0"
             >
               ← হোম
             </Link>
@@ -66,7 +66,7 @@ export default function PublicInfoPage() {
           <button
             type="button"
             onClick={handleSharePage}
-            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0"
+            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-slate-900 text-xs font-bold cursor-pointer shrink-0"
           >
             {copied ? "লিংক কপি হয়েছে ✓" : "শেয়ার করুন"}
           </button>
@@ -75,7 +75,7 @@ export default function PublicInfoPage() {
 
       <main className="max-w-5xl mx-auto px-4 py-8 space-y-10">
         {loading && (
-          <div className="text-xs text-slate-400 text-center py-4">
+          <div className="text-xs text-slate-500 text-center py-4">
             তথ্য লোড হচ্ছে...
           </div>
         )}
@@ -83,7 +83,7 @@ export default function PublicInfoPage() {
         {/* নির্বাচনের খবর */}
         <section id="news" className="space-y-4">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               নির্বাচন আপডেট
             </span>
             <h1 className="text-xl sm:text-2xl font-black mt-1">
@@ -91,7 +91,7 @@ export default function PublicInfoPage() {
             </h1>
           </div>
           {publishedNews.length === 0 ? (
-            <div className="glass-card rounded-2xl p-5 text-xs text-slate-400 border border-white/10">
+            <div className="glass-card rounded-2xl p-5 text-xs text-slate-500 border border-slate-200">
               বর্তমানে কোনো নতুন খবর প্রকাশিত হয়নি।
             </div>
           ) : (
@@ -99,15 +99,15 @@ export default function PublicInfoPage() {
               {publishedNews.map((n) => (
                 <article
                   key={n.id}
-                  className="glass-card rounded-2xl p-4 border border-emerald-400/20 space-y-2"
+                  className="glass-card rounded-2xl p-4 border border-blue-400/20 space-y-2"
                 >
-                  <h2 className="text-sm sm:text-base font-extrabold text-white">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                     {n.title}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 whitespace-pre-line leading-relaxed">
+                  <p className="text-xs sm:text-sm text-slate-600 whitespace-pre-line leading-relaxed">
                     {n.body}
                   </p>
-                  <p className="text-[10px] text-slate-400">
+                  <p className="text-[10px] text-slate-500">
                     {new Date(n.created_at).toLocaleDateString("bn-BD", {
                       dateStyle: "medium",
                     })}
@@ -121,7 +121,7 @@ export default function PublicInfoPage() {
         {/* ভোটকেন্দ্রের তালিকা */}
         <section id="centers" className="space-y-4">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               ভোটকেন্দ্র
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
@@ -129,7 +129,7 @@ export default function PublicInfoPage() {
             </h2>
           </div>
           {info.centers.length === 0 ? (
-            <div className="glass-card rounded-2xl p-5 text-xs text-slate-400 border border-white/10">
+            <div className="glass-card rounded-2xl p-5 text-xs text-slate-500 border border-slate-200">
               ভোটকেন্দ্রের তালিকা শীঘ্রই যুক্ত হবে।
             </div>
           ) : (
@@ -137,20 +137,20 @@ export default function PublicInfoPage() {
               {info.centers.map((c) => (
                 <div
                   key={c.id}
-                  className="glass-card rounded-2xl p-4 border border-white/10 flex flex-col justify-between gap-3"
+                  className="glass-card rounded-2xl p-4 border border-slate-200 flex flex-col justify-between gap-3"
                 >
                   <div>
-                    <h3 className="text-sm sm:text-base font-extrabold text-white">
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
                       {c.name}
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1">{c.address}</p>
+                    <p className="text-xs text-slate-600 mt-1">{c.address}</p>
                   </div>
                   {c.mapUrl && (
                     <a
                       href={c.mapUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center justify-center px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-bold"
+                      className="inline-flex items-center justify-center px-3 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-xs font-bold"
                     >
                       Google Map-এ দেখুন →
                     </a>
@@ -164,7 +164,7 @@ export default function PublicInfoPage() {
         {/* জরুরি নম্বর */}
         <section id="emergency" className="space-y-4">
           <div>
-            <span className="text-amber-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-sky-600 font-bold text-xs tracking-widest uppercase">
               জরুরি হেল্পলাইন
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
@@ -177,22 +177,22 @@ export default function PublicInfoPage() {
               <a
                 key={item.number}
                 href={`tel:${item.number}`}
-                className="glass-card rounded-2xl p-4 border border-amber-400/25 hover:border-amber-400/60 transition space-y-1.5"
+                className="glass-card rounded-2xl p-4 border border-sky-400/25 hover:border-sky-400/60 transition space-y-1.5"
               >
-                <p className="text-xl sm:text-2xl font-black text-amber-400">
+                <p className="text-xl sm:text-2xl font-black text-sky-600">
                   {item.display}
                 </p>
-                <p className="text-xs sm:text-sm font-bold text-white">
+                <p className="text-xs sm:text-sm font-bold text-slate-900">
                   {item.title}
                 </p>
-                <p className="text-[11px] text-slate-400">{item.desc}</p>
+                <p className="text-[11px] text-slate-500">{item.desc}</p>
               </a>
             ))}
           </div>
 
           {info.localContacts.length > 0 && (
             <div className="space-y-2.5 pt-2">
-              <h3 className="text-sm font-extrabold text-emerald-300">
+              <h3 className="text-sm font-extrabold text-blue-700">
                 স্থানীয় জরুরি নম্বর (থানা, UNO, ইউনিয়ন ও হাসপাতাল)
               </h3>
               <div className="grid sm:grid-cols-2 gap-3">
@@ -200,22 +200,22 @@ export default function PublicInfoPage() {
                   <a
                     key={lc.id}
                     href={`tel:${lc.phone}`}
-                    className="glass-card rounded-2xl p-4 border border-white/10 hover:border-emerald-400/40 flex items-center justify-between gap-3"
+                    className="glass-card rounded-2xl p-4 border border-slate-200 hover:border-blue-400/40 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800">
                         {lc.category}
                       </span>
-                      <p className="text-sm font-bold text-white mt-1 truncate">
+                      <p className="text-sm font-bold text-slate-900 mt-1 truncate">
                         {lc.title}
                       </p>
                       {lc.note && (
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-500 mt-0.5">
                           {lc.note}
                         </p>
                       )}
                     </div>
-                    <span className="text-sm font-extrabold text-emerald-300 shrink-0">
+                    <span className="text-sm font-extrabold text-blue-700 shrink-0">
                       📞 {lc.phone}
                     </span>
                   </a>
@@ -228,7 +228,7 @@ export default function PublicInfoPage() {
         {/* সরকারি সেবা গাইড */}
         <section id="guides" className="space-y-4">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               নাগরিক সেবা
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
@@ -239,20 +239,20 @@ export default function PublicInfoPage() {
             {info.serviceGuides.map((g) => (
               <div
                 key={g.id}
-                className="glass-card rounded-2xl p-4 border border-white/10 space-y-2.5"
+                className="glass-card rounded-2xl p-4 border border-slate-200 space-y-2.5"
               >
-                <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+                <h3 className="text-sm sm:text-base font-extrabold text-blue-700">
                   {g.title}
                 </h3>
-                <p className="text-[11px] text-slate-300">
-                  <strong className="text-white">কোথায় যাবেন:</strong>{" "}
+                <p className="text-[11px] text-slate-600">
+                  <strong className="text-slate-900">কোথায় যাবেন:</strong>{" "}
                   {g.office}
                 </p>
-                <p className="text-[11px] text-slate-300">
-                  <strong className="text-white">প্রয়োজনীয় কাগজপত্র:</strong>{" "}
+                <p className="text-[11px] text-slate-600">
+                  <strong className="text-slate-900">প্রয়োজনীয় কাগজপত্র:</strong>{" "}
                   {g.documents}
                 </p>
-                <div className="bg-white/5 rounded-xl p-2.5 text-[11px] text-slate-200 whitespace-pre-line leading-relaxed">
+                <div className="bg-blue-50/70 rounded-xl p-2.5 text-[11px] text-slate-200 whitespace-pre-line leading-relaxed">
                   {g.steps}
                 </div>
               </div>
@@ -263,7 +263,7 @@ export default function PublicInfoPage() {
         {/* ভোট দেওয়ার নিয়ম ও সচেতনতা গাইড */}
         <section id="voting-guide" className="space-y-4">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               ভোট সচেতনতা
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
@@ -271,8 +271,8 @@ export default function PublicInfoPage() {
             </h2>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="glass-card rounded-2xl p-4 border border-emerald-400/20 space-y-2">
-              <h3 className="text-sm font-extrabold text-emerald-300">
+            <div className="glass-card rounded-2xl p-4 border border-blue-400/20 space-y-2">
+              <h3 className="text-sm font-extrabold text-blue-700">
                 ভোট দেওয়ার ৪টি সহজ ধাপ
               </h3>
               <ol className="text-xs text-slate-200 space-y-1.5 list-decimal list-inside leading-relaxed">
@@ -282,8 +282,8 @@ export default function PublicInfoPage() {
                 <li>কালি শুকিয়ে গেলে ব্যালট পেপার ভাঁজ করে স্বচ্ছ ব্যালট বাক্সে ফেলুন।</li>
               </ol>
             </div>
-            <div className="glass-card rounded-2xl p-4 border border-amber-400/20 space-y-2">
-              <h3 className="text-sm font-extrabold text-amber-300">
+            <div className="glass-card rounded-2xl p-4 border border-sky-400/20 space-y-2">
+              <h3 className="text-sm font-extrabold text-sky-700">
                 জরুরি পরামর্শ ও সতর্কতা
               </h3>
               <ul className="text-xs text-slate-200 space-y-1.5 list-disc list-inside leading-relaxed">

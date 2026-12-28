@@ -7,12 +7,12 @@ import { toBn } from "@/lib/voter-utils";
 import { formatDateTimeBn } from "../utils";
 
 const ACTION_LABELS: Record<string, { label: string; style: string }> = {
-  slip_given: { label: "স্লিপ দিয়েছেন", style: "bg-emerald-100 text-emerald-800" },
+  slip_given: { label: "স্লিপ দিয়েছেন", style: "bg-blue-100 text-blue-800" },
   slip_removed: { label: "স্লিপ সরিয়েছেন", style: "bg-amber-100 text-amber-800" },
   role_change: { label: "রোল পরিবর্তন", style: "bg-purple-100 text-purple-800" },
   soft_delete: { label: "সফট ডিলিট", style: "bg-rose-100 text-rose-800" },
   delete: { label: "ডিলিট", style: "bg-rose-100 text-rose-800" },
-  restore: { label: "পুনরুদ্ধার", style: "bg-emerald-100 text-emerald-800" },
+  restore: { label: "পুনরুদ্ধার", style: "bg-blue-100 text-blue-800" },
   insert: { label: "নতুন যোগ", style: "bg-sky-100 text-sky-800" },
   update: { label: "আপডেট", style: "bg-slate-100 text-slate-700" },
   star: { label: "স্টার মার্ক", style: "bg-amber-100 text-amber-800" },
@@ -97,13 +97,13 @@ export function ActivityLogTab({
           type="button"
           disabled={refreshing}
           onClick={onRefresh}
-          className="bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
         >
           {refreshing ? "লোড হচ্ছে..." : "রিফ্রেশ"}
         </button>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-3 grid sm:grid-cols-3 gap-2 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-xl p-3 grid sm:grid-cols-3 gap-2 shadow-sm">
         <CustomSelect
           title="ব্যক্তি"
           value={actorFilter}
@@ -154,11 +154,11 @@ export function ActivityLogTab({
       </div>
 
       {filteredLogs.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+        <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
           এই ফিল্টারে কোনো কার্যকলাপ লগ পাওয়া যায়নি।
         </div>
       ) : (
-        <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 shadow-sm">
+        <div className="bg-white border border-blue-100 rounded-xl divide-y divide-slate-100 shadow-sm">
           {filteredLogs.map((row) => {
             const actor = row.actor ? userMap[row.actor] : undefined;
             const meta = ACTION_LABELS[row.action] || {

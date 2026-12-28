@@ -105,12 +105,12 @@ export function VoterCardModal({
         className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white px-5 pt-3 pb-4 rounded-t-3xl">
+        <div className="sticky top-0 z-10 bg-gradient-to-br from-blue-800 to-blue-950 text-white px-5 pt-3 pb-4 rounded-t-3xl">
           <div className="w-10 h-1 bg-white/35 rounded-full mx-auto mb-3 sm:hidden" />
           <div className="flex justify-between items-start gap-2">
             <div>
               <p className="text-lg font-bold leading-snug">{voter.name}</p>
-              <p className="text-xs text-emerald-200 mt-1">
+              <p className="text-xs text-blue-200 mt-1">
                 ক্রমিক {toBn(voter.serial_no)} •{" "}
                 {voter.gender === "male" ? "পুরুষ" : "মহিলা"}
               </p>
@@ -142,7 +142,7 @@ export function VoterCardModal({
           {!canViewDob && !isDobPending && (
             <button
               onClick={() => onRequestDob(voter)}
-              className="w-full bg-amber-50 border border-amber-300 text-amber-800 py-2.5 rounded-xl text-xs font-semibold"
+              className="w-full bg-amber-50 border border-sky-100 text-amber-800 py-2.5 rounded-xl text-xs font-semibold"
             >
               জন্ম তারিখ দেখার অনুমতি চান
             </button>
@@ -152,8 +152,8 @@ export function VoterCardModal({
               onClick={() => onToggleSlipGiven(voter)}
               className={`w-full py-2.5 rounded-xl text-xs font-semibold border ${
                 voter.slip_given
-                  ? "bg-emerald-600 text-white border-emerald-600"
-                  : "bg-white text-emerald-700 border-emerald-300"
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-white text-blue-700 border-blue-300"
               }`}
             >
               {voter.slip_given
@@ -163,7 +163,7 @@ export function VoterCardModal({
           )}
 
           {!isUser && (
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div className="bg-slate-50 border border-blue-100 rounded-2xl p-3.5 space-y-2.5">
               <p className="text-xs font-bold text-slate-800">
                 ফলো-আপ ট্যাগ, ভোটার স্ট্যাটাস ও নোট (শুধু টিম দেখবে)
               </p>
@@ -200,7 +200,7 @@ export function VoterCardModal({
                     });
                     setSavingMeta(false);
                   }}
-                  className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
+                  className="bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
                 >
                   {savingMeta ? "..." : "সেভ"}
                 </button>
@@ -211,7 +211,7 @@ export function VoterCardModal({
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => onShare(voter)}
-              className="bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-semibold"
+              className="bg-blue-600 text-white py-2.5 rounded-xl text-xs font-semibold"
             >
               শেয়ার করুন
             </button>
@@ -237,7 +237,7 @@ export function VoterCardModal({
           )}
           <button
             onClick={() => onOpenFamily(voter)}
-            className="w-full bg-emerald-50 border border-emerald-200 text-emerald-800 py-2.5 rounded-xl text-xs font-semibold"
+            className="w-full bg-blue-50 border border-blue-200 text-blue-800 py-2.5 rounded-xl text-xs font-semibold"
           >
             পরিবার দেখুন →
           </button>
@@ -245,13 +245,13 @@ export function VoterCardModal({
           <button
             type="button"
             onClick={() => setCorrOpen((v) => !v)}
-            className="w-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+            className="w-full bg-amber-50 hover:bg-amber-100 border border-sky-100 text-amber-900 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
           >
             ভুল আছে? জানান
           </button>
 
           {corrOpen && (
-            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div className="bg-slate-50 border border-blue-100 rounded-2xl p-3.5 space-y-2.5">
               <p className="text-xs font-bold text-slate-800">
                 সঠিক তথ্য জানান (অ্যাডমিন যাচাই করে আপডেট করবেন)
               </p>
@@ -291,7 +291,7 @@ export function VoterCardModal({
                     setCorrReason("");
                   }
                 }}
-                className="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white py-2 rounded-xl text-xs font-bold cursor-pointer"
+                className="w-full bg-blue-700 hover:bg-slate-800 disabled:opacity-40 text-white py-2 rounded-xl text-xs font-bold cursor-pointer"
               >
                 {submittingCorr ? "পাঠানো হচ্ছে..." : "সংশোধন অনুরোধ পাঠান"}
               </button>
@@ -314,7 +314,7 @@ export function VoterCardModal({
 
 function InfoBox({ label, value }: { label: string; value?: string | null }) {
   return (
-    <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+    <div className="bg-slate-50 border border-blue-100 rounded-xl p-2.5">
       <p className="text-[10px] text-slate-500 font-semibold">{label}</p>
       <p className="text-xs font-bold text-slate-800 mt-0.5 break-words">
         {value || "-"}
