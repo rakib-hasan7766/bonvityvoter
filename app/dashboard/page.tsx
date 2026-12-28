@@ -36,6 +36,7 @@ import {
   canManageUsers,
   canUploadVoters,
   canViewActivityLog,
+  canViewMyInfo,
   canViewMyOpinions,
   canViewOpinions,
   canViewRecycleBin,
@@ -87,6 +88,7 @@ import { SearchTab, WardStat } from "./tabs/SearchTab";
 import { StatsTab } from "./tabs/StatsTab";
 import { OpinionsTab } from "./tabs/OpinionsTab";
 import { MyOpinionsTab } from "./tabs/MyOpinionsTab";
+import { MyInfoTab } from "./tabs/MyInfoTab";
 import { ActivityLogTab } from "./tabs/ActivityLogTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
@@ -1738,29 +1740,65 @@ export default function DashboardPage() {
     );
   }
 
+  async function submitVoterCorrection(
+    voterId: string,
+    field: string,
+    correctValue: string,
+    reason?: string
+  ): Promise<boolean> {
+    if (!profile?.id) return false;
+    const { error } = await supabase.rpc("submit_voter_correction", {
+      p_voter_id: voterId,
+      p_field: field,
+      p_correct_value: correctValue.trim(),
+      p_reason: reason?.trim() || null,
+    });
+    if (error) {
+      showAlert("সংশোধন অনুরোধ পাঠানো যায়নি: " + error.message, "error");
+      return false;
+    }
+    showAlert(
+      "তথ্য সংশোধনের অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে।",
+      "success"
+    );
+    if (isAdmin) {
+      await loadAdminData();
+    }
+    return true;
+  }
+
   async function handleRequest(req: DeleteRequestRow, approve: boolean) {
     if (!isAdmin) return;
     try {
-      // Delete first, so a failure leaves the request pending and it can be retried.
-      if (approve && req.request_type !== "dob_view") {
+      if (req.request_type === "correction") {
+        const { error } = await supabase.rpc("approve_voter_correction", {
+          p_request_id: req.id,
+          p_approve: approve,
+        });
+        if (error) throw new Error(error.message);
+        showToast(approve ? "তথ্য সংশোধন অনুমোদিত ✓" : "প্রত্যাখ্যাত");
+      } else {
+        // Delete first, so a failure leaves the request pending and it can be retried.
+        if (approve && req.request_type !== "dob_view") {
+          await must(
+            supabase
+              .from("voters")
+              .update({ is_deleted: true })
+              .eq("id", req.voter_id)
+          );
+        }
         await must(
           supabase
-            .from("voters")
-            .update({ is_deleted: true })
-            .eq("id", req.voter_id)
+            .from("delete_requests")
+            .update({
+              status: approve ? "approved" : "rejected",
+              reviewed_by: profile?.id,
+              reviewed_at: new Date().toISOString(),
+            })
+            .eq("id", req.id)
         );
+        showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
       }
-      await must(
-        supabase
-          .from("delete_requests")
-          .update({
-            status: approve ? "approved" : "rejected",
-            reviewed_by: profile?.id,
-            reviewed_at: new Date().toISOString(),
-          })
-          .eq("id", req.id)
-      );
-      showToast(approve ? "অনুমোদিত" : "প্রত্যাখ্যাত");
     } catch (err: any) {
       showAlert("রিকোয়েস্ট আপডেট ব্যর্থ: " + err.message, "error");
     } finally {
@@ -1916,6 +1954,12 @@ export default function DashboardPage() {
     show: boolean;
   }[] = [
     { k: "search", label: "ভোটার সার্চ", badge: 0, show: true },
+    {
+      k: "my_info",
+      label: "আমার তথ্য",
+      badge: 0,
+      show: canViewMyInfo(role),
+    },
     {
       k: "my_opinions",
       label: "আমার অভিযোগ",
@@ -2183,6 +2227,10 @@ export default function DashboardPage() {
           />
         )}
 
+        {tab === "my_info" && canViewMyInfo(role) && (
+          <MyInfoTab onSubmitCorrection={submitVoterCorrection} />
+        )}
+
         {tab === "my_opinions" && canViewMyOpinions(role) && (
           <MyOpinionsTab opinions={myOpinions} />
         )}
@@ -2367,6 +2415,7 @@ export default function DashboardPage() {
           onSavePicture={saveVoterPicture}
           onOpenFamily={openFamilyFromVoter}
           onRequestDelete={handleDeleteVoter}
+          onSubmitCorrection={submitVoterCorrection}
         />
       )}
 

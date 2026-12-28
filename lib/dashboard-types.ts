@@ -35,7 +35,9 @@ export interface DeleteRequestRow {
   requested_by: string;
   reason: string;
   status: "pending" | "approved" | "rejected";
-  request_type?: "delete" | "dob_view" | string;
+  request_type?: "delete" | "dob_view" | "correction" | string;
+  correction_field?: string | null;
+  correction_value?: string | null;
   created_at?: string;
 }
 
