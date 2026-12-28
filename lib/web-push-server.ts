@@ -1,9 +1,9 @@
-import webpush from "web-push";
 import { createClient } from "@supabase/supabase-js";
+import type webpushType from "web-push";
 
 let vapidConfigured = false;
 
-export function getWebPush() {
+export async function getWebPush(): Promise<typeof webpushType | null> {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   const subject = process.env.VAPID_SUBJECT || "mailto:info@kharnaunion.com";
@@ -12,11 +12,20 @@ export function getWebPush() {
     return null;
   }
 
+  const wpMod: any = await import("web-push");
+  const wp: typeof webpushType = wpMod?.default?.setVapidDetails
+    ? wpMod.default
+    : wpMod;
+
+  if (!wp || typeof wp.setVapidDetails !== "function") {
+    return null;
+  }
+
   if (!vapidConfigured) {
-    webpush.setVapidDetails(subject, publicKey, privateKey);
+    wp.setVapidDetails(subject, publicKey, privateKey);
     vapidConfigured = true;
   }
-  return webpush;
+  return wp;
 }
 
 export function getSupabaseAdmin() {
