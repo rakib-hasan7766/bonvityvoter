@@ -119,6 +119,8 @@ import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
 import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
+import { PushTestButton } from "@/components/PushNotificationGate";
+import { triggerWebPush } from "@/lib/push-client";
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -841,6 +843,14 @@ export default function DashboardPage() {
         .from("site_content")
         .upsert({ key: "notice_data", value: payload }, { onConflict: "key" });
       if (error) throw error;
+      if (noticeEnabled && noticeTitle.trim()) {
+        triggerWebPush({
+          eventType: "notice",
+          title: `📢 জরুরি নোটিশ: ${noticeTitle.trim()}`,
+          body: noticeBody.trim() || "নতুন নোটিশ প্রকাশিত হয়েছে — বিস্তারিত দেখতে ট্যাপ করুন।",
+          url: "/#notice",
+        });
+      }
       showToast(
         noticeEnabled ? "নোটিশ প্রকাশিত হয়েছে ✓" : "নোটিশ বন্ধ করা হয়েছে"
       );
@@ -1353,6 +1363,12 @@ export default function DashboardPage() {
       return;
     }
     setPendingDobVoterIds((prev) => [...prev, v.id]);
+    triggerWebPush({
+      eventType: "request",
+      title: "নতুন জন্ম তারিখ দেখার রিকোয়েস্ট",
+      body: `${profile.name || profile.email} — ${v.name} (ক্রমিক ${toBn(v.serial_no)})`,
+      url: "/dashboard",
+    });
     showAlert("রিকোয়েস্ট পাঠানো হয়েছে।", "success");
   }
 
@@ -1871,6 +1887,12 @@ export default function DashboardPage() {
       showAlert("সংশোধন অনুরোধ পাঠানো যায়নি: " + error.message, "error");
       return false;
     }
+    triggerWebPush({
+      eventType: "request",
+      title: "নতুন তথ্য সংশোধন অনুরোধ",
+      body: `${profile.name || profile.email} একটি ভোটার তথ্য সংশোধনের অনুরোধ পাঠিয়েছেন।`,
+      url: "/dashboard",
+    });
     showAlert(
       "তথ্য সংশোধনের অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে।",
       "success"
@@ -1961,6 +1983,13 @@ export default function DashboardPage() {
       showAlert("দায়িত্ব যোগ ব্যর্থ: " + error.message, "error");
       return false;
     }
+    triggerWebPush({
+      eventType: "volunteer_task",
+      targetUserId: payload.volunteer_id,
+      title: "নতুন স্বেচ্ছাসেবক দায়িত্ব পেয়েছেন",
+      body: `${payload.title} (লক্ষ্যমাত্রা: ${toBn(payload.target_count)})`,
+      url: "/dashboard",
+    });
     await loadAdminData();
     showToast("দায়িত্ব নির্ধারণ হয়েছে ✓");
     return true;
@@ -2337,6 +2366,7 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <PushTestButton />
             {(isAdmin || isManager) && (
               <button
                 type="button"

@@ -12,6 +12,7 @@ import {
 } from "@/lib/public-info";
 import AdminLoginModal, { SAVED_CREDENTIALS_KEY } from "@/components/AdminLoginModal";
 import { CustomSelect } from "@/components/ui/CustomSelect";
+import { triggerWebPush } from "@/lib/push-client";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -1287,6 +1288,12 @@ export default function Home() {
                   p_message: opinionMessage.trim(),
                 });
                 if (error) throw error;
+                triggerWebPush({
+                  eventType: "opinion",
+                  title: "নতুন অভিযোগ / মতামত এসেছে",
+                  body: `${opinionName.trim()} (${data?.tracking_code || "নতুন"}): ${opinionMessage.trim().slice(0, 80)}`,
+                  url: "/dashboard",
+                });
                 setOpinionName("");
                 setOpinionPhone("");
                 setOpinionMessage("");
@@ -1708,6 +1715,12 @@ export default function Home() {
                       }
                     );
                     if (error) throw error;
+                    triggerWebPush({
+                      eventType: "volunteer_application",
+                      title: "নতুন স্বেচ্ছাসেবক আবেদন",
+                      body: `${volName.trim()} (${volPhone.trim()}) স্বেচ্ছাসেবক হতে আবেদন করেছেন।`,
+                      url: "/dashboard",
+                    });
 
                     try {
                       window.localStorage.setItem(
