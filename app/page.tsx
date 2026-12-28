@@ -11,6 +11,7 @@ import {
   parsePublicInfo,
 } from "@/lib/public-info";
 import AdminLoginModal from "@/components/AdminLoginModal";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -1273,18 +1274,16 @@ export default function Home() {
               />
             </div>
             <div className="grid sm:grid-cols-2 gap-2.5">
-              <select
+              <CustomSelect
+                variant="dark"
+                title="এলাকা নির্বাচন করুন"
                 value={volAreaId}
-                onChange={(e) => setVolAreaId(e.target.value)}
-                className="w-full bg-[#071326] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              >
-                <option value="">এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
-                {publicAreas.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setVolAreaId}
+                options={[
+                  { value: "", label: "এলাকা নির্বাচন করুন (ঐচ্ছিক)" },
+                  ...publicAreas.map((a) => ({ value: a.id, label: a.name })),
+                ]}
+              />
               <input
                 value={volWard}
                 onChange={(e) => setVolWard(e.target.value)}
