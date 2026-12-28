@@ -1,4 +1,4 @@
--- Allow only super_admin to delete activity_log (both RLS policy and SECURITY DEFINER RPC)
+-- Allow only super_admin to delete activity_log (updates append-only trigger + RLS + RPC)
 
 ALTER TABLE public.activity_log ENABLE ROW LEVEL SECURITY;
 
@@ -12,6 +12,30 @@ CREATE POLICY "Super admin delete activity_log"
       WHERE u.id = auth.uid() AND u.role = 'super_admin'
     )
   );
+
+-- Update the append-only guard trigger so UPDATE is still blocked for all,
+-- while DELETE is allowed only for super_admin (or via delete_activity_log RPC).
+CREATE OR REPLACE FUNCTION public.prevent_activity_log_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_role text;
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    IF current_setting('app.allow_log_delete', true) = 'on' THEN
+      RETURN OLD;
+    END IF;
+    SELECT role INTO v_role FROM public.users WHERE id = auth.uid();
+    IF v_role = 'super_admin' THEN
+      RETURN OLD;
+    END IF;
+  END IF;
+  RAISE EXCEPTION 'activity_log is append-only and cannot be modified or deleted';
+END;
+$$;
 
 CREATE OR REPLACE FUNCTION public.delete_activity_log(
   p_log_id uuid DEFAULT NULL,
@@ -31,8 +55,10 @@ BEGIN
     RAISE EXCEPTION 'Forbidden: super_admin only';
   END IF;
 
+  PERFORM set_config('app.allow_log_delete', 'on', true);
+
   IF p_delete_all THEN
-    DELETE FROM public.activity_log;
+    DELETE FROM public.activity_log WHERE id IS NOT NULL;
     GET DIAGNOSTICS v_deleted = ROW_COUNT;
     RETURN v_deleted;
   ELSIF p_log_id IS NOT NULL THEN
