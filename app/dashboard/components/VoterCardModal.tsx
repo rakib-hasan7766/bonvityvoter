@@ -3,6 +3,11 @@
 import { useEffect, useState } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Voter } from "@/lib/dashboard-types";
+import {
+  UNCLEAR_FIELD_LABELS,
+  extractUnclearFields,
+  stripUnclearNote,
+} from "@/lib/pdf-voter-parser";
 import { PrintLayoutConfig, printVoterSlip } from "@/lib/print-slip";
 import { toBn } from "@/lib/voter-utils";
 import { formatDob } from "../utils";
@@ -89,6 +94,7 @@ export function VoterCardModal({
   const [status, setStatus] = useState<string>(voter.voter_status || "active");
   const [note, setNote] = useState<string>(voter.follow_up_note || "");
   const [savingMeta, setSavingMeta] = useState(false);
+  const unclearFields = extractUnclearFields(voter.follow_up_note);
 
   useEffect(() => {
     setTag(voter.campaign_tag || "");
@@ -98,19 +104,19 @@ export function VoterCardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 bg-blue-950/35 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
     >
       <div
         className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 bg-gradient-to-br from-blue-800 to-blue-950 text-white px-5 pt-3 pb-4 rounded-t-3xl">
+        <div className="sticky top-0 z-10 bg-gradient-to-br from-blue-700 to-blue-900 text-white px-5 pt-3 pb-4 rounded-t-3xl">
           <div className="w-10 h-1 bg-white/35 rounded-full mx-auto mb-3 sm:hidden" />
           <div className="flex justify-between items-start gap-2">
             <div>
               <p className="text-lg font-bold leading-snug">{voter.name}</p>
-              <p className="text-xs text-blue-200 mt-1">
+              <p className="text-xs text-blue-100 mt-1">
                 ক্রমিক {toBn(voter.serial_no)} •{" "}
                 {voter.gender === "male" ? "পুরুষ" : "মহিলা"}
               </p>
@@ -125,18 +131,73 @@ export function VoterCardModal({
           </div>
         </div>
         <div className="p-5 space-y-4">
+          {unclearFields.length > 0 && (
+            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="text-xs text-amber-950">
+                  <p className="font-extrabold">
+                    ⚠️ PDF থেকে কিছু তথ্য অস্পষ্ট / পড়া যায়নি:
+                  </p>
+                  <p className="text-[11px] text-amber-800 mt-0.5 font-semibold">
+                    অস্পষ্ট ঘর:{" "}
+                    {unclearFields
+                      .map((f) => UNCLEAR_FIELD_LABELS[f] || f)
+                      .join(", ")}
+                  </p>
+                </div>
+                {!isUser && (
+                  <button
+                    type="button"
+                    disabled={savingMeta}
+                    onClick={async () => {
+                      setSavingMeta(true);
+                      try {
+                        const clean = stripUnclearNote(voter.follow_up_note);
+                        await onUpdateFieldMeta(voter.id, {
+                          follow_up_note: clean,
+                        });
+                        setNote(clean);
+                      } finally {
+                        setSavingMeta(false);
+                      }
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 text-[10px] font-bold shrink-0 cursor-pointer hover:bg-amber-100"
+                  >
+                    ✓ মার্ক সরান
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <InfoBox label="পিতা/স্বামী" value={voter.father_husband_name} />
-            <InfoBox label="মাতা" value={voter.mother_name} />
-            <InfoBox label="পেশা" value={voter.occupation} />
+            <InfoBox
+              label="পিতা/স্বামী"
+              value={voter.father_husband_name}
+              unclear={unclearFields.includes("father_husband_name")}
+            />
+            <InfoBox
+              label="মাতা"
+              value={voter.mother_name}
+              unclear={unclearFields.includes("mother_name")}
+            />
+            <InfoBox
+              label="পেশা"
+              value={voter.occupation}
+              unclear={unclearFields.includes("occupation")}
+            />
             <InfoBox
               label="জন্ম তারিখ"
               value={formatDob(voter.birth_date, canViewDob)}
+              unclear={unclearFields.includes("birth_date")}
             />
             <InfoBox label="পাড়া" value={voter.ward_name} />
             <InfoBox label="এলাকা" value={areaName} />
             <div className="col-span-2">
-              <InfoBox label="ঠিকানা" value={voter.address_full} />
+              <InfoBox
+                label="ঠিকানা"
+                value={voter.address_full}
+                unclear={unclearFields.includes("address_full")}
+              />
             </div>
           </div>
           {!canViewDob && !isDobPending && (
@@ -312,11 +373,36 @@ export function VoterCardModal({
   );
 }
 
-function InfoBox({ label, value }: { label: string; value?: string | null }) {
+function InfoBox({
+  label,
+  value,
+  unclear,
+}: {
+  label: string;
+  value?: string | null;
+  unclear?: boolean;
+}) {
   return (
-    <div className="bg-slate-50 border border-blue-100 rounded-xl p-2.5">
-      <p className="text-[10px] text-slate-500 font-semibold">{label}</p>
-      <p className="text-xs font-bold text-slate-800 mt-0.5 break-words">
+    <div
+      className={`rounded-xl p-2.5 border ${
+        unclear
+          ? "bg-amber-50/70 border-amber-400 ring-1 ring-amber-200"
+          : "bg-slate-50 border-blue-100"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <p className="text-[10px] text-slate-500 font-semibold">{label}</p>
+        {unclear && (
+          <span className="text-[9px] font-extrabold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.5 rounded-full">
+            অস্পষ্ট
+          </span>
+        )}
+      </div>
+      <p
+        className={`text-xs font-bold mt-0.5 break-words ${
+          unclear ? "text-amber-950" : "text-slate-800"
+        }`}
+      >
         {value || "-"}
       </p>
     </div>

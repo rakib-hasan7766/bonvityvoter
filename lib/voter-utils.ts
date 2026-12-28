@@ -365,7 +365,7 @@ export function extractBirthYear(dob?: string | null): number | null {
   return year >= 1920 && year <= currentYear ? year : null;
 }
 
-function calcAgeFromBirth(birth: string): number | null {
+export function calcAgeFromBirth(birth: string): number | null {
   const y = extractBirthYear(birth);
   if (!y) return null;
   const age = new Date().getFullYear() - y;

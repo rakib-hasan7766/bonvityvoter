@@ -393,6 +393,11 @@ export function SearchTab({
                           : "প্রবাসী"}
                       </span>
                     )}
+                    {!isUser && (v.follow_up_note || "").includes("[অস্পষ্ট:") && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                        ⚠️ অস্পষ্ট তথ্য
+                      </span>
+                    )}
                   </div>
                   <div
                     className="flex items-center gap-1 shrink-0"
