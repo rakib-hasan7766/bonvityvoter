@@ -205,19 +205,23 @@ export function FamilyModal({
         className="w-full max-w-2xl bg-slate-100 rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-emerald-900 text-white p-5 flex justify-between items-start z-10">
-          <div>
-            <h3 className="text-base font-bold">{targetVoter.name} এর পরিবার</h3>
-            <p className="text-xs text-emerald-200 mt-1">
-              {targetVoter.address_full || areaName}
-            </p>
+        <div className="sticky top-0 bg-emerald-900 text-white px-5 pt-3 pb-4 z-10 rounded-t-3xl">
+          <div className="w-10 h-1 bg-white/35 rounded-full mx-auto mb-3 sm:hidden" />
+          <div className="flex justify-between items-start gap-2">
+            <div>
+              <h3 className="text-base font-bold">{targetVoter.name} এর ফ্যামিলি ট্রি</h3>
+              <p className="text-xs text-emerald-200 mt-1">
+                {targetVoter.address_full || areaName} • মোট {toBn(allFamilyVoters.length)} জন
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="min-w-[36px] min-h-[36px] p-2 bg-white/15 hover:bg-white/25 rounded-xl text-white flex items-center justify-center cursor-pointer"
+              aria-label="বন্ধ করুন"
+            >
+              ✕
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 bg-white/15 rounded-lg text-white"
-          >
-            ✕
-          </button>
         </div>
 
         {!isUser && allFamilyVoters.length > 0 && (
@@ -226,7 +230,7 @@ export function FamilyModal({
               <button
                 type="button"
                 onClick={toggleSelectAll}
-                className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
               >
                 {allSelected ? "নির্বাচন বাতিল" : "সবাই নির্বাচন"}
               </button>
@@ -234,7 +238,7 @@ export function FamilyModal({
                 type="button"
                 disabled={selectedVoters.length === 0}
                 onClick={() => onBulkMarkSlip(selectedVoters, true)}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+                className="min-h-[36px] px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
               >
                 স্লিপ দেওয়া হয়েছে ({toBn(selectedVoters.length)})
               </button>
@@ -247,7 +251,7 @@ export function FamilyModal({
                   onClick={() =>
                     printMultipleVoterSlips(allFamilyVoters, sz, printLayout)
                   }
-                  className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
+                  className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold cursor-pointer"
                 >
                   সবার প্রিন্ট ({sz})
                 </button>
@@ -256,12 +260,15 @@ export function FamilyModal({
           </div>
         )}
 
-        <div className="p-3 sm:p-4 space-y-6">
+        <div className="p-3 sm:p-5 space-y-4">
           {familyGen1.length > 0 && (
-            <section>
-              <p className="text-xs font-bold text-emerald-800 mb-2">
-                প্রজন্ম ১ • পিতা ও মাতা ({toBn(familyGen1.length)})
-              </p>
+            <section className="relative pl-4 border-l-2 border-emerald-400 space-y-2.5">
+              <span className="absolute -left-[9px] top-0.5 w-4 h-4 rounded-full bg-emerald-600 border-2 border-white shadow" />
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900">
+                  প্রজন্ম ১ • পিতা ও মাতা ({toBn(familyGen1.length)})
+                </span>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {familyGen1.map(({ voter: v, relation }) =>
                   renderFamilyCard(v, relation)
@@ -270,11 +277,13 @@ export function FamilyModal({
             </section>
           )}
           {familyGen2.length > 0 && (
-            <section>
-              <p className="text-xs font-bold text-emerald-800 mb-2">
-                প্রজন্ম ২ • মূল ভোটার, ভাই/বোন ও স্বামী/স্ত্রী (
-                {toBn(familyGen2.length)})
-              </p>
+            <section className="relative pl-4 border-l-2 border-emerald-500 space-y-2.5">
+              <span className="absolute -left-[9px] top-0.5 w-4 h-4 rounded-full bg-emerald-700 border-2 border-white shadow" />
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">
+                  প্রজন্ম ২ • মূল ভোটার, ভাই/বোন ও স্বামী/স্ত্রী ({toBn(familyGen2.length)})
+                </span>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {familyGen2.map(({ voter: v, relation }) =>
                   renderFamilyCard(v, relation)
@@ -283,10 +292,13 @@ export function FamilyModal({
             </section>
           )}
           {familyGen3.length > 0 && (
-            <section>
-              <p className="text-xs font-bold text-emerald-800 mb-2">
-                প্রজন্ম ৩ • সন্তান ({toBn(familyGen3.length)})
-              </p>
+            <section className="relative pl-4 border-l-2 border-sky-400 space-y-2.5">
+              <span className="absolute -left-[9px] top-0.5 w-4 h-4 rounded-full bg-sky-600 border-2 border-white shadow" />
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
+                  প্রজন্ম ৩ • সন্তান ({toBn(familyGen3.length)})
+                </span>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {familyGen3.map(({ voter: v, relation }) =>
                   renderFamilyCard(v, relation)

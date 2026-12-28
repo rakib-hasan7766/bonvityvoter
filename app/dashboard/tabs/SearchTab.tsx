@@ -340,136 +340,188 @@ export function SearchTab({
       </div>
 
       {searched && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {results.map(({ voter: v, score }) => (
-            <div
-              key={v.id}
-              onClick={() => openVoterCard(v)}
-              className={`bg-white ${
-                v.slip_given
-                  ? "border-2 border-emerald-500"
-                  : v.is_starred
-                  ? "border-2 border-amber-500"
-                  : "border border-slate-200"
-              } rounded-xl p-3 shadow-sm space-y-2 cursor-pointer`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  {!isUser && (
-                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                      #{toBn(v.serial_no)}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {results.map(({ voter: v, score }) => {
+            const tagLabel =
+              v.campaign_tag === "supporter"
+                ? "সমর্থক"
+                : v.campaign_tag === "undecided"
+                ? "দোদুল্যমান"
+                : v.campaign_tag === "needs_transport"
+                ? "যানবাহন"
+                : v.campaign_tag === "expatriate"
+                ? "প্রবাসী"
+                : null;
+            return (
+              <div
+                key={v.id}
+                onClick={() => openVoterCard(v)}
+                className={`bg-white ${
+                  v.slip_given
+                    ? "border-2 border-emerald-500 shadow-emerald-50"
+                    : v.is_starred
+                    ? "border-2 border-amber-500"
+                    : "border border-slate-200"
+                } rounded-2xl p-3.5 shadow-sm space-y-3 cursor-pointer active:scale-[0.99] transition`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {!isUser && (
+                      <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                        #{toBn(v.serial_no)}
+                      </span>
+                    )}
+                    <span className="text-[10px] px-2 py-0.5 rounded-full border font-semibold bg-slate-100 text-slate-700">
+                      {score}% মিল
                     </span>
-                  )}
-                  <span className="text-[10px] px-1.5 py-0.5 rounded border font-semibold bg-slate-100 text-slate-700">
-                    {score}% মিল
-                  </span>
+                    {!isUser && tagLabel && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-sky-50 text-sky-700 border border-sky-200">
+                        {tagLabel}
+                      </span>
+                    )}
+                    {!isUser && v.voter_status && v.voter_status !== "active" && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                        {v.voter_status === "deceased"
+                          ? "মৃত"
+                          : v.voter_status === "duplicate"
+                          ? "ডুপ্লিকেট"
+                          : "প্রবাসী"}
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    className="flex items-center gap-1 shrink-0"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {!isUser && (
+                      <button
+                        type="button"
+                        onClick={() => toggleStar(v)}
+                        aria-label="স্টার"
+                        className={`min-w-[34px] min-h-[34px] rounded-lg border flex items-center justify-center text-sm cursor-pointer ${
+                          v.is_starred
+                            ? "bg-amber-50 border-amber-300 text-amber-500"
+                            : "border-slate-200 text-slate-400"
+                        }`}
+                      >
+                        ★
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteVoter(v)}
+                        aria-label="ডিলিট"
+                        className="min-w-[34px] min-h-[34px] rounded-lg bg-rose-50 border border-rose-200 text-rose-600 text-xs font-bold flex items-center justify-center cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                <div>
+                  <p className="font-bold text-base text-slate-900 leading-snug">
+                    {v.name}
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {v.gender === "male" ? "পুরুষ" : "মহিলা"} •{" "}
+                    {v.ward_name ? `${v.ward_name} পাড়া` : "সাধারণ"}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] bg-slate-50 border border-slate-100 rounded-xl p-2.5 text-slate-700">
+                  <p className="truncate">
+                    <span className="text-slate-400 block text-[10px]">পিতা/স্বামী</span>
+                    {v.father_husband_name || "-"}
+                  </p>
+                  <p className="truncate">
+                    <span className="text-slate-400 block text-[10px]">মাতা</span>
+                    {v.mother_name || "-"}
+                  </p>
+                  <p className="truncate">
+                    <span className="text-slate-400 block text-[10px]">পেশা</span>
+                    {v.occupation || "-"}
+                  </p>
+                  <p className="truncate">
+                    <span className="text-slate-400 block text-[10px]">জন্ম তারিখ</span>
+                    {formatDob(v.birth_date, canViewVoterDob(v.id))}
+                  </p>
+                  <p className="col-span-2 text-slate-600 pt-1 border-t border-slate-200/70">
+                    <span className="text-slate-400">ঠিকানা:</span>{" "}
+                    {v.address_full || "-"}
+                  </p>
+                </div>
+
+                {!isUser && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSlipGiven(v);
+                    }}
+                    className={`w-full min-h-[40px] py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      v.slip_given
+                        ? "bg-emerald-600 text-white border-emerald-600"
+                        : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                    }`}
+                  >
+                    {v.slip_given
+                      ? "✓ স্লিপ দেওয়া হয়েছে"
+                      : "○ স্লিপ দেওয়া হয়েছে মার্ক করুন"}
+                  </button>
+                )}
+
                 <div
-                  className="flex items-center gap-1"
+                  className={`grid ${!isUser ? "grid-cols-4" : "grid-cols-3"} gap-1.5`}
                   onClick={(e) => e.stopPropagation()}
                 >
                   {!isUser && (
                     <button
-                      onClick={() => toggleStar(v)}
-                      className={`p-1.5 rounded-md border ${
-                        v.is_starred
-                          ? "bg-amber-50 text-amber-500"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      ★
-                    </button>
-                  )}
-                  {!isUser && (
-                    <button
+                      type="button"
                       onClick={() => printVoterSlip(v, "80mm", printLayout)}
-                      className="p-1.5 rounded-md border text-[10px] font-bold"
+                      className="min-h-[36px] rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer"
                     >
                       প্রিন্ট
                     </button>
                   )}
                   <button
+                    type="button"
                     onClick={() => shareVoterInfo(v)}
-                    className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold"
+                    className="min-h-[36px] rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold cursor-pointer"
                   >
                     শেয়ার
                   </button>
                   <button
+                    type="button"
                     onClick={() => saveVoterPicture(v)}
-                    className="p-1.5 rounded-md bg-sky-50 text-sky-700 text-[10px] font-bold"
+                    className="min-h-[36px] rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-bold cursor-pointer"
                   >
                     ছবি
                   </button>
                   <button
+                    type="button"
                     onClick={() => copyVoterInfo(v)}
-                    className="p-1.5 rounded-md border text-[10px] font-bold"
+                    className="min-h-[36px] rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-bold cursor-pointer"
                   >
                     কপি
                   </button>
-                  {isAdmin && (
-                    <button
-                      onClick={() => handleDeleteVoter(v)}
-                      className="p-1.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold"
-                    >
-                      ✕
-                    </button>
-                  )}
                 </div>
-              </div>
-              <p className="font-bold text-sm text-slate-900">{v.name}</p>
-              {!isUser && (
+
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleSlipGiven(v);
-                  }}
-                  className={`w-full py-1.5 rounded-lg text-[11px] font-semibold border ${
-                    v.slip_given
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-white text-emerald-700 border-emerald-300"
-                  }`}
-                >
-                  {v.slip_given
-                    ? "✓ স্লিপ দেওয়া হয়েছে"
-                    : "○ স্লিপ দেওয়া হয়েছে মার্ক করুন"}
-                </button>
-              )}
-              <div className="text-[11px] space-y-1 text-slate-600">
-                <p>
-                  <span className="text-slate-400">পিতা/স্বামী:</span>{" "}
-                  {v.father_husband_name || "-"}
-                </p>
-                <p>
-                  <span className="text-slate-400">মাতা:</span>{" "}
-                  {v.mother_name || "-"}
-                </p>
-                <p>
-                  <span className="text-slate-400">পেশা:</span>{" "}
-                  {v.occupation || "-"} •{" "}
-                  <span className="text-slate-400">জন্ম:</span>{" "}
-                  {formatDob(v.birth_date, canViewVoterDob(v.id))}
-                </p>
-                <p>
-                  <span className="text-slate-400">ঠিকানা:</span>{" "}
-                  {v.address_full || "-"}
-                </p>
-              </div>
-              <div className="bg-emerald-50/60 border border-emerald-100 rounded-lg p-2 flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-emerald-800">
-                  পরিবার দেখতে ট্যাপ করুন
-                </span>
-                <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     openFamilyFromVoter(v);
                   }}
-                  className="text-[10px] bg-emerald-600 text-white px-2 py-1 rounded font-semibold"
+                  className="w-full min-h-[38px] bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs font-bold text-emerald-800 cursor-pointer"
                 >
-                  ফ্যামিলি ট্রি
+                  <span>ফ্যামিলি ট্রি ও পরিবার দেখুন</span>
+                  <span>→</span>
                 </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

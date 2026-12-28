@@ -111,6 +111,7 @@ import { RecycleBinTab } from "./tabs/RecycleBinTab";
 import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
+import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -2161,7 +2162,7 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-50 text-slate-800 pb-20 overflow-x-hidden select-none"
+      className="min-h-screen bg-slate-50 text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
       style={{ touchAction: "manipulation" }}
     >
       <header className="sticky top-0 z-40 bg-emerald-900 text-white shadow">
@@ -2257,29 +2258,6 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="bg-white border-b border-slate-200 sticky top-[6.1rem] z-20">
-        <div className="max-w-7xl mx-auto px-2 sm:px-6 flex gap-1 sm:gap-2 overflow-x-auto">
-          {visibleTabs.map((t) => (
-            <button
-              key={t.k}
-              onClick={() => setTab(t.k)}
-              className={`px-3 sm:px-4 py-2.5 text-xs sm:text-[13px] font-semibold border-b-2 whitespace-nowrap inline-flex items-center gap-1.5 cursor-pointer ${
-                tab === t.k
-                  ? "border-emerald-600 text-emerald-700"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              <span>{t.label}</span>
-              {t.badge > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none">
-                  {t.k === "settings" ? "ON" : toBn(t.badge)}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {(pendingSyncCount > 0 || !isOnline) && (
         <div className="bg-amber-50 border-b border-amber-300 text-amber-950">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
@@ -2305,7 +2283,14 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 py-5">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-6 items-start">
+        <DashboardSidebar
+          visibleTabs={visibleTabs}
+          activeTab={tab}
+          onSelectTab={setTab}
+          activeAreaName={activeAreaName}
+        />
+        <main className="flex-1 min-w-0 w-full">
         {tab === "search" && (
           <SearchTab
             activeAreaName={activeAreaName}
@@ -2542,6 +2527,13 @@ export default function DashboardPage() {
           />
         )}
       </main>
+      </div>
+
+      <MobileBottomNav
+        visibleTabs={visibleTabs}
+        activeTab={tab}
+        onSelectTab={setTab}
+      />
 
       {slipLogUserId && (
         <SlipLogModal
@@ -2595,7 +2587,7 @@ export default function DashboardPage() {
 
       {dialog && <DialogModal dialog={dialog} onClose={() => setDialog(null)} />}
       {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm font-semibold">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm font-semibold">
           {toast}
         </div>
       )}

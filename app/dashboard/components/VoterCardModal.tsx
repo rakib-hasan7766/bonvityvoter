@@ -105,20 +105,24 @@ export function VoterCardModal({
         className="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white p-5 rounded-t-3xl flex justify-between items-start">
-          <div>
-            <p className="text-lg font-bold">{voter.name}</p>
-            <p className="text-xs text-emerald-200 mt-1">
-              ক্রমিক {toBn(voter.serial_no)} •{" "}
-              {voter.gender === "male" ? "পুরুষ" : "মহিলা"}
-            </p>
+        <div className="sticky top-0 z-10 bg-gradient-to-br from-emerald-800 to-emerald-950 text-white px-5 pt-3 pb-4 rounded-t-3xl">
+          <div className="w-10 h-1 bg-white/35 rounded-full mx-auto mb-3 sm:hidden" />
+          <div className="flex justify-between items-start gap-2">
+            <div>
+              <p className="text-lg font-bold leading-snug">{voter.name}</p>
+              <p className="text-xs text-emerald-200 mt-1">
+                ক্রমিক {toBn(voter.serial_no)} •{" "}
+                {voter.gender === "male" ? "পুরুষ" : "মহিলা"}
+              </p>
+            </div>
+            <button
+              onClick={onClose}
+              className="min-w-[36px] min-h-[36px] p-2 bg-white/15 hover:bg-white/25 rounded-xl text-white flex items-center justify-center cursor-pointer"
+              aria-label="বন্ধ করুন"
+            >
+              ✕
+            </button>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 bg-white/15 rounded-lg text-white"
-          >
-            ✕
-          </button>
         </div>
         <div className="p-5 space-y-4">
           <div className="grid grid-cols-2 gap-2.5 text-xs">
