@@ -198,7 +198,14 @@ export function SearchTab({
                   : "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
               }`}
             >
-              📋 সব ভোটার দেখুন
+              <span className="inline-flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="8" y="2" width="8" height="4" rx="1" />
+                  <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                  <path d="M9 12h6M9 16h4" />
+                </svg>
+                সব ভোটার দেখুন
+              </span>
             </button>
             <button
               type="button"
@@ -209,7 +216,13 @@ export function SearchTab({
                   : "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
               }`}
             >
-              ⚠️ অস্পষ্ট তথ্য
+              <span className="inline-flex items-center gap-1.5">
+                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <path d="M12 9v4M12 17h.01" />
+                </svg>
+                অস্পষ্ট তথ্য
+              </span>
             </button>
           </div>
         )}
@@ -225,7 +238,10 @@ export function SearchTab({
         >
           <div className="flex-1 relative min-w-0">
             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400">
-              🔍
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+              </svg>
             </span>
             <input
               value={query}
@@ -310,8 +326,8 @@ export function SearchTab({
               onChange={setTagFilter}
               options={[
                 { value: "all", label: "সব ট্যাগ/স্ট্যাটাস" },
-                { value: "all_list", label: "📋 সব ভোটার তালিকা" },
-                { value: "unclear", label: "⚠️ অস্পষ্ট তথ্য (PDF)" },
+                { value: "all_list", label: "সব ভোটার তালিকা" },
+                { value: "unclear", label: "অস্পষ্ট তথ্য (PDF)" },
                 { value: "tag:supporter", label: "ট্যাগ: সমর্থক" },
                 { value: "tag:undecided", label: "ট্যাগ: দোদুল্যমান" },
                 { value: "tag:needs_transport", label: "ট্যাগ: যানবাহন লাগবে" },
@@ -422,8 +438,12 @@ export function SearchTab({
                       </span>
                     )}
                     {!isUser && (v.follow_up_note || "").includes("[অস্পষ্ট:") && (
-                      <span className="text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300">
-                        ⚠️ অস্পষ্ট তথ্য
+                      <span className="inline-flex items-center gap-1 text-[11px] sm:text-xs px-2.5 py-0.5 rounded-full font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                        <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                          <path d="M12 9v4M12 17h.01" />
+                        </svg>
+                        অস্পষ্ট তথ্য
                       </span>
                     )}
                   </div>

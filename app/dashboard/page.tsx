@@ -122,7 +122,7 @@ import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
 import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
 import { ThermalPrinterButton } from "./components/ThermalPrinterButton";
-import { PushTestButton } from "@/components/PushNotificationGate";
+import { BellIcon } from "@/components/ui/Icons";
 import { triggerWebPush } from "@/lib/push-client";
 
 export default function DashboardPage() {
@@ -886,7 +886,7 @@ export default function DashboardPage() {
       if (noticeEnabled && noticeTitle.trim()) {
         const pushRes = await triggerWebPush({
           eventType: "notice",
-          title: `📢 জরুরি নোটিশ: ${noticeTitle.trim()}`,
+          title: `জরুরি নোটিশ: ${noticeTitle.trim()}`,
           body: noticeBody.trim() || "নতুন নোটিশ প্রকাশিত হয়েছে — বিস্তারিত দেখতে ট্যাপ করুন।",
           url: "/#notice",
         });
@@ -1774,7 +1774,7 @@ export default function DashboardPage() {
 
       if (totalImported > 0) {
         setUploadMsg(
-          `✅ সম্পন্ন — মোট ${toBn(totalImported)} জন নতুন ভোটার যোগ হয়েছে।`
+          `সম্পন্ন — মোট ${toBn(totalImported)} জন নতুন ভোটার যোগ হয়েছে।`
         );
         await Promise.all([loadVoters(true), loadUploads()]);
       } else {
@@ -1834,7 +1834,7 @@ export default function DashboardPage() {
       if (affected === 0 && !overwriteExisting) {
         await supabase.from("uploads").delete().eq("id", upData.id);
         setUploadMsg(
-          `ℹ️ সব ${toBn(rows.length)} জন ভোটার আগে থেকেই এই এলাকায় আছে! তথ্য আপডেট করতে চাইলে "আগে থাকা ভোটার আপডেট করুন" টিক দিয়ে সেভ করুন।`
+          `সব ${toBn(rows.length)} জন ভোটার আগে থেকেই এই এলাকায় আছে! তথ্য আপডেট করতে চাইলে "আগে থাকা ভোটার আপডেট করুন" টিক দিয়ে সেভ করুন।`
         );
         showToast(`সব ${toBn(rows.length)} জন আগে থেকেই আছে`);
       } else {
@@ -1845,10 +1845,10 @@ export default function DashboardPage() {
 
         setUploadMsg(
           overwriteExisting
-            ? `✅ PDF থেকে ${toBn(affected)} জন ভোটার আপডেট/সেভ হয়েছে! (${toBn(
+            ? `PDF থেকে ${toBn(affected)} জন ভোটার আপডেট/সেভ হয়েছে! (${toBn(
                 pdfPreview.unclearCount
               )} জনের অস্পষ্ট তথ্য কার্ডে মার্ক করা আছে)`
-            : `✅ নতুন ${toBn(affected)} জন যোগ হয়েছে, আগে থেকে ছিল ${toBn(
+            : `নতুন ${toBn(affected)} জন যোগ হয়েছে, আগে থেকে ছিল ${toBn(
                 existingCount
               )} জন (${toBn(pdfPreview.unclearCount)} জনের অস্পষ্ট তথ্য)`
         );
@@ -2621,7 +2621,6 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <ThermalPrinterButton />
-            <PushTestButton />
             {(isAdmin || isManager) && (
               <button
                 type="button"
@@ -2630,9 +2629,9 @@ export default function DashboardPage() {
                     isAdmin && pendingReqCount > 0 ? "requests" : "opinions"
                   )
                 }
-                className="relative p-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 cursor-pointer transition"
+                className="relative p-2 rounded-lg bg-blue-50/70 hover:bg-blue-100 text-blue-700 cursor-pointer transition"
               >
-                <span className="text-sm leading-none">🔔</span>
+                <BellIcon className="w-4 h-4" />
                 {(isAdmin ? totalAdminBadge : unreadOpinionCount) > 0 && (
                   <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center">
                     {toBn(isAdmin ? totalAdminBadge : unreadOpinionCount)}

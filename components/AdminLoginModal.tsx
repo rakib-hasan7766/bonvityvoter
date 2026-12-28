@@ -101,7 +101,7 @@ export default function AdminLoginModal({
           options: { data: { name: fullName } },
         });
         if (error) throw error;
-        setMsg("✅ রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
+        setMsg("রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
         return;
       }
 
@@ -121,7 +121,7 @@ export default function AdminLoginModal({
       if (u?.is_suspended) {
         await supabase.auth.signOut();
         setMsg(
-          `❌ আপনার অ্যাকাউন্টটি সাসপেন্ড/ব্লক করা হয়েছে।${
+          `আপনার অ্যাকাউন্টটি সাসপেন্ড/ব্লক করা হয়েছে।${
             u.suspended_reason ? ` কারণ: ${u.suspended_reason}` : ""
           }`
         );
@@ -154,13 +154,13 @@ export default function AdminLoginModal({
         }
       } catch {}
 
-      setMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+      setMsg("লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
       onLoginSuccess({ isAdmin });
       setTimeout(() => {
         window.location.replace("/dashboard");
       }, 400);
     } catch (err: any) {
-      setMsg("❌ " + (err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।"));
+      setMsg(err?.message || "সমস্যা হয়েছে, আবার চেষ্টা করুন।");
     } finally {
       setLoading(false);
     }
@@ -186,7 +186,9 @@ export default function AdminLoginModal({
           </button>
 
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-100 text-slate-900 text-[10px] font-black uppercase tracking-wider">
-            <span>🛡️</span>
+            <svg viewBox="0 0 24 24" className="w-3 h-3 text-blue-700" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
             <span>Portal Gate</span>
           </div>
           <h3 className="text-xl font-black mt-2 tracking-tight">
@@ -316,7 +318,7 @@ export default function AdminLoginModal({
             {msg && (
               <div
                 className={`text-xs rounded-xl px-3.5 py-2.5 border font-semibold ${
-                  msg.startsWith("✅")
+                  msg.startsWith("রেজিস্ট্রেশন সফল") || msg.startsWith("লগইন সফল")
                     ? "bg-blue-50 border-blue-300 text-blue-800"
                     : "bg-amber-50 border-sky-500 text-amber-900"
                 }`}

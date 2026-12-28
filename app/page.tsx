@@ -15,6 +15,16 @@ import { VideoShowcase } from "@/components/home/VideoShowcase";
 import { TrackOpinionModal } from "@/components/home/TrackOpinionModal";
 import { VolunteerModal } from "@/components/home/VolunteerModal";
 import { triggerWebPush } from "@/lib/push-client";
+import {
+  BookIcon,
+  ClipboardIcon,
+  HomeIcon,
+  ImageIcon,
+  MailIcon,
+  MapPinIcon,
+  MegaphoneIcon,
+  SearchIcon,
+} from "@/components/ui/Icons";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -473,41 +483,23 @@ export default function Home() {
             </a>
             <a
               href="#voter-lookup"
-              className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-500/25 transition-all font-bold text-xs"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-100 transition-all font-bold text-xs"
             >
-              ভোটকেন্দ্র ও ক্রমিক খুঁজুন
+              <SearchIcon className="w-3.5 h-3.5" />
+              <span>ভোটার সার্চ</span>
             </a>
-            <button
-              type="button"
-              onClick={() => setTrackModalOpen(true)}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 transition-all font-semibold text-xs cursor-pointer"
-            >
-              🔍 অভিযোগ ট্র্যাক
-            </button>
             <a
               href="#story"
-              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-white"
+              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-blue-700"
             >
               গল্প
             </a>
             <a
               href="#plan"
-              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-white"
+              className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-blue-700"
             >
               পরিকল্পনা
             </a>
-
-            {showNoticeButton && (
-              <button
-                type="button"
-                onClick={handleNoticeClick}
-                title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-sky-400/70 bg-sky-400/20 text-sky-200 ring-2 ring-sky-400/30 shadow-lg shadow-sky-500/30 hover:bg-sky-400/30 transition-all font-bold cursor-pointer shrink-0"
-              >
-                <span>🔔</span>
-                <span>নোটিশ</span>
-              </button>
-            )}
 
             {isLoggedIn ? (
               <a
@@ -535,28 +527,11 @@ export default function Home() {
           <div className="flex items-center gap-1.5 md:hidden">
             <a
               href="#voter-lookup"
-              className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-800"
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800"
             >
-              ক্রমিক
+              <SearchIcon className="w-3.5 h-3.5" />
+              <span>ভোটার সার্চ</span>
             </a>
-            <button
-              type="button"
-              onClick={() => setTrackModalOpen(true)}
-              className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-blue-50 border border-slate-200 text-slate-800 cursor-pointer"
-              title="অভিযোগ ট্র্যাক"
-            >
-              🔍 ট্র্যাক
-            </button>
-            {showNoticeButton && (
-              <button
-                type="button"
-                onClick={handleNoticeClick}
-                title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-1.5 rounded-lg border border-sky-400/70 bg-sky-400/20 text-sky-200 cursor-pointer"
-              >
-                <span>🔔</span>
-              </button>
-            )}
             {isLoggedIn ? (
               <a
                 href="/dashboard"
@@ -601,41 +576,39 @@ export default function Home() {
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-blue-50 text-blue-800 font-bold"
             >
-              <span>🏠</span> হোম
+              <HomeIcon className="w-4 h-4" /> হোম
             </a>
             <a
               href="#story"
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
-              <span>📖</span> আমার গল্প
+              <BookIcon className="w-4 h-4 text-blue-600" /> আমার গল্প
             </a>
             <a
               href="#plan"
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
-              <span>📋</span> পরিকল্পনা
+              <ClipboardIcon className="w-4 h-4 text-blue-600" /> পরিকল্পনা
             </a>
             <a
               href="#gallery"
               onClick={() => setMenuOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70"
             >
-              <span>🖼️</span> গ্যালারি
+              <ImageIcon className="w-4 h-4 text-blue-600" /> গ্যালারি
             </a>
-            {notice.enabled && notice.title && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMenuOpen(false);
-                  handleNoticeClick();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sky-700 hover:bg-sky-400/10 cursor-pointer"
-              >
-                <span>🔔</span> নোটিশ
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                setTrackModalOpen(true);
+              }}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-slate-700 hover:bg-blue-50/70 cursor-pointer"
+            >
+              <SearchIcon className="w-4 h-4 text-blue-600" /> অভিযোগ ট্র্যাক
+            </button>
             <div className="border-t border-slate-200 pt-1.5 mt-1.5 space-y-1.5">
               {isLoggedIn ? (
                 <a
@@ -847,8 +820,8 @@ export default function Home() {
       {notice.enabled && notice.title && (
         <section id="notice" className="max-w-5xl mx-auto px-4 pt-8 scroll-mt-24">
           <div className="glass-card rounded-2xl border border-sky-400/30 bg-gradient-to-r from-sky-500/10 via-white to-blue-500/10 p-4 sm:p-5 flex items-start gap-3.5 shadow-xl">
-            <div className="w-10 h-10 rounded-xl bg-sky-400/20 border border-sky-300/40 flex items-center justify-center text-lg shrink-0">
-              📢
+            <div className="w-10 h-10 rounded-xl bg-sky-400/20 border border-sky-300/40 flex items-center justify-center text-sky-700 shrink-0">
+              <MegaphoneIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -1613,9 +1586,15 @@ export default function Home() {
           </div>
           <div>
             <p className="text-slate-900 font-bold text-xs mb-3">যোগাযোগ</p>
-            <ul className="space-y-1.5 text-xs">
-              <li>✉️ info@kharnaunion.com</li>
-              <li>📍 বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</li>
+            <ul className="space-y-2 text-xs">
+              <li className="flex items-center gap-2">
+                <MailIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>info@kharnaunion.com</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <MapPinIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
+              </li>
             </ul>
           </div>
           <div>

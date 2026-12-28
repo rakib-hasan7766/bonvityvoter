@@ -28,8 +28,10 @@ export default function MaintenancePage() {
       <div className="absolute -bottom-24 -left-24 w-[380px] h-[380px] rounded-full hero-glow-2 pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-lg rounded-3xl bento-card p-7 sm:p-9 text-center space-y-5">
-        <div className="mx-auto w-14 h-14 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-2xl">
-          🛠️
+        <div className="mx-auto w-14 h-14 rounded-2xl bg-sky-50 border border-sky-200 flex items-center justify-center text-blue-700">
+          <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+          </svg>
         </div>
 
         <div className="space-y-2">
