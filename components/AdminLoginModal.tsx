@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
 
 const REMEMBER_KEY = "kharna_remember_session";
+export const SAVED_CREDENTIALS_KEY = "bonvity_saved_login";
 const MAINTENANCE_MSG = "মেইনটেন্যান্স চলছে, এখন লগইন করা যাবে না।";
 
 interface AdminLoginModalProps {
@@ -25,6 +26,7 @@ export default function AdminLoginModal({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberSession, setRememberSession] = useState(true);
+  const [autoLoaded, setAutoLoaded] = useState(false);
   const [fullName, setFullName] = useState("");
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,6 +35,19 @@ export default function AdminLoginModal({
     if (mode) {
       setTab(mode);
       setMsg(lockClose ? MAINTENANCE_MSG : "");
+      if (mode === "login") {
+        try {
+          const raw = window.localStorage.getItem(SAVED_CREDENTIALS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed?.email && parsed?.password) {
+              setEmail(parsed.email);
+              setPassword(parsed.password);
+              setAutoLoaded(true);
+            }
+          }
+        } catch {}
+      }
     }
   }, [mode, lockClose]);
 
@@ -119,6 +134,14 @@ export default function AdminLoginModal({
 
       try {
         window.localStorage.setItem(REMEMBER_KEY, rememberSession ? "1" : "0");
+        if (rememberSession) {
+          window.localStorage.setItem(
+            SAVED_CREDENTIALS_KEY,
+            JSON.stringify({ email, password })
+          );
+        } else {
+          window.localStorage.removeItem(SAVED_CREDENTIALS_KEY);
+        }
       } catch {}
 
       setMsg("✅ লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
@@ -209,6 +232,23 @@ export default function AdminLoginModal({
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
                   placeholder="যেমন: মো. রাকিব হাসান"
                 />
+              </div>
+            )}
+
+            {tab === "login" && autoLoaded && (
+              <div className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center justify-between">
+                <span>✓ সেভ করা লগইন তথ্য অটো-ফিল হয়েছে</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail("");
+                    setPassword("");
+                    setAutoLoaded(false);
+                  }}
+                  className="text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                >
+                  মুছুন
+                </button>
               </div>
             )}
 

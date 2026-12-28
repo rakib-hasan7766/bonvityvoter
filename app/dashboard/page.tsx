@@ -43,12 +43,14 @@ import {
   canViewOpinions,
   canViewRecycleBin,
   canViewStats,
+  canViewVolunteerHub,
   canWipeAllData,
   getAllowedDashboardTabs,
   isAdminRole,
   isManagerRole,
   isSuperAdminRole,
   isUserRole,
+  isVolunteerRole,
   normalizeRole,
 } from "@/lib/roles";
 import {
@@ -77,6 +79,10 @@ import {
   UploadRow,
   UserProfile,
   VolunteerApplicationRow,
+  VolunteerCheckinRow,
+  VolunteerTaskRow,
+  VolunteerTaskStatus,
+  VolunteerTaskType,
   Voter,
 } from "@/lib/dashboard-types";
 import PrintLayoutSection from "@/components/PrintLayoutSection";
@@ -104,6 +110,7 @@ import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
 import { PublicInfoTab } from "./tabs/PublicInfoTab";
 import { VolunteersTab } from "./tabs/VolunteersTab";
+import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { UsersTab } from "./tabs/UsersTab";
@@ -164,6 +171,10 @@ export default function DashboardPage() {
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [volunteerApps, setVolunteerApps] = useState<
     VolunteerApplicationRow[]
+  >([]);
+  const [volunteerTasks, setVolunteerTasks] = useState<VolunteerTaskRow[]>([]);
+  const [volunteerCheckins, setVolunteerCheckins] = useState<
+    VolunteerCheckinRow[]
   >([]);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [syncingOffline, setSyncingOffline] = useState(false);
@@ -551,6 +562,8 @@ export default function DashboardPage() {
       { data: batches },
       { data: logs },
       { data: vols },
+      { data: volTasks },
+      { data: volChecks },
     ] = await Promise.all([
       supabase
         .from("users")
@@ -599,6 +612,15 @@ export default function DashboardPage() {
             .select("*")
             .order("created_at", { ascending: false })
         : Promise.resolve({ data: [] }),
+      supabase
+        .from("volunteer_tasks")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("volunteer_checkins")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(100),
     ]);
     const orderedAreas = applySavedAreaOrder((ar as AreaRow[]) || []);
     setAllUsers((u as UserProfile[]) || []);
@@ -608,6 +630,8 @@ export default function DashboardPage() {
     setDeleteBatches((batches as DeleteBatchRow[]) || []);
     setActivityLogs((logs as ActivityLogRow[]) || []);
     setVolunteerApps((vols as VolunteerApplicationRow[]) || []);
+    setVolunteerTasks((volTasks as VolunteerTaskRow[]) || []);
+    setVolunteerCheckins((volChecks as VolunteerCheckinRow[]) || []);
     const readIds = new Set(
       (reads || []).map((r: { opinion_id: string }) => r.opinion_id)
     );
@@ -1891,6 +1915,86 @@ export default function DashboardPage() {
     showToast(approve ? "স্বেচ্ছাসেবক অনুমোদিত ✓" : "প্রত্যাখ্যাত");
   }
 
+  async function assignVolunteerTask(payload: {
+    volunteer_id: string;
+    area_id?: string | null;
+    ward_name?: string;
+    title: string;
+    task_type: VolunteerTaskType;
+    description?: string;
+    target_count: number;
+    due_date?: string;
+  }) {
+    if (!isAdmin) return false;
+    const { error } = await supabase.from("volunteer_tasks").insert({
+      ...payload,
+      assigned_by: profile?.id || null,
+    });
+    if (error) {
+      showAlert("দায়িত্ব যোগ ব্যর্থ: " + error.message, "error");
+      return false;
+    }
+    await loadAdminData();
+    showToast("দায়িত্ব নির্ধারণ হয়েছে ✓");
+    return true;
+  }
+
+  async function deleteVolunteerTask(taskId: string) {
+    if (!isAdmin) return;
+    const { error } = await supabase
+      .from("volunteer_tasks")
+      .delete()
+      .eq("id", taskId);
+    if (error) {
+      showAlert("ডিলিট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    setVolunteerTasks((prev) => prev.filter((t) => t.id !== taskId));
+    showToast("দায়িত্ব মুছে ফেলা হয়েছে");
+  }
+
+  async function updateVolunteerTask(
+    taskId: string,
+    patch: {
+      completed_count?: number;
+      status?: VolunteerTaskStatus;
+      volunteer_note?: string;
+    }
+  ) {
+    const { error } = await supabase
+      .from("volunteer_tasks")
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq("id", taskId);
+    if (error) {
+      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    setVolunteerTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, ...patch } : t))
+    );
+    showToast("কাজের অগ্রগতি সেভ হয়েছে ✓");
+  }
+
+  async function submitVolunteerCheckin(payload: {
+    slips_distributed: number;
+    houses_visited: number;
+    voters_assisted: number;
+    note?: string;
+  }) {
+    if (!profile?.id) return false;
+    const { error } = await supabase.from("volunteer_checkins").insert({
+      volunteer_id: profile.id,
+      ...payload,
+    });
+    if (error) {
+      showAlert("রিপোর্ট জমা ব্যর্থ: " + error.message, "error");
+      return false;
+    }
+    await loadAdminData();
+    showToast("দৈনিক রিপোর্ট জমা হয়েছে ✓");
+    return true;
+  }
+
   async function handleRequest(req: DeleteRequestRow, approve: boolean) {
     if (!isAdmin) return;
     try {
@@ -2077,6 +2181,12 @@ export default function DashboardPage() {
     badge: number;
     show: boolean;
   }[] = [
+    {
+      k: "volunteer_hub",
+      label: "স্বেচ্ছাসেবক হাব",
+      badge: volunteerTasks.filter((t) => t.status !== "completed").length,
+      show: canViewVolunteerHub(role),
+    },
     { k: "search", label: "ভোটার সার্চ", badge: 0, show: true },
     {
       k: "my_info",
@@ -2381,11 +2491,34 @@ export default function DashboardPage() {
           />
         )}
 
+        {tab === "volunteer_hub" && canViewVolunteerHub(role) && (
+          <VolunteerHubTab
+            volunteerName={profile.name || profile.email || "স্বেচ্ছাসেবক"}
+            tasks={volunteerTasks.filter((t) => t.volunteer_id === profile.id)}
+            checkins={volunteerCheckins.filter(
+              (c) => c.volunteer_id === profile.id
+            )}
+            areaMap={areaMap}
+            onUpdateTask={updateVolunteerTask}
+            onSubmitCheckin={submitVolunteerCheckin}
+            onGoToSearch={() => setTab("search")}
+          />
+        )}
+
         {tab === "volunteers" && canManageVolunteers(role) && (
           <VolunteersTab
             applications={volunteerApps}
+            volunteers={allUsers.filter(
+              (u) => isVolunteerRole(u.role) || u.role === "manager"
+            )}
+            tasks={volunteerTasks}
+            checkins={volunteerCheckins}
+            areas={areas}
             areaMap={areaMap}
+            userMap={userMap}
             onReview={reviewVolunteerApplication}
+            onAssignTask={assignVolunteerTask}
+            onDeleteTask={deleteVolunteerTask}
           />
         )}
 

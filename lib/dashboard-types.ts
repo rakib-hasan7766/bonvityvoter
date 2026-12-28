@@ -122,6 +122,46 @@ export interface VolunteerApplicationRow {
   ward_name?: string | null;
   message?: string | null;
   user_id?: string | null;
+  generated_email?: string | null;
   status: "pending" | "approved" | "rejected";
+  created_at: string;
+}
+
+export type VolunteerTaskType =
+  | "slip"
+  | "campaign"
+  | "center_support"
+  | "transport"
+  | "survey"
+  | "other";
+
+export type VolunteerTaskStatus = "pending" | "in_progress" | "completed";
+
+export interface VolunteerTaskRow {
+  id: string;
+  volunteer_id: string;
+  area_id?: string | null;
+  ward_name?: string | null;
+  title: string;
+  task_type: VolunteerTaskType;
+  description?: string | null;
+  target_count: number;
+  completed_count: number;
+  status: VolunteerTaskStatus;
+  due_date?: string | null;
+  assigned_by?: string | null;
+  volunteer_note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface VolunteerCheckinRow {
+  id: string;
+  volunteer_id: string;
+  checkin_date: string;
+  slips_distributed: number;
+  houses_visited: number;
+  voters_assisted: number;
+  note?: string | null;
   created_at: string;
 }

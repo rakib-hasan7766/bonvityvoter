@@ -1,7 +1,8 @@
-export type UserRole = "user" | "manager" | "admin" | "super_admin";
+export type UserRole = "user" | "volunteer" | "manager" | "admin" | "super_admin";
 
 export type DashboardTabKey =
   | "search"
+  | "volunteer_hub"
   | "stats"
   | "opinions"
   | "requests"
@@ -19,6 +20,7 @@ export type DashboardTabKey =
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
+  volunteer: "স্বেচ্ছাসেবক",
   manager: "ম্যানেজার",
   admin: "অ্যাডমিন",
   super_admin: "সুপার অ্যাডমিন",
@@ -29,6 +31,7 @@ export function normalizeRole(role?: string | null): UserRole {
     role === "super_admin" ||
     role === "admin" ||
     role === "manager" ||
+    role === "volunteer" ||
     role === "user"
   ) {
     return role;
@@ -49,12 +52,20 @@ export function isManagerRole(role?: string | null): boolean {
   return normalizeRole(role) === "manager";
 }
 
+export function isVolunteerRole(role?: string | null): boolean {
+  return normalizeRole(role) === "volunteer";
+}
+
 export function isUserRole(role?: string | null): boolean {
   return normalizeRole(role) === "user";
 }
 
 export function canMarkSlip(role?: string | null): boolean {
   return !isUserRole(role);
+}
+
+export function canViewVolunteerHub(role?: string | null): boolean {
+  return isVolunteerRole(role);
 }
 
 export function canViewStats(role?: string | null): boolean {
@@ -112,10 +123,10 @@ export function canWipeAllData(role?: string | null): boolean {
 export function getAssignableRoles(actorRole?: string | null): UserRole[] {
   const actor = normalizeRole(actorRole);
   if (actor === "super_admin") {
-    return ["user", "manager", "admin", "super_admin"];
+    return ["user", "volunteer", "manager", "admin", "super_admin"];
   }
   if (actor === "admin") {
-    return ["user", "manager"];
+    return ["user", "volunteer", "manager"];
   }
   return [];
 }
@@ -127,7 +138,8 @@ export function canEditTargetUserRole(
   const actor = normalizeRole(actorRole);
   const target = normalizeRole(targetCurrentRole);
   if (actor === "super_admin") return true;
-  if (actor === "admin") return target === "user" || target === "manager";
+  if (actor === "admin")
+    return target === "user" || target === "volunteer" || target === "manager";
   return false;
 }
 
@@ -150,7 +162,7 @@ export function canExportBackup(role?: string | null): boolean {
 }
 
 export function canViewMyOpinions(role?: string | null): boolean {
-  return isUserRole(role);
+  return isUserRole(role) || isVolunteerRole(role);
 }
 
 export function canViewActivityLog(role?: string | null): boolean {
@@ -158,7 +170,7 @@ export function canViewActivityLog(role?: string | null): boolean {
 }
 
 export function canViewMyInfo(role?: string | null): boolean {
-  return isUserRole(role);
+  return isUserRole(role) || isVolunteerRole(role);
 }
 
 export function canManagePublicInfo(role?: string | null): boolean {
@@ -172,6 +184,7 @@ export function canManageVolunteers(role?: string | null): boolean {
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
   if (r === "user") return ["search", "my_info", "my_opinions"];
+  if (r === "volunteer") return ["volunteer_hub", "search", "my_info", "my_opinions"];
   if (r === "manager") return ["search", "stats", "opinions"];
   return [
     "search",

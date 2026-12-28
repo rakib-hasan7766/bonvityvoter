@@ -20,6 +20,13 @@ function TabIcon({ tab, className = "w-4 h-4" }: { tab: DashboardTabKey; classNa
           <path d="m20 20-3.5-3.5" strokeLinecap="round" />
         </svg>
       );
+    case "volunteer_hub":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M9 11l3 3L22 4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case "my_info":
       return (
         <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
