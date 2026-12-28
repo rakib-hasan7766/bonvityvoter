@@ -49,24 +49,24 @@ export default function PublicInfoPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-20">
-      <header className="sticky top-0 z-40 bg-white/92 backdrop-blur-md border-b border-slate-200">
+    <div className="min-h-screen bg-[#f8fbff] arch-grid text-slate-900 pb-20">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-blue-100 shadow-xs">
         <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               href="/"
-              className="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs shrink-0"
+              className="px-2.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold shrink-0 transition"
             >
               ← হোম
             </Link>
-            <p className="text-xs sm:text-sm font-extrabold truncate">
+            <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
               বনভেটি • তথ্য, জরুরি নম্বর ও সেবা গাইড
             </p>
           </div>
           <button
             type="button"
             onClick={handleSharePage}
-            className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-slate-900 text-xs font-bold cursor-pointer shrink-0"
+            className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shrink-0 shadow-xs transition"
           >
             {copied ? "লিংক কপি হয়েছে ✓" : "শেয়ার করুন"}
           </button>
@@ -252,7 +252,7 @@ export default function PublicInfoPage() {
                   <strong className="text-slate-900">প্রয়োজনীয় কাগজপত্র:</strong>{" "}
                   {g.documents}
                 </p>
-                <div className="bg-blue-50/70 rounded-xl p-2.5 text-[11px] text-slate-200 whitespace-pre-line leading-relaxed">
+                <div className="bg-blue-50/80 border border-blue-100 rounded-xl p-3 text-xs text-slate-700 whitespace-pre-line leading-relaxed">
                   {g.steps}
                 </div>
               </div>
@@ -266,27 +266,27 @@ export default function PublicInfoPage() {
             <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
               ভোট সচেতনতা
             </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-1">
+            <h2 className="text-xl sm:text-2xl font-black mt-1 text-slate-900">
               ভোট দেওয়ার নিয়ম ও প্রস্তুতি
             </h2>
           </div>
           <div className="grid sm:grid-cols-2 gap-4">
-            <div className="glass-card rounded-2xl p-4 border border-blue-400/20 space-y-2">
+            <div className="glass-card rounded-2xl p-5 border border-blue-100 space-y-2.5">
               <h3 className="text-sm font-extrabold text-blue-700">
                 ভোট দেওয়ার ৪টি সহজ ধাপ
               </h3>
-              <ol className="text-xs text-slate-200 space-y-1.5 list-decimal list-inside leading-relaxed">
+              <ol className="text-xs sm:text-[13px] text-slate-700 space-y-2 list-decimal list-inside leading-relaxed">
                 <li>হোম পেজ থেকে আপনার ভোটকেন্দ্র ও ক্রমিক নম্বর জেনে নিন।</li>
                 <li>নির্ধারিত বুথে গিয়ে পোলিং অফিসারের কাছ থেকে ব্যালট পেপার সংগ্রহ করুন।</li>
                 <li>গোপন কক্ষে গিয়ে পছন্দের প্রতীকে স্পষ্টভাবে রাবার স্ট্যাম্প দিয়ে সিল দিন।</li>
                 <li>কালি শুকিয়ে গেলে ব্যালট পেপার ভাঁজ করে স্বচ্ছ ব্যালট বাক্সে ফেলুন।</li>
               </ol>
             </div>
-            <div className="glass-card rounded-2xl p-4 border border-sky-400/20 space-y-2">
+            <div className="glass-card rounded-2xl p-5 border border-sky-200 space-y-2.5">
               <h3 className="text-sm font-extrabold text-sky-700">
                 জরুরি পরামর্শ ও সতর্কতা
               </h3>
-              <ul className="text-xs text-slate-200 space-y-1.5 list-disc list-inside leading-relaxed">
+              <ul className="text-xs sm:text-[13px] text-slate-700 space-y-2 list-disc list-inside leading-relaxed">
                 <li>ভোটগ্রহণের সময়: সকাল ৮:০০টা থেকে বিকাল ৪:০০টা পর্যন্ত।</li>
                 <li>সাথে মূল জাতীয় পরিচয়পত্র (NID) বা ভোটার স্লিপ নিয়ে যান।</li>
                 <li>ভোটকেন্দ্রের ভেতরে মোবাইল ফোন, ক্যামেরা বা দাহ্য পদার্থ নেবেন না।</li>

@@ -153,7 +153,7 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                   onClick={() => setPreviewOpen(true)}
                   className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 cursor-pointer"
                 >
-                  <span className="w-16 h-16 rounded-full bg-white/95 text-blue-700 shadow-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                  <span className="float-badge w-16 h-16 rounded-full bg-white/95 text-blue-700 shadow-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
                     <svg viewBox="0 0 24 24" className="w-7 h-7 ml-0.5" fill="currentColor">
                       <path d="M8 5v14l11-7z" />
                     </svg>

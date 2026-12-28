@@ -671,17 +671,18 @@ export default function Home() {
       {/* ================= HERO ================= */}
       <section className="relative min-h-[92vh] flex items-center overflow-hidden pt-16">
         <div
-          className="absolute top-[-110px] right-[-80px] w-[520px] h-[520px] rounded-full hero-glow-1 pointer-events-none opacity-95"
+          className="absolute top-[-110px] right-[-80px] w-[520px] h-[520px] rounded-full hero-glow-1 glow-breathe pointer-events-none opacity-95"
         />
         <div
-          className="absolute bottom-[-110px] left-[-80px] w-[480px] h-[480px] rounded-full hero-glow-2 pointer-events-none opacity-95"
+          className="absolute bottom-[-110px] left-[-80px] w-[480px] h-[480px] rounded-full hero-glow-2 glow-breathe pointer-events-none opacity-95"
+          style={{ animationDelay: "2.2s" }}
         />
         <div className="absolute inset-0 arch-grid-hero pointer-events-none" />
 
         <div className="relative max-w-7xl mx-auto px-4 py-12 grid lg:grid-cols-2 gap-10 items-center w-full">
           <div>
-            <div className="rise d1 inline-flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full px-3.5 py-1 text-[11px] text-blue-700 font-semibold">
-              <span className="w-1.5 h-1.5 bg-blue-400 rounded-full animate-pulse" />
+            <div className="rise d1 inline-flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-full px-3.5 py-1 text-[11px] text-blue-700 font-semibold float-badge">
+              <span className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse" />
               {c.hero_badge}
             </div>
 
@@ -712,7 +713,7 @@ export default function Home() {
               </a>
               <a
                 href="#story"
-                className="bg-white border border-slate-300 text-slate-800 px-5 py-3 rounded-xl font-semibold text-sm hover:bg-white/15 hover:border-blue-400/50 transition-all"
+                className="bg-white border border-slate-300 text-slate-800 px-5 py-3 rounded-xl font-semibold text-sm hover:bg-blue-50 hover:border-blue-400/50 transition-all"
               >
                 আমার গল্প পড়ুন
               </a>
@@ -721,21 +722,21 @@ export default function Home() {
             <div className="rise d4 mt-5 grid grid-cols-3 gap-2 max-w-lg">
               <a
                 href="#voter-lookup"
-                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
+                className="card-drift drift-d1 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition"
               >
                 <span className="block text-[11px] font-bold text-blue-700">লগইন ছাড়াই</span>
                 <span className="block text-[10px] text-slate-600 mt-0.5">কেন্দ্র ও ক্রমিক খুঁজুন</span>
               </a>
               <Link
                 href="/info#voting-guide"
-                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
+                className="card-drift drift-d2 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition"
               >
                 <span className="block text-[11px] font-bold text-sky-700">ভোটের নিয়ম</span>
                 <span className="block text-[10px] text-slate-600 mt-0.5">জরুরি নম্বর</span>
               </Link>
               <a
                 href="#opinion"
-                className="rounded-xl bg-slate-50 hover:bg-blue-50/60 border border-slate-200 hover:border-blue-300 px-3 py-2 text-center transition"
+                className="card-drift drift-d3 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition"
               >
                 <span className="block text-[11px] font-bold text-sky-700">মতামত দিন</span>
                 <span className="block text-[10px] text-slate-600 mt-0.5">সরাসরি বার্তা</span>
@@ -766,13 +767,13 @@ export default function Home() {
 
           <div className="relative rise d3 flex justify-center">
             <div
-              className="absolute inset-2 rounded-full pointer-events-none"
+              className="absolute inset-2 rounded-full pointer-events-none glow-breathe"
               style={{
                 background:
                   "radial-gradient(circle at center, rgba(37, 99, 235, 0.22) 0%, rgba(14, 165, 233, 0.12) 48%, transparent 74%)",
               }}
             />
-            <div className="relative w-[250px] sm:w-[320px] md:w-[360px] pb-4">
+            <div className="relative w-[250px] sm:w-[320px] md:w-[360px] pb-4 float-slow">
               <div
                 aria-hidden="true"
                 className="absolute inset-x-3 top-3 bottom-6 rounded-[30px] -rotate-3 bg-gradient-to-br from-blue-100 via-sky-50 to-white border border-blue-200/90 shadow-sm"
@@ -784,12 +785,12 @@ export default function Home() {
                     alt="প্রার্থী"
                     className="w-full h-full object-cover"
                   />
-                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
+                  <div className="float-badge absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
                     জনগণের প্রার্থী
                   </div>
                 </div>
-                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-5 py-2 rounded-2xl font-extrabold text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
+                <div className="float-badge absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-5 py-2 rounded-2xl font-extrabold text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
                   মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
                 </div>
               </div>
@@ -951,38 +952,40 @@ export default function Home() {
           {plans.map((p, idx) => (
             <div
               key={idx}
-              className="glass-card rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group"
+              className={`glass-card rounded-2xl p-3.5 sm:p-5 relative overflow-hidden group reveal stagger-${
+                idx + 1
+              } card-drift drift-d${(idx % 4) + 1}`}
             >
               <div
                 className={`absolute -top-10 -right-10 w-28 h-28 bg-gradient-to-br ${p.glow} to-transparent rounded-full blur-2xl pointer-events-none`}
               />
 
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-black tracking-wider text-sky-700/90 bg-sky-400/10 border border-sky-400/20 px-2 py-0.5 rounded-lg">
+                <span className="text-[11px] font-black tracking-wider text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg">
                   {p.num}
                 </span>
               </div>
 
-              <div className="relative h-20 sm:h-24 rounded-xl bg-white/[0.03] border border-white/[0.06] overflow-hidden flex items-center justify-center mb-3">
+              <div className="relative h-20 sm:h-24 rounded-xl bg-blue-50/70 border border-blue-100 overflow-hidden flex items-center justify-center mb-3">
                 {idx === 0 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <rect x="0" y="52" width="160" height="38" fill="#0F172A" />
-                    <line x1="0" y1="52" x2="160" y2="52" stroke="#34D399" strokeWidth="1.5" opacity="0.5" />
+                    <rect x="0" y="52" width="160" height="38" fill="#1e3a8a" />
+                    <line x1="0" y1="52" x2="160" y2="52" stroke="#60a5fa" strokeWidth="1.5" opacity="0.7" />
                     <line x1="12" y1="72" x2="38" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
                     <line x1="58" y1="72" x2="84" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
                     <line x1="104" y1="72" x2="130" y2="72" stroke="#FBBF24" strokeWidth="3.5" strokeLinecap="round" strokeDasharray="10 10" className="anim-dash" />
                     <g className="anim-car" transform="translate(46,32)">
-                      <rect x="0" y="10" width="36" height="12" rx="5" fill="#10B981" />
-                      <rect x="6" y="3" width="18" height="9" rx="3" fill="#34D399" />
-                      <circle cx="9" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
-                      <circle cx="27" cy="23" r="3.5" fill="#020617" stroke="#FBBF24" strokeWidth="1" />
+                      <rect x="0" y="10" width="36" height="12" rx="5" fill="#2563eb" />
+                      <rect x="6" y="3" width="18" height="9" rx="3" fill="#60a5fa" />
+                      <circle cx="9" cy="23" r="3.5" fill="#0f172a" stroke="#FBBF24" strokeWidth="1" />
+                      <circle cx="27" cy="23" r="3.5" fill="#0f172a" stroke="#FBBF24" strokeWidth="1" />
                       <circle cx="36" cy="16" r="2" fill="#FEF08A" className="animate-pulse" />
                     </g>
                   </svg>
                 )}
                 {idx === 1 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150" fill="none" stroke="#34D399" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="anim-ecg" />
+                    <path d="M10 55 H55 L65 35 L75 68 L85 42 L95 55 H150" fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="anim-ecg" />
                     <g className="anim-heart" transform="translate(80,25)">
                       <path d="M0 6 C-6 -4 -20 -2 -20 10 C-20 20 0 30 0 30 C0 30 20 20 20 10 C20 -2 6 -4 0 6 Z" fill="#F43F5E" />
                       <rect x="-3" y="6" width="6" height="14" rx="1.5" fill="#fff" />
@@ -993,7 +996,7 @@ export default function Home() {
                 {idx === 2 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
                     <g className="anim-star" transform="translate(130,22)"><circle cx="0" cy="0" r="3" fill="#FBBF24" /></g>
-                    <g className="anim-star" style={{ animationDelay: "0.7s" }} transform="translate(28,20)"><circle cx="0" cy="0" r="2.5" fill="#34D399" /></g>
+                    <g className="anim-star" style={{ animationDelay: "0.7s" }} transform="translate(28,20)"><circle cx="0" cy="0" r="2.5" fill="#2563eb" /></g>
                     <g className="anim-book" transform="translate(80,48)">
                       <path d="M-42,-20 Q-20,-25 0,-15 L0,24 Q-20,14 -42,19 Z" fill="#F59E0B" />
                       <path d="M42,-20 Q20,-25 0,-15 L0,24 Q20,14 42,19 Z" fill="#FBBF24" />
@@ -1008,37 +1011,37 @@ export default function Home() {
                     <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.8" className="anim-ripple" />
                     <ellipse cx="80" cy="74" rx="26" ry="6" fill="none" stroke="#38BDF8" strokeWidth="1.2" className="anim-ripple" style={{ animationDelay: "1s" }} />
                     <g className="anim-drop" transform="translate(80,42)">
-                      <path d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z" fill="#38BDF8" />
+                      <path d="M0 -28 C14 -6 18 8 0 22 C-18 8 -14 -6 0 -28 Z" fill="#0284c7" />
                       <path d="M-4 -8 C-6 2 -2 8 2 11" stroke="#E0F2FE" strokeWidth="2.5" fill="none" strokeLinecap="round" />
                     </g>
                   </svg>
                 )}
                 {idx === 4 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <circle cx="80" cy="45" r="34" fill="none" stroke="#A855F7" strokeWidth="1.2" strokeDasharray="6 8" opacity="0.4" className="anim-radar" />
+                    <circle cx="80" cy="45" r="34" fill="none" stroke="#3b82f6" strokeWidth="1.2" strokeDasharray="6 8" opacity="0.45" className="anim-radar" />
                     <g className="anim-shield" transform="translate(80,45)">
-                      <path d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z" fill="#10B981" stroke="#6EE7B7" strokeWidth="1.8" />
+                      <path d="M0 -28 L26 -18 L26 6 C26 21 0 31 0 31 C0 31 -26 21 -26 6 L-26 -18 Z" fill="#2563eb" stroke="#93c5fd" strokeWidth="1.8" />
                       <path d="M-11 1 L-3 10 L13 -8" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
                     </g>
                   </svg>
                 )}
                 {idx === 5 && (
                   <svg viewBox="0 0 160 90" className="w-full h-full">
-                    <path d="M18 45 Q42 28 68 45" fill="none" stroke="#818CF8" strokeWidth="2" strokeDasharray="4 4" opacity="0.6" />
-                    <ellipse cx="98" cy="76" rx="16" ry="4" fill="#000" opacity="0.4" />
+                    <path d="M18 45 Q42 28 68 45" fill="none" stroke="#60a5fa" strokeWidth="2" strokeDasharray="4 4" opacity="0.7" />
+                    <ellipse cx="98" cy="76" rx="16" ry="4" fill="#94a3b8" opacity="0.4" />
                     <g className="anim-ball" transform="translate(98,44)">
-                      <circle cx="0" cy="0" r="21" fill="#6366F1" stroke="#A5B4FC" strokeWidth="1.5" />
-                      <polygon points="0,-9 9,-3 6,8 -6,8 -9,-3" fill="#0F172A" />
-                      <path d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3" stroke="#0F172A" strokeWidth="2" />
+                      <circle cx="0" cy="0" r="21" fill="#2563eb" stroke="#93c5fd" strokeWidth="1.5" />
+                      <polygon points="0,-9 9,-3 6,8 -6,8 -9,-3" fill="#eff6ff" />
+                      <path d="M0 -21 L0 -9 M20 -6 L9 -3 M13 17 L6 8 M-13 17 L-6 8 M-20 -6 L-9 -3" stroke="#eff6ff" strokeWidth="2" />
                     </g>
                   </svg>
                 )}
               </div>
 
-              <h3 className="font-bold text-sm sm:text-base text-white leading-snug">
+              <h3 className="font-bold text-sm sm:text-base text-slate-900 leading-snug">
                 {p.title}
               </h3>
-              <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-slate-600 mt-1.5 leading-relaxed">
                 {p.desc}
               </p>
             </div>
