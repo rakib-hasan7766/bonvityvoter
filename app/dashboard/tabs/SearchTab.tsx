@@ -21,6 +21,7 @@ export interface SearchTabProps {
   activeAreaName: string;
   votersCount: number;
   isUser: boolean;
+  isVolunteer: boolean;
   isManager: boolean;
   isAdmin: boolean;
   dailySearchLimit: number;
@@ -66,6 +67,7 @@ export function SearchTab({
   activeAreaName,
   votersCount,
   isUser,
+  isVolunteer,
   isManager,
   isAdmin,
   dailySearchLimit,
@@ -170,11 +172,14 @@ export function SearchTab({
             মোট {toBn(votersCount)} জন ভোটার
           </p>
         </div>
-        {isUser && (
+        {(isUser || isVolunteer) && (
           <div className="flex gap-1.5">
             <span className="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-md font-semibold">
-              সার্চ {toBn(Math.max(0, dailySearchLimit - todayCount))}/
-              {toBn(dailySearchLimit)}
+              {isVolunteer
+                ? "সার্চ আনলিমিটেড"
+                : `সার্চ ${toBn(Math.max(0, dailySearchLimit - todayCount))}/${toBn(
+                    dailySearchLimit
+                  )}`}
             </span>
             <span className="text-[11px] bg-amber-50 text-amber-700 border border-amber-200 px-2 py-1 rounded-md font-semibold">
               কার্ড {toBn(Math.max(0, dailyCardLimit - cardOpens))}/
