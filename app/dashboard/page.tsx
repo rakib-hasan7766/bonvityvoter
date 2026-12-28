@@ -1745,7 +1745,7 @@ export default function DashboardPage() {
     [uploadAreaId, uploadGender, profile?.id, loadVoters, loadUploads]
   );
 
-  async function importPdfPreview() {
+  async function importPdfPreview(overwriteExisting = false) {
     if (!pdfPreview || !uploadAreaId || pdfPreview.voters.length === 0) return;
     setUploading(true);
     try {
@@ -1762,39 +1762,59 @@ export default function DashboardPage() {
         .single();
       if (upErr) throw upErr;
 
-      const rows = pdfPreview.voters.map(({ unclear_fields: _u, ...rest }) => ({
-        ...rest,
-        area_id: uploadAreaId,
-        gender: uploadGender,
-        upload_id: upData.id,
-      }));
+      const dedupMap = new Map<string, any>();
+      for (const item of pdfPreview.voters) {
+        const { unclear_fields: _u, ...rest } = item;
+        if (!dedupMap.has(rest.voter_no)) {
+          dedupMap.set(rest.voter_no, {
+            ...rest,
+            area_id: uploadAreaId,
+            gender: uploadGender,
+            upload_id: upData.id,
+          });
+        }
+      }
+      const rows = Array.from(dedupMap.values());
 
-      let added = 0;
+      let affected = 0;
       for (let i = 0; i < rows.length; i += 100) {
         const { data: inserted, error } = await supabase
           .from("voters")
           .upsert(rows.slice(i, i + 100), {
             onConflict: "area_id,gender,voter_no",
-            ignoreDuplicates: true,
+            ignoreDuplicates: !overwriteExisting,
           })
           .select("id");
         if (error) throw error;
-        added += inserted?.length ?? 0;
+        affected += inserted?.length ?? 0;
       }
 
-      await supabase
-        .from("uploads")
-        .update({ row_count: added })
-        .eq("id", upData.id);
+      const existingCount = Math.max(0, rows.length - affected);
+      if (affected === 0 && !overwriteExisting) {
+        await supabase.from("uploads").delete().eq("id", upData.id);
+        setUploadMsg(
+          `ℹ️ সব ${toBn(rows.length)} জন ভোটার আগে থেকেই এই এলাকায় আছে! তথ্য আপডেট করতে চাইলে "আগে থাকা ভোটার আপডেট করুন" টিক দিয়ে সেভ করুন।`
+        );
+        showToast(`সব ${toBn(rows.length)} জন আগে থেকেই আছে`);
+      } else {
+        await supabase
+          .from("uploads")
+          .update({ row_count: affected })
+          .eq("id", upData.id);
 
-      setUploadMsg(
-        `✅ PDF থেকে ${toBn(added)} জন নতুন ভোটার ডাটাবেজে সেভ হয়েছে! (${toBn(
-          pdfPreview.unclearCount
-        )} জনের অস্পষ্ট তথ্য কার্ডে মার্ক করা আছে)`
-      );
-      setPdfPreview(null);
-      await Promise.all([loadVoters(true), loadUploads()]);
-      showToast(`PDF থেকে ${toBn(added)} জন ভোটার যোগ হয়েছে ✓`);
+        setUploadMsg(
+          overwriteExisting
+            ? `✅ PDF থেকে ${toBn(affected)} জন ভোটার আপডেট/সেভ হয়েছে! (${toBn(
+                pdfPreview.unclearCount
+              )} জনের অস্পষ্ট তথ্য কার্ডে মার্ক করা আছে)`
+            : `✅ নতুন ${toBn(affected)} জন যোগ হয়েছে, আগে থেকে ছিল ${toBn(
+                existingCount
+              )} জন (${toBn(pdfPreview.unclearCount)} জনের অস্পষ্ট তথ্য)`
+        );
+        setPdfPreview(null);
+        await Promise.all([loadVoters(true), loadUploads()]);
+        showToast(`PDF থেকে ${toBn(affected)} জন ভোটার সেভ হয়েছে ✓`);
+      }
     } catch (err: any) {
       showAlert(err?.message || "PDF ইমপোর্ট ব্যর্থ হয়েছে।", "error");
     } finally {
