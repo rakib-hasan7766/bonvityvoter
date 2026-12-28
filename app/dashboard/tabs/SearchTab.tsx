@@ -478,14 +478,54 @@ export function SearchTab({
                   </div>
                 </div>
 
-                <div>
-                  <p className="font-bold text-lg text-slate-900 leading-snug">
-                    {v.name}
-                  </p>
-                  <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5">
-                    {v.gender === "male" ? "পুরুষ" : "মহিলা"} •{" "}
-                    {v.ward_name ? `${v.ward_name} পাড়া` : "সাধারণ"}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div
+                    title={v.gender === "male" ? "পুরুষ" : "মহিলা"}
+                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border ${
+                      v.gender === "male"
+                        ? "bg-blue-50 border-blue-200 text-blue-600"
+                        : "bg-rose-50 border-rose-200 text-rose-600"
+                    }`}
+                  >
+                    {v.gender === "male" ? (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-7 h-7"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="10" cy="14" r="5" />
+                        <path d="M19 5l-5.4 5.4" />
+                        <path d="M15 5h4v4" />
+                      </svg>
+                    ) : (
+                      <svg
+                        viewBox="0 0 24 24"
+                        className="w-7 h-7"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.3"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="9" r="5" />
+                        <path d="M12 14v7" />
+                        <path d="M9 18h6" />
+                      </svg>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-bold text-lg text-slate-900 leading-snug truncate">
+                      {v.name}
+                    </p>
+                    <p className="text-xs sm:text-[13px] text-slate-500 mt-0.5">
+                      {v.gender === "male" ? "পুরুষ" : "মহিলা"} •{" "}
+                      {v.ward_name ? `${v.ward_name} পাড়া` : "সাধারণ"}
+                    </p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-xs sm:text-[13px] bg-slate-50 border border-slate-100 rounded-xl p-3 text-slate-700">

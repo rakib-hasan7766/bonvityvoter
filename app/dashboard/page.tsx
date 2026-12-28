@@ -718,6 +718,68 @@ export default function DashboardPage() {
     }
   }, []);
 
+  function handleDeleteActivityLog(logId: string) {
+    if (!isSuperAdmin) return;
+    showConfirm(
+      "এই কার্যকলাপ লগটি স্থায়ীভাবে মুছে ফেলতে চান?",
+      async () => {
+        const { data: deletedRows, error } = await supabase
+          .from("activity_log")
+          .delete()
+          .eq("id", logId)
+          .select("id");
+        if (error || !deletedRows || deletedRows.length === 0) {
+          const { data: rpcCnt, error: rpcErr } = await supabase.rpc(
+            "delete_activity_log",
+            { p_log_id: logId, p_delete_all: false }
+          );
+          if (rpcErr || !rpcCnt) {
+            showAlert(
+              "লগ মুছতে ব্যর্থ। Supabase SQL Editor-এ 013_super_admin_delete_activity_logs.sql রান করুন।",
+              "error"
+            );
+            return;
+          }
+        }
+        setActivityLogs((prev) => prev.filter((l) => l.id !== logId));
+        showToast("লগ মুছে ফেলা হয়েছে ✓");
+      },
+      "danger",
+      "লগ ডিলিট"
+    );
+  }
+
+  function handleDeleteAllActivityLogs() {
+    if (!isSuperAdmin) return;
+    showConfirm(
+      "সতর্কতা: সব কার্যকলাপ লগ স্থায়ীভাবে মুছে ফেলতে চান? এটি আর ফেরত আনা যাবে না।",
+      async () => {
+        const { data: deletedRows, error } = await supabase
+          .from("activity_log")
+          .delete()
+          .neq("id", "00000000-0000-0000-0000-000000000000")
+          .select("id");
+        if (error || !deletedRows || deletedRows.length === 0) {
+          const { error: rpcErr } = await supabase.rpc("delete_activity_log", {
+            p_log_id: null,
+            p_delete_all: true,
+          });
+          if (rpcErr) {
+            showAlert(
+              "সব লগ মুছতে ব্যর্থ। Supabase SQL Editor-এ 013_super_admin_delete_activity_logs.sql রান করুন।",
+              "error"
+            );
+            return;
+          }
+        }
+        setActivityLogs([]);
+        showToast("সব কার্যকলাপ লগ মুছে ফেলা হয়েছে ✓");
+      },
+      "danger",
+      "সব লগ মুছুন"
+    );
+  }
+
   useEffect(() => {
     let active = true;
     // Remove the voter list that earlier versions cached on this device.
@@ -2993,6 +3055,9 @@ export default function DashboardPage() {
             userMap={userMap}
             refreshing={refreshingLogs}
             onRefresh={refreshActivityLogs}
+            isSuperAdmin={isSuperAdmin}
+            onDeleteLog={handleDeleteActivityLog}
+            onDeleteAllLogs={handleDeleteAllActivityLogs}
           />
         )}
 

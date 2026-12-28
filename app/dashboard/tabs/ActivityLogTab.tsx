@@ -61,12 +61,18 @@ export function ActivityLogTab({
   userMap,
   refreshing,
   onRefresh,
+  isSuperAdmin = false,
+  onDeleteLog,
+  onDeleteAllLogs,
 }: {
   logs: ActivityLogRow[];
   allUsers: UserProfile[];
   userMap: Record<string, UserProfile>;
   refreshing: boolean;
   onRefresh: () => void;
+  isSuperAdmin?: boolean;
+  onDeleteLog?: (logId: string) => void;
+  onDeleteAllLogs?: () => void;
 }) {
   const [actorFilter, setActorFilter] = useState("all");
   const [actionFilter, setActionFilter] = useState("all");
@@ -89,18 +95,33 @@ export function ActivityLogTab({
             কার্যকলাপ লগ ({toBn(filteredLogs.length)})
           </h1>
           <p className="text-[11px] text-slate-500">
-            সব পরিবর্তন ডাটাবেস ট্রিগার থেকে স্বয়ংক্রিয়ভাবে সংরক্ষিত হয় — কেউ
-            বদল বা মুছতে পারবে না।
+            {isSuperAdmin
+              ? "সব পরিবর্তন স্বয়ংক্রিয়ভাবে সংরক্ষিত হয় — কেবল সুপার এডমিন লগ মুছতে পারবেন।"
+              : "সব পরিবর্তন ডাটাবেস ট্রিগার থেকে স্বয়ংক্রিয়ভাবে সংরক্ষিত হয় — কেউ বদল বা মুছতে পারবে না।"}
           </p>
         </div>
-        <button
-          type="button"
-          disabled={refreshing}
-          onClick={onRefresh}
-          className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
-        >
-          {refreshing ? "লোড হচ্ছে..." : "রিফ্রেশ"}
-        </button>
+        <div className="flex items-center gap-2">
+          {isSuperAdmin && onDeleteAllLogs && logs.length > 0 && (
+            <button
+              type="button"
+              onClick={onDeleteAllLogs}
+              className="inline-flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition"
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" />
+              </svg>
+              <span>সব লগ মুছুন</span>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={refreshing}
+            onClick={onRefresh}
+            className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          >
+            {refreshing ? "লোড হচ্ছে..." : "রিফ্রেশ"}
+          </button>
+        </div>
       </div>
 
       <div className="bg-white border border-blue-100 rounded-xl p-3 grid sm:grid-cols-3 gap-2 shadow-sm">
@@ -193,9 +214,23 @@ export function ActivityLogTab({
                     </p>
                   )}
                 </div>
-                <span className="text-[10px] text-slate-400 shrink-0">
-                  {formatDateTimeBn(row.created_at)}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] text-slate-400">
+                    {formatDateTimeBn(row.created_at)}
+                  </span>
+                  {isSuperAdmin && onDeleteLog && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteLog(row.id)}
+                      title="লগ ডিলিট করুন"
+                      className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 cursor-pointer transition"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
