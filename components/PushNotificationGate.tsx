@@ -10,16 +10,26 @@ import {
   triggerWebPush,
 } from "@/lib/push-client";
 
+const PUSH_SKIP_KEY = "bonbheti_push_prompt_skipped_v1";
+
 export function PushNotificationGate() {
   const [supported, setSupported] = useState(false);
   const [permission, setPermission] = useState<
     NotificationPermission | "unsupported"
   >("granted");
   const [subscribedOk, setSubscribedOk] = useState(true);
+  const [skipped, setSkipped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
   useEffect(() => {
+    try {
+      if (window.localStorage.getItem(PUSH_SKIP_KEY) === "1") {
+        setSkipped(true);
+        return;
+      }
+    } catch {}
+
     if (!isPushSupported()) return;
     setSupported(true);
     const perm = getPushPermission();
@@ -54,7 +64,14 @@ export function PushNotificationGate() {
     };
   }, []);
 
-  if (!supported || (permission === "granted" && subscribedOk)) return null;
+  if (skipped || !supported || (permission === "granted" && subscribedOk)) return null;
+
+  const handleSkip = () => {
+    try {
+      window.localStorage.setItem(PUSH_SKIP_KEY, "1");
+    } catch {}
+    setSkipped(true);
+  };
 
   const handleEnable = async () => {
     setBusy(true);
@@ -70,7 +87,16 @@ export function PushNotificationGate() {
 
   return (
     <div className="fixed inset-0 z-[120] bg-blue-950/25 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4 text-slate-900">
+      <div className="relative w-full max-w-md rounded-3xl bg-white border border-slate-200 p-6 shadow-2xl space-y-4 text-slate-900">
+        <button
+          type="button"
+          onClick={handleSkip}
+          aria-label="এড়িয়ে যান"
+          className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-bold cursor-pointer transition"
+        >
+          ✕
+        </button>
+
         <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 mx-auto">
           <svg viewBox="0 0 24 24" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -79,14 +105,14 @@ export function PushNotificationGate() {
         </div>
         <div className="text-center space-y-1.5">
           <span className="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900 border border-sky-200">
-            বাধ্যতামূলক অনুমতি
+            রিয়েল-টাইম নোটিফিকেশন
           </span>
           <h2 className="text-lg font-black text-slate-900">
             ফোনে রিয়েল-টাইম নোটিফিকেশন চালু করুন
           </h2>
           <p className="text-xs text-slate-600 leading-relaxed">
             জরুরি নোটিশ, অভিযোগ আপডেট, রিকোয়েস্ট ও স্বেচ্ছাসেবক দায়িত্ব ব্রাউজার বন্ধ
-            থাকলেও সরাসরি ফোনের নোটিফিকেশন বারে পেতে অনুমতি দেওয়া আবশ্যক।
+            থাকলেও সরাসরি ফোনের নোটিফিকেশন বারে পেতে অনুমতি দিতে পারেন।
           </p>
         </div>
 
@@ -125,6 +151,14 @@ export function PushNotificationGate() {
             <span>{busy ? "চালু হচ্ছে..." : "নোটিফিকেশন অনুমতি দিন"}</span>
           </button>
         )}
+
+        <button
+          type="button"
+          onClick={handleSkip}
+          className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer transition"
+        >
+          এড়িয়ে যান (Skip)
+        </button>
 
         {errorMsg && (
           <div className="text-xs text-sky-900 bg-sky-50 border border-sky-200 rounded-xl p-3 text-center space-y-2">
