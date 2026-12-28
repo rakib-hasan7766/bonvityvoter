@@ -10,7 +10,8 @@ import {
   PublicInfoData,
   parsePublicInfo,
 } from "@/lib/public-info";
-import AdminLoginModal from "@/components/AdminLoginModal";
+import AdminLoginModal, { SAVED_CREDENTIALS_KEY } from "@/components/AdminLoginModal";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -173,6 +174,8 @@ export default function Home() {
     { name: string; voting_center: string; serial_no: string }[] | null
   >(null);
 
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [volunteerModalOpen, setVolunteerModalOpen] = useState(false);
   const [volName, setVolName] = useState("");
   const [volPhone, setVolPhone] = useState("");
   const [volAreaId, setVolAreaId] = useState("");
@@ -180,6 +183,11 @@ export default function Home() {
   const [volMsg, setVolMsg] = useState("");
   const [volSending, setVolSending] = useState(false);
   const [volDone, setVolDone] = useState("");
+  const [volCredentials, setVolCredentials] = useState<{
+    email: string;
+    password: string;
+  } | null>(null);
+  const [volCredsCopied, setVolCredsCopied] = useState(false);
 
   useEffect(() => {
     try {
@@ -466,32 +474,36 @@ export default function Home() {
                 বনভেটি, খরনা ইউনিয়ন • ২০২৭
               </p>
             </div>
-            <div className="hidden sm:block ml-1">
-              <BrandMark />
-            </div>
           </a>
 
           <nav className="hidden md:flex items-center gap-1 text-[13px] font-medium">
-            <a href="#" className="nav-link active px-3 py-1.5 text-emerald-300">
+            <a href="#" className="nav-link active px-2.5 py-1.5 text-emerald-300">
               হোম
             </a>
             <a
-              href="#story"
-              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
+              href="#voter-lookup"
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/25 transition-all font-bold text-xs"
             >
-              আমার গল্প
+              ভোটকেন্দ্র ও ক্রমিক খুঁজুন
+            </a>
+            <button
+              type="button"
+              onClick={() => setTrackModalOpen(true)}
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-slate-100 transition-all font-semibold text-xs cursor-pointer"
+            >
+              🔍 অভিযোগ ট্র্যাক
+            </button>
+            <a
+              href="#story"
+              className="nav-link px-2.5 py-1.5 text-slate-300 hover:text-white"
+            >
+              গল্প
             </a>
             <a
               href="#plan"
-              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
+              className="nav-link px-2.5 py-1.5 text-slate-300 hover:text-white"
             >
               পরিকল্পনা
-            </a>
-            <a
-              href="#gallery"
-              className="nav-link px-3 py-1.5 text-slate-300 hover:text-white"
-            >
-              গ্যালারি
             </a>
 
             {showNoticeButton && (
@@ -499,7 +511,7 @@ export default function Home() {
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce ml-1.5 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/30 hover:bg-amber-400/30 transition-all font-bold cursor-pointer shrink-0"
+                className="notice-wiggle animate-bounce ml-1 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 shadow-lg shadow-amber-500/30 hover:bg-amber-400/30 transition-all font-bold cursor-pointer shrink-0"
               >
                 <span>🔔</span>
                 <span>নোটিশ</span>
@@ -509,60 +521,73 @@ export default function Home() {
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="ml-1.5 px-4 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
+                className="ml-1 px-3.5 py-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25 transition-all font-semibold"
               >
                 {isAdminLoggedIn ? "ড্যাশবোর্ড →" : "প্যানেল →"}
               </a>
             ) : (
               <button
                 onClick={() => setAuthModal("login")}
-                className="ml-1.5 px-4 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
+                className="ml-1 px-3.5 py-1.5 rounded-xl border border-white/15 bg-white/5 text-slate-200 hover:border-emerald-400 hover:text-emerald-300 transition-all font-semibold cursor-pointer"
               >
-                লগইন / রেজিস্টার
+                লগইন
               </button>
             )}
             <a
               href="#opinion"
-              className="ml-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-4 py-2 rounded-xl font-bold shadow-lg shadow-emerald-600/25 transition-all"
+              className="ml-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white px-3.5 py-1.5 rounded-xl font-bold shadow-lg shadow-emerald-600/25 transition-all"
             >
               মতামত দিন
             </a>
           </nav>
 
           <div className="flex items-center gap-1.5 md:hidden">
+            <a
+              href="#voter-lookup"
+              className="text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200"
+            >
+              ক্রমিক
+            </a>
+            <button
+              type="button"
+              onClick={() => setTrackModalOpen(true)}
+              className="text-[11px] font-bold px-2 py-1.5 rounded-lg bg-white/10 border border-white/15 text-slate-100 cursor-pointer"
+              title="অভিযোগ ট্র্যাক"
+            >
+              🔍 ট্র্যাক
+            </button>
             {showNoticeButton && (
               <button
                 type="button"
                 onClick={handleNoticeClick}
                 title="নতুন নোটিশ দেখুন"
-                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg border border-amber-400/70 bg-amber-400/20 text-amber-200 ring-2 ring-amber-400/30 cursor-pointer"
+                className="notice-wiggle animate-bounce inline-flex items-center gap-1 text-[11px] font-extrabold px-2 py-1.5 rounded-lg border border-amber-400/70 bg-amber-400/20 text-amber-200 cursor-pointer"
               >
                 <span>🔔</span>
-                <span>নোটিশ</span>
               </button>
             )}
             {isLoggedIn ? (
               <a
                 href="/dashboard"
-                className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white"
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600/90 text-white"
               >
                 ড্যাশবোর্ড
               </a>
             ) : (
               <button
                 onClick={() => setAuthModal("login")}
-                className="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
+                className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-600/90 text-white cursor-pointer"
               >
                 লগইন
               </button>
             )}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="w-9 h-9 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
+              className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center active:scale-95 transition-transform cursor-pointer"
               aria-label="Menu"
             >
               <svg
-                className="w-5 h-5"
+                className="w-4 h-4"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.2"
@@ -719,11 +744,11 @@ export default function Home() {
 
             <div className="rise d4 mt-5 grid grid-cols-3 gap-2 max-w-lg">
               <a
-                href="#voter-center"
+                href="#voter-lookup"
                 className="rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/15 px-3 py-2 text-center transition"
               >
-                <span className="block text-[11px] font-bold text-emerald-300">ভোট কেন্দ্র</span>
-                <span className="block text-[10px] text-slate-300 mt-0.5">কেন্দ্র খুঁজুন</span>
+                <span className="block text-[11px] font-bold text-emerald-300">লগইন ছাড়াই</span>
+                <span className="block text-[10px] text-slate-300 mt-0.5">কেন্দ্র ও ক্রমিক খুঁজুন</span>
               </a>
               <Link
                 href="/info#voting-guide"
@@ -1125,18 +1150,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ================= PUBLIC VOTER CENTER LOOKUP & VOLUNTEER ================= */}
-      <section id="voter-lookup" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid lg:grid-cols-2 gap-6 reveal">
-        <div className="glass-card rounded-3xl p-6 border border-emerald-400/20 space-y-4">
+      {/* ================= PUBLIC VOTER CENTER LOOKUP ================= */}
+      <section id="voter-lookup" className="max-w-3xl mx-auto px-4 sm:px-6 py-12 scroll-mt-20 reveal">
+        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-emerald-400/25 space-y-4">
           <div>
-            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+            <span className="text-emerald-300 font-bold text-xs tracking-widest uppercase">
               লগইন ছাড়াই
             </span>
             <h2 className="text-xl sm:text-2xl font-black mt-1">
               আপনার <span className="grad-text">ভোটকেন্দ্র ও ক্রমিক</span> খুঁজুন
             </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              নাম, পিতা বা মাতার নাম এবং জন্মসাল দিলে সর্বোচ্চ ৩টি ফলাফল দেখাবে।
+            <p className="text-xs text-slate-300 mt-1">
+              লগইন ছাড়াই নাম, পিতা বা মাতার নাম এবং জন্মসাল দিয়ে আপনার ভোটার ক্রমিক নম্বর ও ভোটকেন্দ্র বের করুন।
             </p>
           </div>
           <form
@@ -1208,7 +1233,7 @@ export default function Home() {
             </p>
           )}
           {vcMatches !== null && vcMatches.length === 0 && (
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-300">
               প্রদত্ত তথ্যের সাথে মিল রেখে কোনো ভোটার পাওয়া যায়নি।
             </p>
           )}
@@ -1223,7 +1248,7 @@ export default function Home() {
                     <p className="text-xs sm:text-sm font-bold text-white truncate">
                       {m.name}
                     </p>
-                    <p className="text-[11px] text-slate-300 truncate">
+                    <p className="text-[11px] text-slate-200 truncate">
                       ভোটকেন্দ্র: {m.voting_center}
                     </p>
                   </div>
@@ -1233,107 +1258,6 @@ export default function Home() {
                 </div>
               ))}
             </div>
-          )}
-        </div>
-
-        <div id="volunteer" className="glass-card rounded-3xl p-6 border border-white/10 space-y-4">
-          <div>
-            <span className="text-amber-400 font-bold text-xs tracking-widest uppercase">
-              টিমে যোগ দিন
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-1">
-              স্বেচ্ছাসেবক <span className="grad-text">আবেদন</span>
-            </h2>
-            <p className="text-xs text-slate-400 mt-1">
-              এলাকার কাজে অংশ নিতে আবেদন করুন — লগইন করে আবেদন করলে অনুমোদনের
-              সাথে সাথেই ড্যাশবোর্ড অ্যাক্সেস পাবেন।
-            </p>
-          </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!volName.trim() || !volPhone.trim()) return;
-              setVolSending(true);
-              setVolDone("");
-              try {
-                const { error } = await supabase.rpc(
-                  "submit_volunteer_application",
-                  {
-                    p_name: volName.trim(),
-                    p_phone: volPhone.trim(),
-                    p_area_id: volAreaId || null,
-                    p_ward_name: volWard.trim() || null,
-                    p_message: volMsg.trim() || null,
-                  }
-                );
-                if (error) throw error;
-                setVolName("");
-                setVolPhone("");
-                setVolWard("");
-                setVolMsg("");
-                setVolDone("ধন্যবাদ! আপনার স্বেচ্ছাসেবক আবেদন জমা হয়েছে।");
-              } catch (err: any) {
-                setVolDone(err?.message || "আবেদন পাঠানো যায়নি।");
-              } finally {
-                setVolSending(false);
-              }
-            }}
-            className="space-y-2.5"
-          >
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              <input
-                required
-                value={volName}
-                onChange={(e) => setVolName(e.target.value)}
-                placeholder="আপনার নাম"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              />
-              <input
-                required
-                value={volPhone}
-                onChange={(e) => setVolPhone(e.target.value)}
-                placeholder="মোবাইল নম্বর"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              <select
-                value={volAreaId}
-                onChange={(e) => setVolAreaId(e.target.value)}
-                className="w-full bg-[#071326] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              >
-                <option value="">এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
-                {publicAreas.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={volWard}
-                onChange={(e) => setVolWard(e.target.value)}
-                placeholder="পাড়া (ঐচ্ছিক)"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-              />
-            </div>
-            <input
-              value={volMsg}
-              onChange={(e) => setVolMsg(e.target.value)}
-              placeholder="কীভাবে সাহায্য করতে চান (ঐচ্ছিক)"
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
-            />
-            <button
-              type="submit"
-              disabled={volSending}
-              className="w-full bg-white/10 hover:bg-white/20 border border-white/15 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
-            >
-              {volSending ? "পাঠানো হচ্ছে..." : "আবেদন জমা দিন"}
-            </button>
-          </form>
-          {volDone && (
-            <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-2.5">
-              {volDone}
-            </p>
           )}
         </div>
       </section>
@@ -1465,8 +1389,8 @@ export default function Home() {
                 required
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
-                placeholder="যেমন: BV-7K3Q9"
-                className="bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm uppercase focus:outline-none focus:border-emerald-400"
+                placeholder="যেমন: করিম-42"
+                className="bg-slate-900/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
               />
               <input
                 value={lookupPhone}
@@ -1600,6 +1524,317 @@ export default function Home() {
         </div>
       )}
 
+      {/* ================= TRACK OPINION MODAL (TOPBAR) ================= */}
+      {trackModalOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setTrackModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-slate-900 border border-emerald-400/30 p-5 sm:p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
+                  অভিযোগ ট্র্যাক করুন
+                </p>
+                <h3 className="text-lg font-black text-white mt-0.5">
+                  আপনার অভিযোগের অবস্থা দেখুন
+                </h3>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  আপনার নাম ও ২ সংখ্যার ট্র্যাকিং কোড দিন (যেমন: করিম-42)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTrackModalOpen(false)}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!lookupCode.trim()) return;
+                setLookupLoading(true);
+                setLookupError("");
+                setLookupResult(null);
+                try {
+                  const { data, error } = await supabase.rpc(
+                    "lookup_opinion_status",
+                    {
+                      p_tracking_code: lookupCode.trim(),
+                      p_phone: lookupPhone.trim() || null,
+                    }
+                  );
+                  if (error) throw error;
+                  if (!data?.found) {
+                    setLookupError(
+                      data?.phone_required
+                        ? "সঠিক মোবাইল নম্বর দিন।"
+                        : "এই ট্র্যাকিং নম্বরে কোনো অভিযোগ পাওয়া যায়নি।"
+                    );
+                  } else {
+                    setLookupResult(data);
+                  }
+                } catch (err: any) {
+                  setLookupError(err?.message || "খোঁজা যায়নি, আবার চেষ্টা করুন।");
+                } finally {
+                  setLookupLoading(false);
+                }
+              }}
+              className="space-y-2.5"
+            >
+              <input
+                required
+                value={lookupCode}
+                onChange={(e) => setLookupCode(e.target.value)}
+                placeholder="ট্র্যাকিং কোড (যেমন: করিম-42)"
+                className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                value={lookupPhone}
+                onChange={(e) => setLookupPhone(e.target.value)}
+                placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
+                className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+              <button
+                type="submit"
+                disabled={lookupLoading}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
+              >
+                {lookupLoading ? "খুঁজছে..." : "অবস্থা দেখুন"}
+              </button>
+            </form>
+            {lookupError && (
+              <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl px-3.5 py-2.5">
+                {lookupError}
+              </p>
+            )}
+            {lookupResult && (
+              <div className="bg-white/5 border border-emerald-400/25 rounded-2xl p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-extrabold text-emerald-300 tracking-wider">
+                    {lookupResult.tracking_code}
+                  </span>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                    {lookupResult.status}
+                  </span>
+                </div>
+                {lookupResult.admin_reply ? (
+                  <p className="text-xs text-slate-100 bg-emerald-950/50 border border-emerald-400/20 rounded-xl p-3 whitespace-pre-line">
+                    {lookupResult.admin_reply}
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-300">এখনও কোনো উত্তর যুক্ত হয়নি।</p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ================= VOLUNTEER APPLICATION MODAL (FOOTER LINK) ================= */}
+      {volunteerModalOpen && (
+        <div
+          className="fixed inset-0 z-[110] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setVolunteerModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl bg-slate-900 border border-emerald-400/30 p-5 sm:p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-amber-400 font-bold text-[11px] tracking-widest uppercase">
+                  টিমে যোগ দিন
+                </span>
+                <h3 className="text-lg font-black text-white mt-0.5">
+                  স্বেচ্ছাসেবক আবেদন
+                </h3>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  আবেদন করলেই আপনার লগইন ইমেইল ও পাসওয়ার্ড স্বয়ংক্রিয়ভাবে তৈরি ও সেভ হবে।
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVolunteerModalOpen(false)}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {!volCredentials ? (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!volName.trim() || !volPhone.trim()) return;
+                  setVolSending(true);
+                  setVolDone("");
+                  try {
+                    const digits = volPhone.replace(/\D/g, "").slice(-6) || "1001";
+                    const rand2 = Math.floor(10 + Math.random() * 90);
+                    const genEmail = `vol.${digits}.${rand2}@bonvity.local`;
+                    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+                    const randChars =
+                      chars[Math.floor(Math.random() * chars.length)] +
+                      chars[Math.floor(Math.random() * chars.length)];
+                    const genPass = `BV@${Math.floor(1000 + Math.random() * 9000)}${randChars}`;
+
+                    let createdUserId: string | null = null;
+                    const { data: signUpData, error: signUpErr } =
+                      await supabase.auth.signUp({
+                        email: genEmail,
+                        password: genPass,
+                        options: { data: { name: volName.trim() } },
+                      });
+                    if (!signUpErr && signUpData?.user?.id) {
+                      createdUserId = signUpData.user.id;
+                    }
+
+                    const { error } = await supabase.rpc(
+                      "submit_volunteer_application",
+                      {
+                        p_name: volName.trim(),
+                        p_phone: volPhone.trim(),
+                        p_area_id: volAreaId || null,
+                        p_ward_name: volWard.trim() || null,
+                        p_message: volMsg.trim() || null,
+                        p_user_id: createdUserId,
+                        p_generated_email: genEmail,
+                      }
+                    );
+                    if (error) throw error;
+
+                    try {
+                      window.localStorage.setItem(
+                        SAVED_CREDENTIALS_KEY,
+                        JSON.stringify({ email: genEmail, password: genPass })
+                      );
+                    } catch {}
+
+                    setVolCredentials({ email: genEmail, password: genPass });
+                    setVolCredsCopied(false);
+                    setVolName("");
+                    setVolPhone("");
+                    setVolWard("");
+                    setVolMsg("");
+                    setVolDone(
+                      "ধন্যবাদ! আপনার স্বেচ্ছাসেবক আবেদন ও অ্যাকাউন্ট তৈরি হয়েছে।"
+                    );
+                  } catch (err: any) {
+                    setVolDone(err?.message || "আবেদন পাঠানো যায়নি।");
+                  } finally {
+                    setVolSending(false);
+                  }
+                }}
+                className="space-y-2.5"
+              >
+                <input
+                  required
+                  value={volName}
+                  onChange={(e) => setVolName(e.target.value)}
+                  placeholder="আপনার নাম"
+                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                />
+                <input
+                  required
+                  value={volPhone}
+                  onChange={(e) => setVolPhone(e.target.value)}
+                  placeholder="মোবাইল নম্বর"
+                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                />
+                <CustomSelect
+                  title="এলাকা নির্বাচন করুন"
+                  value={volAreaId}
+                  onChange={setVolAreaId}
+                  className="!bg-slate-950/80 !border-white/20 !text-white !py-2.5 !rounded-xl"
+                  options={[
+                    { value: "", label: "এলাকা নির্বাচন করুন (ঐচ্ছিক)" },
+                    ...publicAreas.map((a) => ({ value: a.id, label: a.name })),
+                  ]}
+                />
+                <input
+                  value={volWard}
+                  onChange={(e) => setVolWard(e.target.value)}
+                  placeholder="পাড়া (ঐচ্ছিক)"
+                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                />
+                <input
+                  value={volMsg}
+                  onChange={(e) => setVolMsg(e.target.value)}
+                  placeholder="কীভাবে সাহায্য করতে চান (ঐচ্ছিক)"
+                  className="w-full bg-slate-950/80 border border-white/20 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+                />
+                <button
+                  type="submit"
+                  disabled={volSending}
+                  className="w-full bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
+                >
+                  {volSending ? "তৈরি হচ্ছে..." : "আবেদন ও অ্যাকাউন্ট তৈরি করুন"}
+                </button>
+              </form>
+            ) : (
+              <div className="space-y-3">
+                <div className="bg-emerald-950/60 border border-emerald-400/35 rounded-2xl p-4 space-y-2">
+                  <p className="text-xs font-bold text-emerald-300">
+                    ✓ পাসওয়ার্ড অটো-সেভ করা হয়েছে!
+                  </p>
+                  <div className="text-xs space-y-1 text-slate-200">
+                    <p>
+                      <span className="text-slate-400">ইমেইল:</span>{" "}
+                      <strong className="text-white select-all">
+                        {volCredentials.email}
+                      </strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-400">পাসওয়ার্ড:</span>{" "}
+                      <strong className="text-amber-300 select-all">
+                        {volCredentials.password}
+                      </strong>
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(
+                          `Email: ${volCredentials.email}\nPassword: ${volCredentials.password}`
+                        );
+                        setVolCredsCopied(true);
+                      } catch {}
+                    }}
+                    className="py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold cursor-pointer"
+                  >
+                    {volCredsCopied ? "কপি হয়েছে ✓" : "তথ্য কপি করুন"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVolunteerModalOpen(false);
+                      setAuthModal("login");
+                    }}
+                    className="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                  >
+                    এখনই লগইন করুন →
+                  </button>
+                </div>
+              </div>
+            )}
+            {volDone && (
+              <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-2.5">
+                {volDone}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ================= SEPARATE LOGIN MODAL ================= */}
       <AdminLoginModal
         mode={authModal}
@@ -1661,6 +1896,11 @@ export default function Home() {
             <p className="text-white font-bold text-xs mb-3">দ্রুত লিংক</p>
             <ul className="space-y-1.5 text-xs">
               <li>
+                <a href="#voter-lookup" className="hover:text-emerald-400 transition-colors">
+                  ভোটকেন্দ্র ও ক্রমিক খুঁজুন
+                </a>
+              </li>
+              <li>
                 <a href="#story" className="hover:text-emerald-400 transition-colors">
                   আমার গল্প
                 </a>
@@ -1668,11 +1908,6 @@ export default function Home() {
               <li>
                 <a href="#plan" className="hover:text-emerald-400 transition-colors">
                   পরিকল্পনা
-                </a>
-              </li>
-              <li>
-                <a href="#gallery" className="hover:text-emerald-400 transition-colors">
-                  গ্যালারি
                 </a>
               </li>
             </ul>
@@ -1685,7 +1920,7 @@ export default function Home() {
             </ul>
           </div>
           <div>
-            <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট</p>
+            <p className="text-white font-bold text-xs mb-3">অ্যাকাউন্ট ও টিম</p>
             {isLoggedIn ? (
               <a
                 href="/dashboard"
@@ -1703,12 +1938,23 @@ export default function Home() {
                 </button>
                 <button
                   onClick={() => setAuthModal("register")}
-                  className="text-xs text-amber-400 font-bold hover:underline block cursor-pointer"
+                  className="text-xs text-amber-400 font-bold hover:underline block mb-1.5 cursor-pointer"
                 >
                   রেজিস্ট্রেশন করুন →
                 </button>
               </>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                setVolCredentials(null);
+                setVolDone("");
+                setVolunteerModalOpen(true);
+              }}
+              className="text-xs text-sky-300 font-bold hover:underline block cursor-pointer"
+            >
+              স্বেচ্ছাসেবক আবেদন →
+            </button>
           </div>
         </div>
         <div className="border-t border-white/5 mt-8 pt-5 text-center text-[11px] space-y-1">
