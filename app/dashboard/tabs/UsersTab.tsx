@@ -86,161 +86,161 @@ export function UsersTab({
 }) {
   return (
     <div className="space-y-4">
-      <h1 className="text-base font-bold text-slate-900">
-        {canManageUsers ? "ইউজার ও এলাকা" : `এলাকা — ${activeAreaName}`}
-      </h1>
-      {canManageAreas && (
-        <form
-          onSubmit={onAddArea}
-          className="bg-white border rounded-xl p-3 flex gap-2"
-        >
-          <input
-            value={newAreaName}
-            onChange={(e) => setNewAreaName(e.target.value)}
-            placeholder="নতুন এলাকার নাম..."
-            className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text"
-          />
-          <button
-            type="submit"
-            disabled={addingArea}
-            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
-          >
-            + যোগ করুন
-          </button>
-        </form>
-      )}
-      <div className="bg-white border rounded-xl p-3 space-y-1.5">
-        <p className="text-[11px] font-bold text-slate-500 mb-1">
-          {canManageAreas
-            ? "এলাকার তালিকা (Drag & Drop করে সাজান)"
-            : "এলাকার তালিকা"}
-        </p>
-        {areas.map((a, idx) => (
-          <div
-            key={a.id}
-            draggable={canManageAreas}
-            onDragStart={() => canManageAreas && setDraggedAreaId(a.id)}
-            onDragOver={(e) => canManageAreas && e.preventDefault()}
-            onDrop={() => {
-              if (!canManageAreas || !draggedAreaId || draggedAreaId === a.id)
-                return;
-              const fromIdx = areas.findIndex((x) => x.id === draggedAreaId);
-              moveAreaByIndex(fromIdx, idx);
-              setDraggedAreaId(null);
-            }}
-            onDragEnd={() => setDraggedAreaId(null)}
-            className={`flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2 transition ${
-              draggedAreaId === a.id
-                ? "opacity-60 border-blue-500 bg-blue-50"
-                : "border-blue-100"
-            }`}
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {canManageAreas && (
-                <span
-                  className="text-slate-400 cursor-grab active:cursor-grabbing text-sm"
-                  title="Drag & Drop"
-                >
-                  ⋮⋮
-                </span>
-              )}
-              <span className="text-xs font-semibold truncate">{a.name}</span>
-            </div>
-            {canManageAreas && (
-              <div className="flex gap-1 shrink-0">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => moveAreaByIndex(idx, idx - 1)}
-                  className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer"
-                >
-                  ▲
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === areas.length - 1}
-                  onClick={() => moveAreaByIndex(idx, idx + 1)}
-                  className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer"
-                >
-                  ▼
-                </button>
-                <button
-                  onClick={() => onRenameArea(a)}
-                  className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded cursor-pointer"
-                >
-                  এডিট
-                </button>
-                <button
-                  onClick={() => onDeleteArea(a)}
-                  className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded cursor-pointer"
-                >
-                  ডিলিট
-                </button>
+      <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className={`${canManageUsers ? "lg:col-span-4 lg:sticky lg:top-28" : "lg:col-span-12"} space-y-3`}>
+          {canManageAreas && (
+            <form
+              onSubmit={onAddArea}
+              className="bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs flex gap-2"
+            >
+              <input
+                value={newAreaName}
+                onChange={(e) => setNewAreaName(e.target.value)}
+                placeholder="নতুন এলাকার নাম..."
+                className="flex-1 min-w-0 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 text-sm select-text focus:outline-none focus:border-blue-500"
+              />
+              <button
+                type="submit"
+                disabled={addingArea}
+                className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition"
+              >
+                + যোগ
+              </button>
+            </form>
+          )}
+          <div className="bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-1.5">
+            <p className="text-[11px] font-bold text-slate-500 mb-1.5">
+              {canManageAreas
+                ? "এলাকার তালিকা (Drag & Drop করে সাজান)"
+                : `এলাকা — ${activeAreaName}`}
+            </p>
+            {areas.map((a, idx) => (
+              <div
+                key={a.id}
+                draggable={canManageAreas}
+                onDragStart={() => canManageAreas && setDraggedAreaId(a.id)}
+                onDragOver={(e) => canManageAreas && e.preventDefault()}
+                onDrop={() => {
+                  if (!canManageAreas || !draggedAreaId || draggedAreaId === a.id)
+                    return;
+                  const fromIdx = areas.findIndex((x) => x.id === draggedAreaId);
+                  moveAreaByIndex(fromIdx, idx);
+                  setDraggedAreaId(null);
+                }}
+                onDragEnd={() => setDraggedAreaId(null)}
+                className={`flex items-center justify-between bg-slate-50 border rounded-xl px-3 py-2 transition ${
+                  draggedAreaId === a.id
+                    ? "opacity-60 border-blue-500 bg-blue-50"
+                    : "border-blue-100"
+                }`}
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  {canManageAreas && (
+                    <span
+                      className="text-slate-400 cursor-grab active:cursor-grabbing text-sm"
+                      title="Drag & Drop"
+                    >
+                      ⋮⋮
+                    </span>
+                  )}
+                  <span className="text-xs font-semibold truncate">{a.name}</span>
+                </div>
+                {canManageAreas && (
+                  <div className="flex gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveAreaByIndex(idx, idx - 1)}
+                      className="text-[10px] bg-white border border-blue-100 px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer"
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === areas.length - 1}
+                      onClick={() => moveAreaByIndex(idx, idx + 1)}
+                      className="text-[10px] bg-white border border-blue-100 px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer"
+                    >
+                      ▼
+                    </button>
+                    <button
+                      onClick={() => onRenameArea(a)}
+                      className="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-2 py-1 rounded cursor-pointer"
+                    >
+                      এডিট
+                    </button>
+                    <button
+                      onClick={() => onDeleteArea(a)}
+                      className="text-[10px] bg-rose-50 text-rose-600 border border-rose-200 px-2 py-1 rounded cursor-pointer"
+                    >
+                      ডিলিট
+                    </button>
+                  </div>
+                )}
               </div>
-            )}
+            ))}
           </div>
-        ))}
-      </div>
+        </div>
 
-      {canManageUsers && (
-        <>
-          <div className="bg-white border border-blue-100 rounded-xl p-3 space-y-2.5 shadow-sm">
-            <div className="flex items-center justify-between gap-2 flex-wrap">
-              <p className="text-xs font-bold text-slate-800">
-                ইউজার তালিকা ({toBn(filteredUsers.length)}/
-                {toBn(allUsers.length)})
-              </p>
-              {userSearch && (
-                <button
-                  type="button"
-                  onClick={() => setUserSearch("")}
-                  className="text-[11px] text-blue-700 font-semibold cursor-pointer"
-                >
-                  ক্লিয়ার
-                </button>
-              )}
-            </div>
-            <div className="grid sm:grid-cols-3 gap-2">
-              <div className="sm:col-span-2 relative">
-                <input
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="নাম বা ইমেইল দিয়ে ইউজার খুঁজুন..."
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 text-xs select-text focus:outline-none focus:border-blue-600"
-                />
+        {canManageUsers && (
+          <div className="lg:col-span-8 space-y-3">
+            <div className="bg-white border border-blue-100 rounded-2xl p-3.5 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <p className="text-xs font-bold text-slate-800">
+                  ইউজার তালিকা ({toBn(filteredUsers.length)}/
+                  {toBn(allUsers.length)})
+                </p>
                 {userSearch && (
                   <button
                     type="button"
                     onClick={() => setUserSearch("")}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs cursor-pointer"
+                    className="text-[11px] text-blue-700 font-semibold cursor-pointer"
                   >
-                    ✕
+                    ক্লিয়ার
                   </button>
                 )}
               </div>
-              <CustomSelect
-                title="রোল ফিল্টার"
-                value={userRoleFilter}
-                onChange={(v) => setUserRoleFilter(v as any)}
-                options={[
-                  { value: "all", label: "সব রোল" },
-                  { value: "user", label: "ইউজার" },
-                  { value: "volunteer", label: "স্বেচ্ছাসেবক" },
-                  { value: "manager", label: "ম্যানেজার" },
-                  { value: "admin", label: "অ্যাডমিন" },
-                  { value: "super_admin", label: "সুপার অ্যাডমিন" },
-                ]}
-              />
+              <div className="grid sm:grid-cols-3 gap-2">
+                <div className="sm:col-span-2 relative">
+                  <input
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="নাম বা ইমেইল দিয়ে ইউজার খুঁজুন..."
+                    className="w-full bg-slate-50 border border-blue-100 rounded-xl pl-3 pr-8 py-2 text-xs select-text focus:outline-none focus:border-blue-600"
+                  />
+                  {userSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setUserSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  )}
+                </div>
+                <CustomSelect
+                  title="রোল ফিল্টার"
+                  value={userRoleFilter}
+                  onChange={(v) => setUserRoleFilter(v as any)}
+                  options={[
+                    { value: "all", label: "সব রোল" },
+                    { value: "user", label: "ইউজার" },
+                    { value: "volunteer", label: "স্বেচ্ছাসেবক" },
+                    { value: "manager", label: "ম্যানেজার" },
+                    { value: "admin", label: "অ্যাডমিন" },
+                    { value: "super_admin", label: "সুপার অ্যাডমিন" },
+                  ]}
+                />
+              </div>
             </div>
-          </div>
 
-          {filteredUsers.length === 0 ? (
-            <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
-              এই নামে বা ইমেইলে কোনো ইউজার পাওয়া যায়নি।
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredUsers.map((u) => {
+            {filteredUsers.length === 0 ? (
+              <div className="bg-white border border-blue-100 rounded-2xl p-6 text-center text-xs text-slate-500">
+                এই নামে বা ইমেইলে কোনো ইউজার পাওয়া যায়নি।
+              </div>
+            ) : (
+              <div className="grid sm:grid-cols-2 gap-3">
+                {filteredUsers.map((u) => {
                 const act = userActivities[u.id];
                 const canSuspend =
                   u.id !== currentUserId &&
@@ -417,8 +417,9 @@ export function UsersTab({
               })}
             </div>
           )}
-        </>
+          </div>
       )}
+      </div>
     </div>
   );
 }

@@ -132,47 +132,64 @@ export function DashboardSidebar({
   onSelectTab: (tab: DashboardTabKey) => void;
   activeAreaName: string;
 }) {
+  const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "my_info", "my_opinions", "stats"];
+  const serviceKeys: DashboardTabKey[] = ["opinions", "requests", "volunteers", "notice", "public_info"];
+  const systemKeys: DashboardTabKey[] = ["upload", "print", "users", "settings", "recycle", "activity_log"];
+
+  const groups: { title: string; items: NavTabItem[] }[] = [
+    { title: "মূল কার্যক্রম", items: visibleTabs.filter((t) => coreKeys.includes(t.k)) },
+    { title: "টিম ও নাগরিক সেবা", items: visibleTabs.filter((t) => serviceKeys.includes(t.k)) },
+    { title: "সিস্টেম ও ডেটা", items: visibleTabs.filter((t) => systemKeys.includes(t.k)) },
+  ].filter((g) => g.items.length > 0);
+
   return (
-    <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-[6.75rem] max-h-[calc(100vh-7.5rem)] bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
-      <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
-        <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+    <aside className="hidden lg:flex flex-col w-64 shrink-0 sticky top-[7rem] max-h-[calc(100vh-8rem)] bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
+      <div className="px-4 py-3 border-b border-blue-100 bg-blue-50/50">
+        <p className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
           মেনু ও নেভিগেশন
         </p>
-        <p className="text-xs font-semibold text-blue-800 mt-0.5 truncate">
+        <p className="text-xs font-semibold text-slate-700 mt-0.5 truncate">
           এলাকা: {activeAreaName}
         </p>
       </div>
-      <nav className="flex-1 overflow-y-auto p-2 space-y-1">
-        {visibleTabs.map((t) => {
-          const isActive = activeTab === t.k;
-          return (
-            <button
-              key={t.k}
-              type="button"
-              onClick={() => onSelectTab(t.k)}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
-                isActive
-                  ? "bg-blue-50 text-blue-800 border border-blue-200 shadow-xs"
-                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent"
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <TabIcon
-                  tab={t.k}
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? "text-blue-700" : "text-slate-400"
+      <nav className="flex-1 overflow-y-auto p-2.5 space-y-3">
+        {groups.map((group) => (
+          <div key={group.title} className="space-y-1">
+            <p className="px-2.5 pt-1 text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+              {group.title}
+            </p>
+            {group.items.map((t) => {
+              const isActive = activeTab === t.k;
+              return (
+                <button
+                  key={t.k}
+                  type="button"
+                  onClick={() => onSelectTab(t.k)}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
+                    isActive
+                      ? "bg-blue-50 text-blue-800 border border-blue-200 shadow-xs"
+                      : "text-slate-600 hover:bg-blue-50/50 hover:text-slate-900 border border-transparent"
                   }`}
-                />
-                <span className="truncate">{t.label}</span>
-              </span>
-              {t.badge > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none shrink-0">
-                  {t.k === "settings" ? "ON" : toBn(t.badge)}
-                </span>
-              )}
-            </button>
-          );
-        })}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <TabIcon
+                      tab={t.k}
+                      className={`w-4 h-4 shrink-0 ${
+                        isActive ? "text-blue-700" : "text-slate-400"
+                      }`}
+                    />
+                    <span className="truncate">{t.label}</span>
+                  </span>
+                  {t.badge > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none shrink-0">
+                      {t.k === "settings" ? "ON" : toBn(t.badge)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </nav>
     </aside>
   );
@@ -198,7 +215,7 @@ export function MobileBottomNav({
     <>
       {drawerOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/60 flex items-end"
+          className="lg:hidden fixed inset-0 z-50 bg-blue-950/30 backdrop-blur-xs flex items-end"
           onClick={() => setDrawerOpen(false)}
         >
           <div

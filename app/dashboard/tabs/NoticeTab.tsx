@@ -39,44 +39,53 @@ export function NoticeTab({
   onSaveImages: (e: React.FormEvent) => void;
 }) {
   return (
-    <div className="grid lg:grid-cols-2 gap-4">
+    <div className="grid lg:grid-cols-2 gap-5 items-start">
       <form
         onSubmit={onSaveNotice}
-        className="bg-white border rounded-xl p-4 space-y-3"
+        className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3"
       >
-        <label className="flex items-center justify-between bg-slate-50 border rounded-xl px-3 py-2.5">
-          <span className="text-xs font-bold">নোটিশ চালু রাখুন</span>
+        <div className="pb-2 border-b border-blue-50">
+          <h2 className="text-sm font-extrabold text-slate-900">জরুরি নোটিশ সেটিংস</h2>
+          <p className="text-[11px] text-slate-500">ওয়েবসাইটের শীর্ষে নোটিশ চালু বা বন্ধ করুন</p>
+        </div>
+        <label className="flex items-center justify-between bg-slate-50 border border-blue-100 rounded-xl px-3.5 py-2.5 cursor-pointer">
+          <span className="text-xs font-bold text-slate-800">নোটিশ চালু রাখুন</span>
           <input
             type="checkbox"
             checked={noticeEnabled}
             onChange={(e) => setNoticeEnabled(e.target.checked)}
+            className="w-4 h-4 accent-blue-600"
           />
         </label>
         <input
           value={noticeTitle}
           onChange={(e) => setNoticeTitle(e.target.value)}
           placeholder="নোটিশের শিরোনাম"
-          className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text"
+          className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3.5 py-2.5 text-sm select-text focus:outline-none focus:border-blue-500"
         />
         <textarea
           rows={4}
           value={noticeBody}
           onChange={(e) => setNoticeBody(e.target.value)}
           placeholder="বিস্তারিত..."
-          className="w-full bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text"
+          className="w-full bg-slate-50 border border-blue-100 rounded-xl px-3.5 py-2.5 text-sm select-text focus:outline-none focus:border-blue-500"
         />
         <button
           type="submit"
           disabled={savingNotice}
-          className="w-full bg-blue-600 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer"
+          className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2.5 rounded-xl text-xs font-bold cursor-pointer transition"
         >
           {savingNotice ? "সেভ হচ্ছে..." : "নোটিশ সেভ করুন"}
         </button>
       </form>
       <form
         onSubmit={onSaveImages}
-        className="bg-white border rounded-xl p-4 space-y-3"
+        className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-3"
       >
+        <div className="pb-2 border-b border-blue-50">
+          <h2 className="text-sm font-extrabold text-slate-900">ওয়েবসাইট ছবি ও গ্যালারি</h2>
+          <p className="text-[11px] text-slate-500">হিরো, প্রার্থী ও গ্যালারির ছবির লিংক দিন</p>
+        </div>
         <input
           value={heroImageUrl}
           onChange={(e) => setHeroImageUrl(e.target.value)}
