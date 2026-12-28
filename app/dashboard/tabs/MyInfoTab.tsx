@@ -81,7 +81,7 @@ export function MyInfoTab({
 
       <form
         onSubmit={handleSearch}
-        className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3"
+        className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3"
       >
         <div className="grid sm:grid-cols-3 gap-2.5">
           <input
@@ -109,7 +109,7 @@ export function MyInfoTab({
         <button
           type="submit"
           disabled={searching}
-          className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg text-xs font-bold cursor-pointer"
+          className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg text-xs font-bold cursor-pointer"
         >
           {searching ? "খুঁজছে..." : "তথ্য খুঁজুন"}
         </button>
@@ -122,7 +122,7 @@ export function MyInfoTab({
       )}
 
       {matches !== null && matches.length === 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+        <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
           প্রদত্ত তথ্যের সাথে মিল রেখে কোনো ভোটার পাওয়া যায়নি।
         </div>
       )}
@@ -132,14 +132,14 @@ export function MyInfoTab({
           {matches.map((m) => (
             <div
               key={m.id}
-              className="bg-white border border-emerald-200 rounded-xl p-3.5 shadow-sm space-y-2.5"
+              className="bg-white border border-blue-200 rounded-xl p-3.5 shadow-sm space-y-2.5"
             >
               <div>
                 <p className="text-sm font-bold text-slate-900">{m.name}</p>
                 <p className="text-xs text-slate-600 mt-1">
                   <strong>ভোটকেন্দ্র:</strong> {m.voting_center}
                 </p>
-                <p className="text-xs text-emerald-700 font-bold mt-0.5">
+                <p className="text-xs text-blue-700 font-bold mt-0.5">
                   ক্রমিক: #{toBn(m.serial_no)}
                 </p>
               </div>
@@ -150,7 +150,7 @@ export function MyInfoTab({
                   setCorrValue("");
                   setCorrReason("");
                 }}
-                className="w-full py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer"
+                className="w-full py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-sky-100 text-amber-900 text-xs font-bold cursor-pointer"
               >
                 ভুল আছে? জানান
               </button>
@@ -193,7 +193,7 @@ export function MyInfoTab({
                         setCorrReason("");
                       }
                     }}
-                    className="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
+                    className="w-full bg-blue-700 hover:bg-slate-800 disabled:opacity-40 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
                   >
                     {submitting ? "পাঠানো হচ্ছে..." : "অনুরোধ পাঠান"}
                   </button>

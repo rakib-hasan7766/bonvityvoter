@@ -168,14 +168,14 @@ export default function AdminLoginModal({
 
   return (
     <div
-      className="fixed inset-0 z-[999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4"
+      className="fixed inset-0 z-[999] bg-blue-950/30 backdrop-blur-md flex items-center justify-center p-4"
       onClick={handleClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-3xl bg-[#F8FAF9] text-slate-900 border-2 border-emerald-700/20 shadow-[0_28px_80px_rgba(0,0,0,0.55)] overflow-hidden"
+        className="w-full max-w-md rounded-3xl bg-white text-slate-900 border-2 border-blue-700/20 shadow-[0_28px_80px_rgba(0,0,0,0.55)] overflow-hidden"
       >
-        <div className="bg-gradient-to-r from-emerald-800 via-emerald-700 to-teal-700 px-6 py-5 text-white relative">
+        <div className="bg-gradient-to-r from-blue-800 via-blue-700 to-sky-600 px-6 py-5 text-white relative">
           <button
             type="button"
             onClick={handleClose}
@@ -185,20 +185,20 @@ export default function AdminLoginModal({
             ✕
           </button>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-300 text-slate-950 text-[10px] font-black uppercase tracking-wider">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sky-100 text-slate-900 text-[10px] font-black uppercase tracking-wider">
             <span>🛡️</span>
             <span>Portal Gate</span>
           </div>
           <h3 className="text-xl font-black mt-2 tracking-tight">
             {tab === "login" ? "পোর্টাল লগইন" : "নতুন রেজিস্ট্রেশন"}
           </h3>
-          <p className="text-xs text-emerald-100/90 mt-0.5">
+          <p className="text-xs text-blue-100/90 mt-0.5">
             বনভেটি • খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
           </p>
         </div>
 
         <div className="p-6 space-y-4">
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-emerald-950/10 border border-emerald-900/10">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-blue-950/10 border border-blue-900/10">
             <button
               type="button"
               onClick={() => {
@@ -207,7 +207,7 @@ export default function AdminLoginModal({
               }}
               className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 tab === "login"
-                  ? "bg-emerald-700 text-white shadow-sm"
+                  ? "bg-blue-700 text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -221,7 +221,7 @@ export default function AdminLoginModal({
               }}
               className={`py-2 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 tab === "register"
-                  ? "bg-amber-400 text-slate-950 shadow-sm"
+                  ? "bg-sky-500 text-slate-900 shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -239,14 +239,14 @@ export default function AdminLoginModal({
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
                   placeholder="যেমন: মো. রাকিব হাসান"
                 />
               </div>
             )}
 
             {tab === "login" && autoLoaded && (
-              <div className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 flex items-center justify-between">
+              <div className="text-[11px] font-bold text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-1.5 flex items-center justify-between">
                 <span>✓ সেভ করা লগইন তথ্য অটো-ফিল হয়েছে</span>
                 <button
                   type="button"
@@ -272,7 +272,7 @@ export default function AdminLoginModal({
                 autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
                 placeholder="name@domain.com"
               />
             </div>
@@ -288,13 +288,13 @@ export default function AdminLoginModal({
                   autoComplete={tab === "login" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-white border border-slate-300 rounded-xl pl-3.5 pr-16 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
                   placeholder="••••••••"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-emerald-700 hover:text-emerald-900 px-2 py-1 cursor-pointer"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-blue-700 hover:text-blue-900 px-2 py-1 cursor-pointer"
                 >
                   {showPassword ? "লুকান" : "দেখুন"}
                 </button>
@@ -307,7 +307,7 @@ export default function AdminLoginModal({
                   type="checkbox"
                   checked={rememberSession}
                   onChange={(e) => setRememberSession(e.target.checked)}
-                  className="rounded border-slate-300 accent-emerald-700"
+                  className="rounded border-slate-300 accent-blue-700"
                 />
                 <span>লগইন মনে রাখুন</span>
               </label>
@@ -317,8 +317,8 @@ export default function AdminLoginModal({
               <div
                 className={`text-xs rounded-xl px-3.5 py-2.5 border font-semibold ${
                   msg.startsWith("✅")
-                    ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                    : "bg-amber-50 border-amber-400 text-amber-900"
+                    ? "bg-blue-50 border-blue-300 text-blue-800"
+                    : "bg-amber-50 border-sky-500 text-amber-900"
                 }`}
               >
                 {msg}
@@ -328,7 +328,7 @@ export default function AdminLoginModal({
             <button
               disabled={loading}
               type="submit"
-              className="w-full bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl text-sm shadow-md transition cursor-pointer"
+              className="w-full bg-blue-700 hover:bg-blue-800 disabled:opacity-60 text-white font-extrabold py-3 rounded-xl text-sm shadow-md transition cursor-pointer"
             >
               {loading
                 ? "যাচাই করা হচ্ছে..."

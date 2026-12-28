@@ -59,7 +59,7 @@ export function RequestsTab({
             return (
               <div
                 key={req.id}
-                className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm space-y-2"
+                className="bg-white border border-blue-100 rounded-xl p-3 shadow-sm space-y-2"
               >
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0">
@@ -97,7 +97,7 @@ export function RequestsTab({
                         <p className="text-slate-500">
                           <strong>আগের তথ্য:</strong> {currentVal}
                         </p>
-                        <p className="text-emerald-800 font-bold">
+                        <p className="text-blue-800 font-bold">
                           <strong>নতুন সঠিক তথ্য:</strong>{" "}
                           {req.correction_value}
                         </p>
@@ -122,7 +122,7 @@ export function RequestsTab({
                   <div className="flex gap-2">
                     <button
                       onClick={() => onHandleRequest(req, true)}
-                      className="flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold cursor-pointer"
+                      className="flex-1 bg-blue-600 text-white py-2 rounded-lg text-xs font-semibold cursor-pointer"
                     >
                       অনুমোদন
                     </button>

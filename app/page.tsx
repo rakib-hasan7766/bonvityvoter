@@ -766,22 +766,30 @@ export default function Home() {
 
           <div className="relative rise d3 flex justify-center">
             <div
-              className="absolute inset-4 rounded-full pointer-events-none"
+              className="absolute inset-2 rounded-full pointer-events-none"
               style={{
                 background:
-                  "radial-gradient(circle at center, rgba(16, 185, 129, 0.34) 0%, rgba(251, 191, 36, 0.14) 50%, transparent 75%)",
+                  "radial-gradient(circle at center, rgba(37, 99, 235, 0.22) 0%, rgba(14, 165, 233, 0.12) 48%, transparent 74%)",
               }}
             />
-            <div className="relative w-[240px] sm:w-[310px] md:w-[350px]">
-              <div className="relative glass-card rounded-3xl p-2.5">
-                <div className="aspect-[4/5] rounded-2xl overflow-hidden">
+            <div className="relative w-[250px] sm:w-[320px] md:w-[360px] pb-4">
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-3 top-3 bottom-6 rounded-[30px] -rotate-3 bg-gradient-to-br from-blue-100 via-sky-50 to-white border border-blue-200/90 shadow-sm"
+              />
+              <div className="relative bg-white rounded-[30px] p-3 border border-blue-200 shadow-[0_22px_50px_-16px_rgba(37,99,235,0.24)] ring-4 ring-blue-50/90 transition-transform duration-300 hover:-translate-y-1">
+                <div className="relative aspect-[4/5] rounded-[22px] overflow-hidden bg-blue-50 border border-blue-100">
                   <img
                     src={c.hero_image}
                     alt="প্রার্থী"
                     className="w-full h-full object-cover"
                   />
+                  <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
+                    <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
+                    জনগণের প্রার্থী
+                  </div>
                 </div>
-                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-sky-400 to-sky-500 text-slate-950 px-4 py-1.5 rounded-xl font-extrabold text-xs shadow-xl whitespace-nowrap">
+                <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-5 py-2 rounded-2xl font-extrabold text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
                   মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
                 </div>
               </div>

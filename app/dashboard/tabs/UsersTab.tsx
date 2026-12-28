@@ -103,7 +103,7 @@ export function UsersTab({
           <button
             type="submit"
             disabled={addingArea}
-            className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+            className="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
           >
             + যোগ করুন
           </button>
@@ -131,8 +131,8 @@ export function UsersTab({
             onDragEnd={() => setDraggedAreaId(null)}
             className={`flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2 transition ${
               draggedAreaId === a.id
-                ? "opacity-60 border-emerald-500 bg-emerald-50"
-                : "border-slate-200"
+                ? "opacity-60 border-blue-500 bg-blue-50"
+                : "border-blue-100"
             }`}
           >
             <div className="flex items-center gap-2 min-w-0">
@@ -184,7 +184,7 @@ export function UsersTab({
 
       {canManageUsers && (
         <>
-          <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-sm">
+          <div className="bg-white border border-blue-100 rounded-xl p-3 space-y-2.5 shadow-sm">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <p className="text-xs font-bold text-slate-800">
                 ইউজার তালিকা ({toBn(filteredUsers.length)}/
@@ -194,7 +194,7 @@ export function UsersTab({
                 <button
                   type="button"
                   onClick={() => setUserSearch("")}
-                  className="text-[11px] text-emerald-700 font-semibold cursor-pointer"
+                  className="text-[11px] text-blue-700 font-semibold cursor-pointer"
                 >
                   ক্লিয়ার
                 </button>
@@ -206,7 +206,7 @@ export function UsersTab({
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
                   placeholder="নাম বা ইমেইল দিয়ে ইউজার খুঁজুন..."
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 text-xs select-text focus:outline-none focus:border-emerald-600"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-lg pl-3 pr-8 py-2 text-xs select-text focus:outline-none focus:border-blue-600"
                 />
                 {userSearch && (
                   <button
@@ -235,7 +235,7 @@ export function UsersTab({
           </div>
 
           {filteredUsers.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500">
+            <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
               এই নামে বা ইমেইলে কোনো ইউজার পাওয়া যায়নি।
             </div>
           ) : (
@@ -251,7 +251,7 @@ export function UsersTab({
                     className={`bg-white border rounded-xl p-3 space-y-2.5 ${
                       u.is_suspended
                         ? "border-rose-300 bg-rose-50/30"
-                        : "border-slate-200"
+                        : "border-blue-100"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -289,7 +289,7 @@ export function UsersTab({
                             )}
                           />
                         ) : (
-                          <div className="w-full bg-slate-100 border border-slate-200 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 text-center">
+                          <div className="w-full bg-slate-100 border border-blue-100 rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 text-center">
                             {ROLE_LABELS[normalizeRole(u.role)]}
                           </div>
                         )}
@@ -299,7 +299,7 @@ export function UsersTab({
                       <div className="flex gap-2">
                         <button
                           onClick={() => onApproveDob(u.id)}
-                          className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs cursor-pointer"
+                          className="flex-1 bg-blue-600 text-white py-1.5 rounded-lg text-xs cursor-pointer"
                         >
                           DOB অনুমোদন
                         </button>
@@ -347,7 +347,7 @@ export function UsersTab({
                               className="bg-slate-50 border rounded-lg px-2 py-1.5 text-xs select-text"
                             />
                           ) : (
-                            <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-emerald-800 flex items-center justify-center">
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg px-2 py-1.5 text-[11px] font-semibold text-blue-800 flex items-center justify-center">
                               সার্চ আনলিমিটেড
                             </div>
                           )}
@@ -385,7 +385,7 @@ export function UsersTab({
                               onClick={() => onToggleManagerArea(u.id, a.id)}
                               className={`text-[11px] px-2 py-1 rounded-md border ${
                                 active
-                                  ? "bg-emerald-600 text-white border-emerald-600"
+                                  ? "bg-blue-600 text-white border-blue-600"
                                   : "bg-slate-50"
                               }`}
                             >
@@ -402,7 +402,7 @@ export function UsersTab({
                           onClick={() => onToggleUserSuspend(u)}
                           className={`w-full py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
                             u.is_suspended
-                              ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-300"
+                              ? "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-300"
                               : "bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200"
                           }`}
                         >

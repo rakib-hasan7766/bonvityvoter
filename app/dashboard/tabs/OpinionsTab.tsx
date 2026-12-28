@@ -14,7 +14,7 @@ function normalizeStatus(status?: string | null): "নতুন" | "চলছে
 }
 
 function statusBadgeStyle(status: string): string {
-  if (status === "সমাধান") return "bg-emerald-100 text-emerald-800";
+  if (status === "সমাধান") return "bg-blue-100 text-blue-800";
   if (status === "চলছে") return "bg-sky-100 text-sky-800";
   return "bg-amber-100 text-amber-800";
 }
@@ -82,7 +82,7 @@ export function OpinionsTab({
       </div>
 
       <div
-        className={`bg-white border border-slate-200 rounded-xl p-3 grid ${
+        className={`bg-white border border-blue-100 rounded-xl p-3 grid ${
           isAdmin ? "sm:grid-cols-2" : "sm:grid-cols-1"
         } gap-2 shadow-sm`}
       >
@@ -143,7 +143,7 @@ export function OpinionsTab({
               <div
                 key={op.id}
                 className={`bg-white rounded-xl p-3.5 shadow-sm border ${
-                  !op.is_read ? "border-amber-400" : "border-slate-200"
+                  !op.is_read ? "border-sky-500" : "border-blue-100"
                 } space-y-3`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -151,7 +151,7 @@ export function OpinionsTab({
                     <div className="flex items-center gap-2 flex-wrap">
                       <p className="text-sm font-bold">{op.name}</p>
                       {op.tracking_code && (
-                        <span className="text-[10px] px-2 py-0.5 rounded bg-slate-900 text-white font-bold tracking-wider">
+                        <span className="text-[10px] px-2 py-0.5 rounded bg-blue-700 text-white font-bold tracking-wider">
                           {op.tracking_code}
                         </span>
                       )}
@@ -183,7 +183,7 @@ export function OpinionsTab({
                       <button
                         type="button"
                         onClick={() => onMarkRead(op.id)}
-                        className="text-[11px] bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer"
+                        className="text-[11px] bg-blue-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer"
                       >
                         পঠিত
                       </button>
@@ -269,14 +269,14 @@ export function OpinionsTab({
                           });
                           setSavingId(null);
                         }}
-                        className="bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer shrink-0"
+                        className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer shrink-0"
                       >
                         {savingId === op.id ? "..." : "উত্তর সেভ"}
                       </button>
                     </div>
                   ) : (
                     op.admin_reply && (
-                      <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-2 text-xs text-slate-700">
+                      <div className="bg-slate-50 border border-blue-100 rounded-lg px-2.5 py-2 text-xs text-slate-700">
                         <strong className="text-slate-900">উত্তর:</strong>{" "}
                         {op.admin_reply}
                       </div>

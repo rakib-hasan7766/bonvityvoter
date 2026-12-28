@@ -2262,8 +2262,8 @@ export default function DashboardPage() {
 
   if (loading || !profile) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <div className="w-7 h-7 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#f8fbff] arch-grid flex items-center justify-center">
+        <div className="w-7 h-7 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -2388,15 +2388,15 @@ export default function DashboardPage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-50 text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
+      className="min-h-screen bg-[#f8fbff] arch-grid text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
       style={{ touchAction: "manipulation" }}
     >
-      <header className="sticky top-0 z-40 bg-emerald-900 text-white shadow">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-blue-100 text-slate-900 shadow-sm">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Link
               href="/"
-              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 shrink-0"
+              className="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 shrink-0 transition"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -2413,10 +2413,10 @@ export default function DashboardPage() {
               </svg>
             </Link>
             <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-semibold truncate">
+              <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
                 {profile.name || profile.email}
               </p>
-              <p className="text-[10px] text-emerald-200 uppercase">{role}</p>
+              <p className="text-[10px] text-blue-700 font-extrabold uppercase tracking-wider">{role}</p>
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -2429,7 +2429,7 @@ export default function DashboardPage() {
                     isAdmin && pendingReqCount > 0 ? "requests" : "opinions"
                   )
                 }
-                className="relative p-2 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+                className="relative p-2 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 cursor-pointer transition"
               >
                 <span className="text-sm leading-none">🔔</span>
                 {(isAdmin ? totalAdminBadge : unreadOpinionCount) > 0 && (
@@ -2444,7 +2444,7 @@ export default function DashboardPage() {
                 await supabase.auth.signOut();
                 window.location.href = "/";
               }}
-              className="text-[11px] sm:text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg cursor-pointer"
+              className="text-[11px] sm:text-xs font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 px-3 py-1.5 rounded-lg cursor-pointer transition"
             >
               লগ আউট
             </button>
@@ -2452,18 +2452,18 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <div className="bg-emerald-950 text-white sticky top-14 z-30 border-b border-emerald-800">
+      <div className="bg-white/90 backdrop-blur-sm text-slate-700 sticky top-14 z-30 border-b border-blue-100">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
-          <span className="text-[11px] text-emerald-300 font-semibold shrink-0">
+          <span className="text-[11px] text-blue-700 font-bold shrink-0">
             এলাকা:
           </span>
           {(isAdmin || isUser) && (
             <button
               onClick={() => setActiveAreaId("all")}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                 activeAreaId === "all"
-                  ? "bg-white text-emerald-950"
-                  : "bg-emerald-900 text-emerald-100"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20"
+                  : "bg-blue-50/70 hover:bg-blue-100 text-blue-800 border border-blue-100"
               }`}
             >
               সব এলাকা
@@ -2473,10 +2473,10 @@ export default function DashboardPage() {
             <button
               key={a.id}
               onClick={() => setActiveAreaId(a.id)}
-              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
                 activeAreaId === a.id
-                  ? "bg-white text-emerald-950"
-                  : "bg-emerald-900 text-emerald-100"
+                  ? "bg-blue-600 text-white shadow-sm shadow-blue-600/20"
+                  : "bg-blue-50/70 hover:bg-blue-100 text-blue-800 border border-blue-100"
               }`}
             >
               {a.name}
@@ -2486,7 +2486,7 @@ export default function DashboardPage() {
       </div>
 
       {(pendingSyncCount > 0 || !isOnline) && (
-        <div className="bg-amber-50 border-b border-amber-300 text-amber-950">
+        <div className="bg-amber-50 border-b border-sky-100 text-amber-950">
           <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex items-center justify-between gap-2 text-xs">
             <span className="font-semibold">
               {!isOnline
@@ -2841,7 +2841,7 @@ export default function DashboardPage() {
 
       {dialog && <DialogModal dialog={dialog} onClose={() => setDialog(null)} />}
       {toast && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl text-sm font-semibold">
+        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-[90] bg-blue-700 text-white px-4 py-2.5 rounded-xl shadow-2xl shadow-blue-900/20 text-sm font-semibold">
           {toast}
         </div>
       )}

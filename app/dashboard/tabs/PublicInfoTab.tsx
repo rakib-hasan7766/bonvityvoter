@@ -147,7 +147,7 @@ export function PublicInfoTab({
           <Link
             href="/info"
             target="_blank"
-            className="px-3 py-2 rounded-lg bg-slate-900 text-white text-xs font-bold"
+            className="px-3 py-2 rounded-lg bg-blue-700 text-white text-xs font-bold"
           >
             `/info` পেজ দেখুন →
           </Link>
@@ -155,7 +155,7 @@ export function PublicInfoTab({
             type="button"
             disabled={saving}
             onClick={() => onSave()}
-            className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+            className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
           >
             {saving ? "সেভ হচ্ছে..." : "সব পরিবর্তন সেভ করুন"}
           </button>
@@ -163,7 +163,7 @@ export function PublicInfoTab({
       </div>
 
       {/* ১. নির্বাচনের খবর */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 space-y-3 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">নির্বাচনের খবর</h2>
         <form onSubmit={addNews} className="space-y-2">
           <input
@@ -190,7 +190,7 @@ export function PublicInfoTab({
             </label>
             <button
               type="submit"
-              className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
             >
               + খবর যোগ করুন
             </button>
@@ -224,7 +224,7 @@ export function PublicInfoTab({
                     }}
                     className={`px-2 py-1 rounded text-[10px] font-bold cursor-pointer ${
                       n.published
-                        ? "bg-emerald-100 text-emerald-800"
+                        ? "bg-blue-100 text-blue-800"
                         : "bg-slate-200 text-slate-700"
                     }`}
                   >
@@ -252,7 +252,7 @@ export function PublicInfoTab({
       </div>
 
       {/* ২. ভোটকেন্দ্র */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 space-y-3 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">ভোটকেন্দ্রের তালিকা</h2>
         <form onSubmit={addCenter} className="grid sm:grid-cols-3 gap-2">
           <input
@@ -276,7 +276,7 @@ export function PublicInfoTab({
             />
             <button
               type="submit"
-              className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
+              className="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
             >
               + যোগ
             </button>
@@ -316,7 +316,7 @@ export function PublicInfoTab({
       </div>
 
       {/* ৩. স্থানীয় জরুরি নম্বর */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 space-y-3 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">
           স্থানীয় জরুরি নম্বর (জাতীয় নম্বরগুলো `/info`-তে আগে থেকেই আছে)
         </h2>
@@ -354,7 +354,7 @@ export function PublicInfoTab({
             />
             <button
               type="submit"
-              className="bg-emerald-600 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
+              className="bg-blue-600 text-white px-3 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
             >
               + যোগ
             </button>
@@ -371,7 +371,7 @@ export function PublicInfoTab({
                   <p className="text-xs font-bold truncate">
                     [{lc.category}] {lc.title}
                   </p>
-                  <p className="text-[11px] text-emerald-700 font-semibold">
+                  <p className="text-[11px] text-blue-700 font-semibold">
                     {lc.phone}
                   </p>
                 </div>
@@ -398,13 +398,13 @@ export function PublicInfoTab({
       </div>
 
       {/* ৪. সরকারি সেবা গাইড */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-2xl p-4 space-y-3 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900">সরকারি সেবা গাইড</h2>
         <div className="space-y-2.5">
           {publicInfo.serviceGuides.map((g, idx) => (
             <div
               key={g.id}
-              className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2"
+              className="bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <input
@@ -514,7 +514,7 @@ export function PublicInfoTab({
             />
             <button
               type="submit"
-              className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer self-end"
+              className="bg-blue-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer self-end"
             >
               + গাইড যোগ
             </button>

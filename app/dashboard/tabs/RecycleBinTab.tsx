@@ -74,7 +74,7 @@ export function RecycleBinTab({
       </div>
 
       {activeBatches.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 text-center space-y-1 shadow-sm">
+        <div className="bg-white border border-blue-100 rounded-xl p-6 text-center space-y-1 shadow-sm">
           <p className="text-sm font-bold text-slate-800">
             রিসাইকেল বিন খালি
           </p>
@@ -93,7 +93,7 @@ export function RecycleBinTab({
             return (
               <div
                 key={b.id}
-                className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm space-y-2.5"
+                className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-sm space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -162,7 +162,7 @@ export function RecycleBinTab({
                       type="button"
                       disabled={busy}
                       onClick={() => onRestore(b)}
-                      className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
                     >
                       {busy ? "কাজ চলছে..." : "ফেরত আনুন"}
                     </button>
@@ -183,7 +183,7 @@ export function RecycleBinTab({
       )}
 
       {restoredBatches.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2">
+        <div className="bg-white border border-blue-100 rounded-xl p-3.5 space-y-2">
           <p className="text-xs font-bold text-slate-700">
             সম্প্রতি ফেরত আনা হয়েছে ({toBn(restoredBatches.length)})
           </p>
@@ -195,12 +195,12 @@ export function RecycleBinTab({
               return (
                 <div
                   key={b.id}
-                  className="flex items-center justify-between gap-2 text-[11px] bg-emerald-50/60 border border-emerald-200 rounded-lg px-3 py-2"
+                  className="flex items-center justify-between gap-2 text-[11px] bg-blue-50/60 border border-blue-200 rounded-lg px-3 py-2"
                 >
                   <span className="font-semibold text-slate-800 truncate">
                     {b.label} ({toBn(b.voter_count)} ভোটার)
                   </span>
-                  <span className="text-emerald-800 shrink-0">
+                  <span className="text-blue-800 shrink-0">
                     ফেরত: {restorer?.name || restorer?.email || "অ্যাডমিন"} •{" "}
                     {formatDateTimeBn(b.restored_at)}
                   </span>

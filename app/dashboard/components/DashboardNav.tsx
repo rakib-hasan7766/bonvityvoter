@@ -133,12 +133,12 @@ export function DashboardSidebar({
   activeAreaName: string;
 }) {
   return (
-    <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-[6.75rem] max-h-[calc(100vh-7.5rem)] bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+    <aside className="hidden lg:flex flex-col w-60 shrink-0 sticky top-[6.75rem] max-h-[calc(100vh-7.5rem)] bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden">
       <div className="px-4 py-3 border-b border-slate-100 bg-slate-50/70">
         <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
           মেনু ও নেভিগেশন
         </p>
-        <p className="text-xs font-semibold text-emerald-800 mt-0.5 truncate">
+        <p className="text-xs font-semibold text-blue-800 mt-0.5 truncate">
           এলাকা: {activeAreaName}
         </p>
       </div>
@@ -152,7 +152,7 @@ export function DashboardSidebar({
               onClick={() => onSelectTab(t.k)}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[13px] font-semibold transition cursor-pointer ${
                 isActive
-                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-xs"
+                  ? "bg-blue-50 text-blue-800 border border-blue-200 shadow-xs"
                   : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 border border-transparent"
               }`}
             >
@@ -160,7 +160,7 @@ export function DashboardSidebar({
                 <TabIcon
                   tab={t.k}
                   className={`w-4 h-4 shrink-0 ${
-                    isActive ? "text-emerald-700" : "text-slate-400"
+                    isActive ? "text-blue-700" : "text-slate-400"
                   }`}
                 />
                 <span className="truncate">{t.label}</span>
@@ -229,15 +229,15 @@ export function MobileBottomNav({
                     }}
                     className={`flex items-center justify-between gap-2 px-3 py-3 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                       isActive
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        ? "bg-blue-50 text-blue-800 border-blue-300"
+                        : "bg-slate-50 text-slate-700 border-blue-100 hover:bg-slate-100"
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <TabIcon
                         tab={t.k}
                         className={`w-4 h-4 shrink-0 ${
-                          isActive ? "text-emerald-700" : "text-slate-500"
+                          isActive ? "text-blue-700" : "text-slate-500"
                         }`}
                       />
                       <span className="truncate">{t.label}</span>
@@ -257,7 +257,7 @@ export function MobileBottomNav({
 
       <nav
         aria-label="মোবাইল নেভিগেশন"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-slate-200 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-blue-100 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div
@@ -279,11 +279,11 @@ export function MobileBottomNav({
                 type="button"
                 onClick={() => onSelectTab(t.k)}
                 className={`relative flex flex-col items-center justify-center gap-1 px-1 text-[10px] font-bold transition cursor-pointer ${
-                  isActive ? "text-emerald-700" : "text-slate-500"
+                  isActive ? "text-blue-700" : "text-slate-500"
                 }`}
               >
                 {isActive && (
-                  <span className="absolute top-0 inset-x-4 h-0.5 bg-emerald-600 rounded-b-full" />
+                  <span className="absolute top-0 inset-x-4 h-0.5 bg-blue-600 rounded-b-full" />
                 )}
                 <div className="relative">
                   <TabIcon tab={t.k} className="w-5 h-5" />
@@ -303,11 +303,11 @@ export function MobileBottomNav({
               type="button"
               onClick={() => setDrawerOpen(true)}
               className={`relative flex flex-col items-center justify-center gap-1 px-1 text-[10px] font-bold transition cursor-pointer ${
-                isMoreActive ? "text-emerald-700" : "text-slate-500"
+                isMoreActive ? "text-blue-700" : "text-slate-500"
               }`}
             >
               {isMoreActive && (
-                <span className="absolute top-0 inset-x-4 h-0.5 bg-emerald-600 rounded-b-full" />
+                <span className="absolute top-0 inset-x-4 h-0.5 bg-blue-600 rounded-b-full" />
               )}
               <div className="relative">
                 <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2">

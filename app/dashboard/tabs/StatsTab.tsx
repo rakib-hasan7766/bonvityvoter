@@ -206,7 +206,7 @@ th{background:#f1f5f9}
         <button
           type="button"
           onClick={handlePrintReport}
-          className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
+          className="bg-blue-700 hover:bg-slate-800 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer"
         >
           রিপোর্ট প্রিন্ট করুন
         </button>
@@ -238,12 +238,12 @@ th{background:#f1f5f9}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex items-center gap-5 flex-wrap">
+        <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm flex items-center gap-5 flex-wrap">
           <Donut given={stats.given} remaining={stats.remaining} />
           <div className="space-y-1.5 text-xs flex-1 min-w-[160px]">
             <div className="flex justify-between">
               <span>দেওয়া হয়েছে</span>
-              <strong className="text-emerald-700">{toBn(stats.given)}</strong>
+              <strong className="text-blue-700">{toBn(stats.given)}</strong>
             </div>
             <div className="flex justify-between">
               <span>বাকি আছে</span>
@@ -257,7 +257,7 @@ th{background:#f1f5f9}
         </div>
 
         {/* গত ৭ দিনের দৈনিক চার্ট */}
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-slate-900">
             গত ৭ দিনের দৈনিক স্লিপ বিতরণ
           </h2>
@@ -272,12 +272,12 @@ th{background:#f1f5f9}
                   key={d.key}
                   className="flex flex-col items-center justify-end h-full gap-1"
                 >
-                  <span className="text-[10px] font-bold text-emerald-700">
+                  <span className="text-[10px] font-bold text-blue-700">
                     {toBn(d.count)}
                   </span>
                   <div className="w-full bg-slate-100 rounded-t-md h-16 flex items-end overflow-hidden">
                     <div
-                      className="w-full bg-emerald-600 rounded-t-md transition-all"
+                      className="w-full bg-blue-600 rounded-t-md transition-all"
                       style={{ height: `${heightPct}%` }}
                     />
                   </div>
@@ -292,7 +292,7 @@ th{background:#f1f5f9}
       </div>
 
       <div className="grid lg:grid-cols-2 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-slate-900">
             এলাকা ভিত্তিক ভোটার ও স্লিপ
           </h2>
@@ -308,7 +308,7 @@ th{background:#f1f5f9}
                 </div>
                 <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-600"
+                    className="h-full bg-blue-600"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -317,7 +317,7 @@ th{background:#f1f5f9}
           })}
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3">
           <h2 className="text-sm font-bold text-slate-900">
             পাড়াভিত্তিক অগ্রগতি চার্ট
           </h2>
@@ -341,7 +341,7 @@ th{background:#f1f5f9}
       </div>
 
       {isAdmin && managerProgress.length > 0 && (
-        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-3">
+        <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm space-y-3">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               ম্যানেজারভিত্তিক অগ্রগতি
@@ -355,7 +355,7 @@ th{background:#f1f5f9}
             {managerProgress.map((mp) => (
               <div
                 key={mp.id}
-                className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2"
+                className="bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -372,7 +372,7 @@ th{background:#f1f5f9}
                   <button
                     type="button"
                     onClick={() => onSelectSlipLogUser(mp.id)}
-                    className="text-[10px] text-emerald-700 font-bold shrink-0 cursor-pointer"
+                    className="text-[10px] text-blue-700 font-bold shrink-0 cursor-pointer"
                   >
                     লগ →
                   </button>
@@ -384,7 +384,7 @@ th{background:#f1f5f9}
                   </div>
                   <div className="bg-white border rounded-lg p-1.5">
                     <p className="text-slate-400">দেওয়া</p>
-                    <p className="font-bold text-emerald-700">
+                    <p className="font-bold text-blue-700">
                       {toBn(mp.given)}
                     </p>
                   </div>
@@ -395,14 +395,14 @@ th{background:#f1f5f9}
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1 border-t border-slate-200">
+                <div className="flex items-center justify-between text-[11px] text-slate-600 pt-1 border-t border-blue-100">
                   <span>
                     আজ: <strong>{toBn(mp.todayGiven)}</strong> • সপ্তাহ:{" "}
                     <strong>{toBn(mp.weekGiven)}</strong>
                   </span>
                   <span>
                     সমাধান:{" "}
-                    <strong className="text-emerald-700">
+                    <strong className="text-blue-700">
                       {toBn(mp.resolvedOpinions)}
                     </strong>
                   </span>
@@ -413,7 +413,7 @@ th{background:#f1f5f9}
         </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+      <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm">
         <h2 className="text-sm font-bold text-slate-900 mb-1">
           কার কতজন স্লিপ দিয়েছে
         </h2>
@@ -430,15 +430,15 @@ th{background:#f1f5f9}
                   key={uid}
                   type="button"
                   onClick={() => onSelectSlipLogUser(uid)}
-                  className="flex items-center justify-between bg-slate-50 hover:bg-emerald-50 border border-slate-200 rounded-xl px-3.5 py-3 text-left cursor-pointer"
+                  className="flex items-center justify-between bg-slate-50 hover:bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-3 text-left cursor-pointer"
                 >
                   <div className="min-w-0">
                     <p className="font-bold text-slate-800 truncate">
                       {u?.name || u?.email || "ইউজার"}
                     </p>
-                    <p className="text-[10px] text-emerald-700">লগ দেখুন →</p>
+                    <p className="text-[10px] text-blue-700">লগ দেখুন →</p>
                   </div>
-                  <span className="font-extrabold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">
+                  <span className="font-extrabold text-blue-700 bg-blue-100 px-2.5 py-1 rounded-lg">
                     {toBn(cnt)} জন
                   </span>
                 </button>
@@ -460,13 +460,13 @@ function StatCard({
   color: string;
 }) {
   const colors: Record<string, string> = {
-    emerald: "from-emerald-500 to-emerald-700",
+    emerald: "from-blue-500 to-blue-700",
     sky: "from-sky-500 to-sky-700",
     amber: "from-amber-500 to-amber-600",
     violet: "from-violet-500 to-violet-700",
   };
   return (
-    <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+    <div className="bg-white border border-blue-100 rounded-xl p-3 shadow-sm">
       <div
         className={`w-8 h-8 rounded-lg bg-gradient-to-br ${
           colors[color] || colors.emerald
