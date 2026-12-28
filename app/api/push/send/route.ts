@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import {
   getSupabaseAdmin,
   getSupabaseAdminFallback,
@@ -23,13 +24,19 @@ interface PushRequestBody {
   tag?: string;
 }
 
+interface SubRow {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const wp = await getWebPush();
-    let admin = getSupabaseAdmin();
-    if (!wp || !admin) {
+    if (!wp) {
       return NextResponse.json(
-        { ok: false, skipped: true, reason: "Push env vars not configured" },
+        { ok: false, skipped: true, reason: "VAPID keys not configured" },
         { status: 200 }
       );
     }
@@ -44,66 +51,6 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const authHeader = req.headers.get("authorization") || "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-
-    let callerId: string | null = null;
-    let callerRole: string | null = null;
-    if (token) {
-      callerId = await verifyCallerUserId(token);
-      if (callerId) {
-        let { data: profileRow, error: roleErr } = await admin
-          .from("users")
-          .select("role")
-          .eq("id", callerId)
-          .maybeSingle();
-        if (roleErr) {
-          const fb = getSupabaseAdminFallback();
-          if (fb) {
-            admin = fb;
-            const retry = await admin
-              .from("users")
-              .select("role")
-              .eq("id", callerId)
-              .maybeSingle();
-            profileRow = retry.data;
-          }
-        }
-        callerRole = profileRow?.role || "user";
-      }
-    }
-
-    if (eventType === "notice" || eventType === "volunteer_task") {
-      if (!callerRole || !["admin", "super_admin"].includes(callerRole)) {
-        return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
-      }
-    }
-
-    if (eventType === "test" && !callerId) {
-      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
-    }
-
-    const buildQuery = (client: typeof admin) => {
-      let q = client!
-        .from("push_subscriptions")
-        .select("id, endpoint, p256dh, auth");
-      if (eventType === "notice") {
-        // Broadcast to all subscribed devices
-      } else if (eventType === "opinion") {
-        q = q.in("role", ["admin", "super_admin", "manager"]);
-      } else if (
-        eventType === "request" ||
-        eventType === "volunteer_application"
-      ) {
-        q = q.in("role", ["admin", "super_admin"]);
-      } else if (eventType === "volunteer_task") {
-        q = q.eq("user_id", targetUserId!);
-      } else if (eventType === "test") {
-        q = q.eq("user_id", callerId!);
-      }
-      return q;
-    };
-
     if (eventType === "volunteer_task" && !targetUserId) {
       return NextResponse.json(
         { ok: false, error: "targetUserId required" },
@@ -111,25 +58,133 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let { data: subs, error } = await buildQuery(admin);
-    if (error) {
-      const fb = getSupabaseAdminFallback();
-      if (fb) {
-        admin = fb;
-        const retry = await buildQuery(admin);
-        subs = retry.data;
-        error = retry.error;
+    const authHeader = req.headers.get("authorization") || "";
+    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
+
+    const supaUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
+    const rpcClient =
+      supaUrl && anonKey
+        ? createClient(supaUrl, anonKey, {
+            auth: { persistSession: false, autoRefreshToken: false },
+            ...(token
+              ? { global: { headers: { Authorization: `Bearer ${token}` } } }
+              : {}),
+          })
+        : null;
+
+    let subs: SubRow[] | null = null;
+    let lastError: string | null = null;
+    let usedAdminClient = getSupabaseAdmin();
+
+    // Try admin client first if available
+    if (usedAdminClient) {
+      let callerId: string | null = null;
+      let callerRole: string | null = null;
+      let roleErrMsg: string | null = null;
+
+      if (token) {
+        callerId = await verifyCallerUserId(token);
+        if (callerId) {
+          let { data: profileRow, error: roleErr } = await usedAdminClient
+            .from("users")
+            .select("role")
+            .eq("id", callerId)
+            .maybeSingle();
+          if (roleErr) {
+            const fb = getSupabaseAdminFallback();
+            if (fb) {
+              usedAdminClient = fb;
+              const retry = await usedAdminClient
+                .from("users")
+                .select("role")
+                .eq("id", callerId)
+                .maybeSingle();
+              profileRow = retry.data;
+              roleErr = retry.error;
+            }
+          }
+          if (roleErr) roleErrMsg = roleErr.message;
+          callerRole = profileRow?.role || "user";
+        }
+      }
+
+      if (!roleErrMsg) {
+        if (
+          (eventType === "notice" || eventType === "volunteer_task") &&
+          (!callerRole || !["admin", "super_admin"].includes(callerRole))
+        ) {
+          return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+        }
+        if (eventType === "test" && !callerId) {
+          return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+        }
+
+        const buildQuery = (client: NonNullable<typeof usedAdminClient>) => {
+          let q = client
+            .from("push_subscriptions")
+            .select("id, endpoint, p256dh, auth");
+          if (eventType === "opinion") {
+            q = q.in("role", ["admin", "super_admin", "manager"]);
+          } else if (
+            eventType === "request" ||
+            eventType === "volunteer_application"
+          ) {
+            q = q.in("role", ["admin", "super_admin"]);
+          } else if (eventType === "volunteer_task") {
+            q = q.eq("user_id", targetUserId!);
+          } else if (eventType === "test") {
+            q = q.eq("user_id", callerId!);
+          }
+          return q;
+        };
+
+        let { data, error } = await buildQuery(usedAdminClient);
+        if (error) {
+          const fb = getSupabaseAdminFallback();
+          if (fb) {
+            usedAdminClient = fb;
+            const retry = await buildQuery(usedAdminClient);
+            data = retry.data;
+            error = retry.error;
+          }
+        }
+        if (!error && data) {
+          subs = data as SubRow[];
+        } else if (error) {
+          lastError = error.message;
+        }
+      } else {
+        lastError = roleErrMsg;
       }
     }
-    if (error) {
+
+    // Fallback to SECURITY DEFINER RPC using NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_KEY
+    if (subs === null && rpcClient) {
+      const { data: rpcData, error: rpcErr } = await rpcClient.rpc(
+        "get_push_targets",
+        {
+          p_event_type: eventType,
+          p_target_user_id: targetUserId || null,
+        }
+      );
+      if (!rpcErr && Array.isArray(rpcData)) {
+        subs = rpcData as SubRow[];
+        lastError = null;
+      } else if (rpcErr) {
+        lastError = rpcErr.message;
+      }
+    }
+
+    if (subs === null) {
       return NextResponse.json(
-        { ok: false, error: error.message },
+        { ok: false, error: lastError || "Push configuration error" },
         { status: 500 }
       );
     }
 
-    if (!subs || subs.length === 0) {
-      return NextResponse.json({ ok: true, sent: 0 });
+    if (subs.length === 0) {
+      return NextResponse.json({ ok: true, sent: 0, total: 0 });
     }
 
     const notificationJson = JSON.stringify({
@@ -160,14 +215,25 @@ export async function POST(req: NextRequest) {
           if (statusCode === 404 || statusCode === 410) {
             expiredIds.push(sub.id);
           } else {
-            errors.push(`${statusCode || "ERR"}: ${err?.body || err?.message || "Send failed"}`);
+            errors.push(
+              `${statusCode || "ERR"}: ${err?.body || err?.message || "Send failed"}`
+            );
           }
         }
       })
     );
 
     if (expiredIds.length > 0) {
-      await admin.from("push_subscriptions").delete().in("id", expiredIds);
+      if (usedAdminClient && !lastError) {
+        await usedAdminClient
+          .from("push_subscriptions")
+          .delete()
+          .in("id", expiredIds);
+      } else if (rpcClient) {
+        await rpcClient.rpc("cleanup_push_subscriptions", {
+          p_ids: expiredIds,
+        });
+      }
     }
 
     return NextResponse.json({
