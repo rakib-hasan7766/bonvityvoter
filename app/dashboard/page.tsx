@@ -511,19 +511,50 @@ export default function DashboardPage() {
     const PAGE = 1000;
     let from = 0;
     let all: Voter[] = [];
+    let useFallback = false;
+
     while (true) {
-      let q = supabase
-        .from("voters")
-        .select(
-          "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id,campaign_tag,follow_up_note,voter_status"
-        )
-        .eq("is_deleted", false)
-        .order("serial_no", { ascending: true })
-        .order("id");
-      if (onlyAreas) q = q.in("area_id", onlyAreas);
-      const { data, error } = await q.range(from, from + PAGE - 1);
-      if (error || !data || data.length === 0) break;
-      all = [...all, ...(data as Voter[])];
+      let data: any[] | null = null;
+      let error: any = null;
+
+      if (!useFallback) {
+        let q = supabase
+          .from("voters")
+          .select(
+            "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id,campaign_tag,follow_up_note,voter_status,is_deleted"
+          )
+          .or("is_deleted.eq.false,is_deleted.is.null")
+          .order("serial_no", { ascending: true })
+          .order("id");
+        if (onlyAreas) q = q.in("area_id", onlyAreas);
+        const res = await q.range(from, from + PAGE - 1);
+        data = res.data;
+        error = res.error;
+        if (error) {
+          useFallback = true;
+          from = 0;
+          all = [];
+          continue;
+        }
+      } else {
+        let q = supabase
+          .from("voters")
+          .select("*")
+          .order("serial_no", { ascending: true })
+          .order("id");
+        if (onlyAreas) q = q.in("area_id", onlyAreas);
+        const res = await q.range(from, from + PAGE - 1);
+        data = res.data;
+        error = res.error;
+        if (error) {
+          console.error("loadVoters error:", error);
+          break;
+        }
+      }
+
+      if (!data || data.length === 0) break;
+      const activeRows = (data as any[]).filter((r) => r.is_deleted !== true);
+      all = [...all, ...(activeRows as Voter[])];
       if (data.length < PAGE) break;
       from += PAGE;
     }
@@ -1779,6 +1810,7 @@ export default function DashboardPage() {
             area_id: uploadAreaId,
             gender: uploadGender,
             upload_id: upData.id,
+            is_deleted: false,
           });
         }
       }
