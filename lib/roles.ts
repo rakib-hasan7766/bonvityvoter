@@ -11,7 +11,8 @@ export type DashboardTabKey =
   | "settings"
   | "users"
   | "recycle"
-  | "my_opinions";
+  | "my_opinions"
+  | "activity_log";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
@@ -149,6 +150,10 @@ export function canViewMyOpinions(role?: string | null): boolean {
   return isUserRole(role);
 }
 
+export function canViewActivityLog(role?: string | null): boolean {
+  return isAdminRole(role);
+}
+
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
   if (r === "user") return ["search", "my_opinions"];
@@ -164,5 +169,6 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
     "settings",
     "users",
     "recycle",
+    "activity_log",
   ];
 }

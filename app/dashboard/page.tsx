@@ -35,6 +35,7 @@ import {
   canManageSettings,
   canManageUsers,
   canUploadVoters,
+  canViewActivityLog,
   canViewMyOpinions,
   canViewOpinions,
   canViewRecycleBin,
@@ -48,6 +49,7 @@ import {
   normalizeRole,
 } from "@/lib/roles";
 import { downloadVoterExcelBackup } from "@/lib/excel-backup";
+import { queueViewActivity } from "@/lib/activity-logger";
 import {
   OfflineSlipEvent,
   enqueueSlipEvents,
@@ -55,6 +57,7 @@ import {
   getPendingSlipEvents,
 } from "@/lib/offline-slip-queue";
 import {
+  ActivityLogRow,
   AreaRow,
   DeleteBatchRow,
   DeleteRequestRow,
@@ -84,6 +87,7 @@ import { SearchTab, WardStat } from "./tabs/SearchTab";
 import { StatsTab } from "./tabs/StatsTab";
 import { OpinionsTab } from "./tabs/OpinionsTab";
 import { MyOpinionsTab } from "./tabs/MyOpinionsTab";
+import { ActivityLogTab } from "./tabs/ActivityLogTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
 import { UploadTab } from "./tabs/UploadTab";
@@ -217,6 +221,8 @@ export default function DashboardPage() {
   const [busyBatchId, setBusyBatchId] = useState<string | null>(null);
   const [purgingExpired, setPurgingExpired] = useState(false);
   const [exportingBackup, setExportingBackup] = useState(false);
+  const [activityLogs, setActivityLogs] = useState<ActivityLogRow[]>([]);
+  const [refreshingLogs, setRefreshingLogs] = useState(false);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -518,6 +524,7 @@ export default function DashboardPage() {
       { data: op },
       { data: reads },
       { data: batches },
+      { data: logs },
     ] = await Promise.all([
       supabase
         .from("users")
@@ -553,6 +560,13 @@ export default function DashboardPage() {
             .select("*")
             .order("deleted_at", { ascending: false })
         : Promise.resolve({ data: [] }),
+      isAdminNow
+        ? supabase
+            .from("activity_log")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(300)
+        : Promise.resolve({ data: [] }),
     ]);
     const orderedAreas = applySavedAreaOrder((ar as AreaRow[]) || []);
     setAllUsers((u as UserProfile[]) || []);
@@ -560,6 +574,7 @@ export default function DashboardPage() {
     setRequests((rq as DeleteRequestRow[]) || []);
     setAreas(orderedAreas);
     setDeleteBatches((batches as DeleteBatchRow[]) || []);
+    setActivityLogs((logs as ActivityLogRow[]) || []);
     const readIds = new Set(
       (reads || []).map((r: { opinion_id: string }) => r.opinion_id)
     );
@@ -587,6 +602,21 @@ export default function DashboardPage() {
       }
     );
     setUserActivities(actMap);
+  }, []);
+
+  const refreshActivityLogs = useCallback(async () => {
+    if (!isAdminRole(profileRef.current?.role)) return;
+    setRefreshingLogs(true);
+    try {
+      const { data } = await supabase
+        .from("activity_log")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300);
+      setActivityLogs((data as ActivityLogRow[]) || []);
+    } finally {
+      setRefreshingLogs(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -1097,6 +1127,13 @@ export default function DashboardPage() {
       }
       setResults(finalList);
       setSearched(true);
+      if (q.length >= 1) {
+        queueViewActivity("search", {
+          query: q,
+          field: searchField,
+          count: finalList.length,
+        });
+      }
       if (isUser && profile?.id && q.length >= 1) {
         todayCountRef.current += 1;
         setTodayCount(todayCountRef.current);
@@ -1171,6 +1208,11 @@ export default function DashboardPage() {
       setCardOpens(cardOpensRef.current);
       recordActivity("card_open_count");
     }
+    queueViewActivity(
+      "card_open",
+      { name: v.name, serial_no: v.serial_no },
+      v.id
+    );
     pushModal({ type: "voter", voter: v });
   }
   function openFamilyFromVoter(v: Voter) {
@@ -1929,6 +1971,12 @@ export default function DashboardPage() {
       badge: deleteBatches.filter((b) => !b.restored_at).length,
       show: canViewRecycleBin(role),
     },
+    {
+      k: "activity_log",
+      label: "কার্যকলাপ লগ",
+      badge: 0,
+      show: canViewActivityLog(role),
+    },
   ];
   const visibleTabs = menuTabs.filter((t) => t.show);
 
@@ -2126,6 +2174,11 @@ export default function DashboardPage() {
           <StatsTab
             stats={stats}
             allUsers={allUsers}
+            allVoters={allVoters}
+            managerAreas={managerAreas}
+            areaMap={areaMap}
+            opinions={opinions}
+            isAdmin={isAdmin}
             onSelectSlipLogUser={setSlipLogUserId}
           />
         )}
@@ -2241,6 +2294,16 @@ export default function DashboardPage() {
             onRestore={handleRestoreBatch}
             onPurge={handlePurgeBatch}
             onPurgeExpired={handlePurgeExpiredBatches}
+          />
+        )}
+
+        {tab === "activity_log" && canViewActivityLog(role) && (
+          <ActivityLogTab
+            logs={activityLogs}
+            allUsers={allUsers}
+            userMap={userMap}
+            refreshing={refreshingLogs}
+            onRefresh={refreshActivityLogs}
           />
         )}
 
