@@ -62,13 +62,14 @@ export function UploadTab({
   deletingUploadId: string | null;
   pdfPreview: PdfPreviewState | null;
   onClearPdfPreview: () => void;
-  onImportPdfPreview: () => void;
+  onImportPdfPreview: (overwriteExisting?: boolean) => void;
   onUpdatePdfVoter: (index: number, updated: ParsedPdfVoter) => void;
   onProcessFiles: (files: File[]) => void;
   onFileInputChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onDeleteUpload: (u: UploadRow) => void;
 }) {
   const [previewFilter, setPreviewFilter] = useState<"all" | "unclear">("all");
+  const [overwriteExisting, setOverwriteExisting] = useState(false);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [draft, setDraft] = useState<ParsedPdfVoter | null>(null);
 
@@ -226,6 +227,15 @@ export function UploadTab({
               )}
             </div>
             <div className="flex items-center gap-2 flex-wrap">
+              <label className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-slate-50 border border-blue-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={overwriteExisting}
+                  onChange={(e) => setOverwriteExisting(e.target.checked)}
+                  className="accent-blue-600"
+                />
+                <span>আগে থাকা ভোটার আপডেট করুন</span>
+              </label>
               <button
                 type="button"
                 onClick={() =>
@@ -238,10 +248,10 @@ export function UploadTab({
               <button
                 type="button"
                 disabled={uploading}
-                onClick={onImportPdfPreview}
+                onClick={() => onImportPdfPreview(overwriteExisting)}
                 className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer transition"
               >
-                ✓ ডাটাবেজে সেভ করুন
+                {overwriteExisting ? "↻ আপডেট ও সেভ করুন" : "✓ ডাটাবেজে সেভ করুন"}
               </button>
               <button
                 type="button"
