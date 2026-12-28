@@ -10,6 +10,8 @@ import {
   computeFamilyForTarget,
   FamilyRelation,
 } from "@/lib/voter-utils";
+import { parseVoterPdf } from "@/lib/pdf-voter-parser";
+import type { PdfPreviewState } from "./tabs/UploadTab";
 import {
   PrintLayoutConfig,
   DEFAULT_PRINT_LAYOUT,
@@ -211,6 +213,7 @@ export default function DashboardPage() {
   >([]);
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [deletingUploadId, setDeletingUploadId] = useState<string | null>(null);
+  const [pdfPreview, setPdfPreview] = useState<PdfPreviewState | null>(null);
 
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [userSearch, setUserSearch] = useState("");
@@ -1629,7 +1632,7 @@ export default function DashboardPage() {
 
   const processExcelFiles = useCallback(
     async (fileList: File[]) => {
-      const validFiles = fileList.filter((f) => /\.(xlsx|xls)$/i.test(f.name));
+      const validFiles = fileList.filter((f) => /\.(xlsx|xls|pdf)$/i.test(f.name));
       if (validFiles.length === 0 || !uploadAreaId) return;
       setUploading(true);
       setUploadLogs([]);
@@ -1638,6 +1641,39 @@ export default function DashboardPage() {
 
       for (const file of validFiles) {
         try {
+          if (/\.pdf$/i.test(file.name)) {
+            const res = await parseVoterPdf(file, uploadAreaId, uploadGender);
+            if (res.isScannedOrEmpty || res.voters.length === 0) {
+              setUploadLogs((prev) => [
+                ...prev,
+                {
+                  name: file.name,
+                  status:
+                    "PDF থেকে টেক্সট পড়া যায়নি (স্ক্যান করা ছবি হলে আগে OCR/Excel করুন)",
+                  ok: false,
+                },
+              ]);
+              continue;
+            }
+            setPdfPreview({
+              fileName: file.name,
+              voters: res.voters,
+              unclearCount: res.unclearCount,
+              totalPages: res.totalPages,
+            });
+            setUploadLogs((prev) => [
+              ...prev,
+              {
+                name: file.name,
+                status: `PDF থেকে ${toBn(res.voters.length)} জন পড়া হয়েছে (${toBn(
+                  res.unclearCount
+                )} জনের অস্পষ্ট তথ্য) — নিচে প্রিভিউ দেখুন`,
+                ok: true,
+              },
+            ]);
+            continue;
+          }
+
           const { data: upData, error: upErr } = await supabase
             .from("uploads")
             .insert({
@@ -1696,14 +1732,75 @@ export default function DashboardPage() {
         }
       }
 
-      setUploadMsg(
-        `✅ সম্পন্ন — মোট ${toBn(totalImported)} জন নতুন ভোটার যোগ হয়েছে।`
-      );
-      await Promise.all([loadVoters(true), loadUploads()]);
+      if (totalImported > 0) {
+        setUploadMsg(
+          `✅ সম্পন্ন — মোট ${toBn(totalImported)} জন নতুন ভোটার যোগ হয়েছে।`
+        );
+        await Promise.all([loadVoters(true), loadUploads()]);
+      } else {
+        setUploadMsg("প্রসেস সম্পন্ন — নিচের প্রিভিউ বা লগ দেখুন।");
+      }
       setUploading(false);
     },
     [uploadAreaId, uploadGender, profile?.id, loadVoters, loadUploads]
   );
+
+  async function importPdfPreview() {
+    if (!pdfPreview || !uploadAreaId || pdfPreview.voters.length === 0) return;
+    setUploading(true);
+    try {
+      const { data: upData, error: upErr } = await supabase
+        .from("uploads")
+        .insert({
+          filename: pdfPreview.fileName,
+          area_id: uploadAreaId,
+          gender: uploadGender,
+          row_count: 0,
+          uploaded_by: profile?.id,
+        })
+        .select("id")
+        .single();
+      if (upErr) throw upErr;
+
+      const rows = pdfPreview.voters.map(({ unclear_fields: _u, ...rest }) => ({
+        ...rest,
+        area_id: uploadAreaId,
+        gender: uploadGender,
+        upload_id: upData.id,
+      }));
+
+      let added = 0;
+      for (let i = 0; i < rows.length; i += 100) {
+        const { data: inserted, error } = await supabase
+          .from("voters")
+          .upsert(rows.slice(i, i + 100), {
+            onConflict: "area_id,gender,voter_no",
+            ignoreDuplicates: true,
+          })
+          .select("id");
+        if (error) throw error;
+        added += inserted?.length ?? 0;
+      }
+
+      await supabase
+        .from("uploads")
+        .update({ row_count: added })
+        .eq("id", upData.id);
+
+      setUploadMsg(
+        `✅ PDF থেকে ${toBn(added)} জন নতুন ভোটার ডাটাবেজে সেভ হয়েছে! (${toBn(
+          pdfPreview.unclearCount
+        )} জনের অস্পষ্ট তথ্য কার্ডে মার্ক করা আছে)`
+      );
+      setPdfPreview(null);
+      await Promise.all([loadVoters(true), loadUploads()]);
+      showToast(`PDF থেকে ${toBn(added)} জন ভোটার যোগ হয়েছে ✓`);
+    } catch (err: any) {
+      showAlert(err?.message || "PDF ইমপোর্ট ব্যর্থ হয়েছে।", "error");
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files ? Array.from(e.target.files) : [];
@@ -2718,6 +2815,9 @@ export default function DashboardPage() {
             uploadLogs={uploadLogs}
             uploads={uploads}
             deletingUploadId={deletingUploadId}
+            pdfPreview={pdfPreview}
+            onClearPdfPreview={() => setPdfPreview(null)}
+            onImportPdfPreview={importPdfPreview}
             onProcessFiles={processExcelFiles}
             onFileInputChange={handleFileUpload}
             onDeleteUpload={deleteUpload}
