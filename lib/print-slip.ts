@@ -1,3 +1,8 @@
+import {
+  isThermalPrinterConnected,
+  printSlipsViaThermal,
+} from "./thermal-printer";
+
 export type SlipFieldKey =
   | "serial_no"
   | "name"
@@ -837,5 +842,11 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
 </style></head><body>
 ${slipsHtml}
 </body></html>`;
+  if (size !== "A4" && isThermalPrinterConnected()) {
+    void printSlipsViaThermal(voters, size, cfg).then((ok) => {
+      if (!ok) printHtmlDocument(html);
+    });
+    return;
+  }
   printHtmlDocument(html);
 }

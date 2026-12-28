@@ -121,6 +121,7 @@ import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
 import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
+import { ThermalPrinterButton } from "./components/ThermalPrinterButton";
 import { PushTestButton } from "@/components/PushNotificationGate";
 import { triggerWebPush } from "@/lib/push-client";
 
@@ -2618,7 +2619,8 @@ export default function DashboardPage() {
               <p className="text-[11px] text-blue-700 font-extrabold uppercase tracking-wider">{role}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThermalPrinterButton />
             <PushTestButton />
             {(isAdmin || isManager) && (
               <button
