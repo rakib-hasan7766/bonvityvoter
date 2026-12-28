@@ -1197,7 +1197,8 @@ export default function DashboardPage() {
         q.length < 1 &&
         slipMode !== "given" &&
         wardFilter === "all" &&
-        tagFilter === "all"
+        tagFilter === "all" &&
+        genderFilter === "all"
       ) {
         setSearched(false);
         setResults([]);
@@ -1216,8 +1217,12 @@ export default function DashboardPage() {
         pool = pool.filter((v) => v.gender === genderFilter);
       if (!isUser && wardFilter !== "all")
         pool = pool.filter((v) => (v.ward_name || "সাধারণ") === wardFilter);
-      if (!isUser && tagFilter !== "all") {
-        if (tagFilter.startsWith("tag:")) {
+      if (!isUser && tagFilter !== "all" && tagFilter !== "all_list") {
+        if (tagFilter === "unclear") {
+          pool = pool.filter((v) =>
+            (v.follow_up_note || "").includes("[অস্পষ্ট:")
+          );
+        } else if (tagFilter.startsWith("tag:")) {
           const t = tagFilter.slice(4);
           pool = pool.filter((v) => v.campaign_tag === t);
         } else if (tagFilter.startsWith("status:")) {
@@ -1229,7 +1234,10 @@ export default function DashboardPage() {
       let finalList: { voter: Voter; score: number }[] = [];
       if (
         q.length < 1 &&
-        (slipMode === "given" || wardFilter !== "all" || tagFilter !== "all")
+        (slipMode === "given" ||
+          wardFilter !== "all" ||
+          tagFilter !== "all" ||
+          genderFilter !== "all")
       ) {
         finalList = pool
           .slice(0, isUser ? 20 : 300)
@@ -1812,6 +1820,7 @@ export default function DashboardPage() {
               )} জন (${toBn(pdfPreview.unclearCount)} জনের অস্পষ্ট তথ্য)`
         );
         setPdfPreview(null);
+        setActiveAreaId(uploadAreaId);
         await Promise.all([loadVoters(true), loadUploads()]);
         showToast(`PDF থেকে ${toBn(affected)} জন ভোটার সেভ হয়েছে ✓`);
       }

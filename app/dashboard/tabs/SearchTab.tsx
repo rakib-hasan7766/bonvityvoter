@@ -187,6 +187,32 @@ export function SearchTab({
             </span>
           </div>
         )}
+        {!isUser && !isVolunteer && (
+          <div className="flex gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setTagFilter("all_list")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                tagFilter === "all_list"
+                  ? "bg-blue-600 text-white border-blue-600"
+                  : "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200"
+              }`}
+            >
+              📋 সব ভোটার দেখুন
+            </button>
+            <button
+              type="button"
+              onClick={() => setTagFilter("unclear")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                tagFilter === "unclear"
+                  ? "bg-amber-600 text-white border-amber-600"
+                  : "bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200"
+              }`}
+            >
+              ⚠️ অস্পষ্ট তথ্য
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="bg-white border border-blue-100 rounded-xl p-3 sm:p-4 space-y-3 shadow-sm">
@@ -284,6 +310,8 @@ export function SearchTab({
               onChange={setTagFilter}
               options={[
                 { value: "all", label: "সব ট্যাগ/স্ট্যাটাস" },
+                { value: "all_list", label: "📋 সব ভোটার তালিকা" },
+                { value: "unclear", label: "⚠️ অস্পষ্ট তথ্য (PDF)" },
                 { value: "tag:supporter", label: "ট্যাগ: সমর্থক" },
                 { value: "tag:undecided", label: "ট্যাগ: দোদুল্যমান" },
                 { value: "tag:needs_transport", label: "ট্যাগ: যানবাহন লাগবে" },
