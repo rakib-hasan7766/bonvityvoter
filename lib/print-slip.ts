@@ -410,6 +410,99 @@ export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
   }
 }
 
+export function printHtmlDocument(html: string) {
+  if (typeof document === "undefined") return;
+  const old = document.getElementById("bonvity-print-frame");
+  if (old) old.remove();
+
+  const iframe = document.createElement("iframe");
+  iframe.id = "bonvity-print-frame";
+  iframe.setAttribute("aria-hidden", "true");
+  iframe.style.position = "fixed";
+  iframe.style.right = "0";
+  iframe.style.bottom = "0";
+  iframe.style.width = "0";
+  iframe.style.height = "0";
+  iframe.style.border = "0";
+  iframe.style.opacity = "0";
+  iframe.style.pointerEvents = "none";
+  document.body.appendChild(iframe);
+
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument || win?.document;
+  if (!win || !doc) {
+    iframe.remove();
+    const w = window.open("", "_blank", "width=800,height=900");
+    if (!w) return;
+    w.document.open();
+    w.document.write(html);
+    w.document.close();
+    setTimeout(() => {
+      try {
+        w.focus();
+        w.print();
+      } catch {}
+    }, 350);
+    return;
+  }
+
+  let printed = false;
+  const cleanup = () => {
+    setTimeout(() => {
+      try {
+        iframe.remove();
+      } catch {}
+    }, 1000);
+  };
+
+  const triggerPrint = () => {
+    if (printed) return;
+    printed = true;
+    try {
+      win.focus();
+      win.print();
+    } catch {}
+    if ("onafterprint" in win) {
+      win.onafterprint = cleanup;
+    }
+    setTimeout(cleanup, 60000);
+  };
+
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const fallbackTimer = setTimeout(triggerPrint, 500);
+  const imgs = Array.from(doc.images || []);
+  const pendingImgs = imgs.filter((img) => !img.complete);
+
+  const onReady = () => {
+    clearTimeout(fallbackTimer);
+    setTimeout(triggerPrint, 80);
+  };
+
+  if (pendingImgs.length === 0) {
+    if (doc.fonts && doc.fonts.ready) {
+      Promise.race([
+        doc.fonts.ready,
+        new Promise((r) => setTimeout(r, 400)),
+      ]).then(onReady);
+    } else {
+      onReady();
+    }
+  } else {
+    let left = pendingImgs.length;
+    const done = () => {
+      left -= 1;
+      if (left <= 0) onReady();
+    };
+    pendingImgs.forEach((img) => {
+      img.addEventListener("load", done, { once: true });
+      img.addEventListener("error", done, { once: true });
+    });
+  }
+}
+
 export function printVoterSlip(
   voter: any,
   size: "58mm" | "80mm" | "A4",
@@ -424,8 +517,6 @@ export function printMultipleVoterSlips(
   customLayout?: Partial<PrintLayoutConfig>
 ) {
   if (!voters || voters.length === 0) return;
-  const w = window.open("", "_blank", "width=460,height=700");
-  if (!w) return;
 
   const base = loadPrintLayoutFromStorage();
   const cfg: PrintLayoutConfig = {
@@ -745,8 +836,6 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
   )}px; color: #475569; }
 </style></head><body>
 ${slipsHtml}
-<script>window.onload = () => window.print();</script>
 </body></html>`;
-  w.document.write(html);
-  w.document.close();
+  printHtmlDocument(html);
 }
