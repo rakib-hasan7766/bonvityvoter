@@ -140,55 +140,127 @@ export function PushNotificationGate() {
 
 export function PushTestButton() {
   const [label, setLabel] = useState("📲 পুশ");
+  const [popup, setPopup] = useState<{
+    type: "success" | "warning" | "error";
+    title: string;
+    message: string;
+  } | null>(null);
 
   return (
-    <button
-      type="button"
-      onClick={async () => {
-        if (!isPushSupported()) {
-          alert(
-            "এই ব্রাউজার/ইন-অ্যাপ ব্রাউজারে পুশ সাপোর্ট নেই। অনুগ্রহ করে Chrome/Edge দিয়ে খুলুন অথবা iPhone-এ Share → Add to Home Screen করে অ্যাপ খুলুন।"
-          );
-          return;
-        }
-        setLabel("পাঠাচ্ছে...");
-        const subRes = await subscribeToWebPush();
-        if (!subRes.ok) {
-          setLabel("⚠️ সেটআপ বাকি");
-          alert(subRes.error || "পুশ সাবস্ক্রিপশন ব্যর্থ হয়েছে।");
-          setTimeout(() => setLabel("📲 পুশ"), 3000);
-          return;
-        }
-        const res = await triggerWebPush({
-          eventType: "test",
-          title: "বনভেটি ২০২৭ — টেস্ট নোটিফিকেশন",
-          body: "ফোনে পুশ নোটিফিকেশন সঠিকভাবে কাজ করছে ✓",
-          url: "/dashboard",
-        });
-        if (res.skipped) {
-          setLabel("⚠️ Key নেই");
-          alert(
-            "Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY এবং SUPABASE_SERVICE_ROLE_KEY যোগ করে Redeploy করুন।"
-          );
-        } else if (!res.ok) {
-          setLabel("❌ ব্যর্থ");
-          alert(res.error || "পুশ পাঠানো যায়নি।");
-        } else if ((res.sent ?? 0) > 0) {
-          setLabel(`✓ ${res.sent}টি`);
-        } else {
-          setLabel("⚠️ ০টি");
-          alert(
-            res.errors && res.errors.length > 0
-              ? `Push Error: ${res.errors[0]}`
-              : "কোনো সাবস্ক্রাইব করা ডিভাইস পাওয়া যায়নি।"
-          );
-        }
-        setTimeout(() => setLabel("📲 পুশ"), 3500);
-      }}
-      title="পুশ নোটিফিকেশন টেস্ট করুন"
-      className="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
-    >
-      <span>{label}</span>
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={async () => {
+          if (!isPushSupported()) {
+            setPopup({
+              type: "warning",
+              title: "ব্রাউজার সাপোর্ট নেই",
+              message:
+                "এই ব্রাউজার/ইন-অ্যাপ ব্রাউজারে পুশ সাপোর্ট নেই। অনুগ্রহ করে Chrome/Edge দিয়ে খুলুন অথবা iPhone-এ Share → Add to Home Screen করে অ্যাপ খুলুন।",
+            });
+            return;
+          }
+          setLabel("পাঠাচ্ছে...");
+          const subRes = await subscribeToWebPush();
+          if (!subRes.ok) {
+            setLabel("⚠️ সেটআপ বাকি");
+            setPopup({
+              type: "error",
+              title: "সাবস্ক্রিপশন ব্যর্থ",
+              message: subRes.error || "পুশ সাবস্ক্রিপশন ব্যর্থ হয়েছে।",
+            });
+            setTimeout(() => setLabel("📲 পুশ"), 3000);
+            return;
+          }
+          const res = await triggerWebPush({
+            eventType: "test",
+            title: "বনভেটি ২০২৭ — টেস্ট নোটিফিকেশন",
+            body: "ফোনে পুশ নোটিফিকেশন সঠিকভাবে কাজ করছে ✓",
+            url: "/dashboard",
+          });
+          if (res.skipped) {
+            setLabel("⚠️ Key নেই");
+            setPopup({
+              type: "warning",
+              title: "VAPID / Service Key সেট নেই",
+              message:
+                "Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY এবং SUPABASE_SERVICE_ROLE_KEY যোগ করে Redeploy করুন।",
+            });
+          } else if (!res.ok) {
+            setLabel("❌ ব্যর্থ");
+            setPopup({
+              type: "error",
+              title: "পুশ পাঠানো যায়নি",
+              message: res.error || "পুশ পাঠানো যায়নি।",
+            });
+          } else if ((res.sent ?? 0) > 0) {
+            setLabel(`✓ ${res.sent}টি`);
+            setPopup({
+              type: "success",
+              title: "পুশ নোটিফিকেশন পাঠানো হয়েছে",
+              message: `আপনার ${res.sent}টি ডিভাইসে টেস্ট নোটিফিকেশন পাঠানো হয়েছে!`,
+            });
+          } else {
+            setLabel("⚠️ ০টি");
+            setPopup({
+              type: "warning",
+              title: "কোনো ডিভাইস পাওয়া যায়নি",
+              message:
+                res.errors && res.errors.length > 0
+                  ? `Push Error: ${res.errors[0]}`
+                  : "কোনো সাবস্ক্রাইব করা ডিভাইস পাওয়া যায়নি।",
+            });
+          }
+          setTimeout(() => setLabel("📲 পুশ"), 3500);
+        }}
+        title="পুশ নোটিফিকেশন টেস্ট করুন"
+        className="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
+      >
+        <span>{label}</span>
+      </button>
+
+      {popup && (
+        <div
+          className="fixed inset-0 z-[130] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setPopup(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-white text-slate-900 border border-slate-200 shadow-2xl overflow-hidden"
+          >
+            <div
+              className={`px-5 py-4 flex items-center gap-3 text-white ${
+                popup.type === "success"
+                  ? "bg-emerald-700"
+                  : popup.type === "warning"
+                  ? "bg-amber-600"
+                  : "bg-rose-600"
+              }`}
+            >
+              <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center text-lg font-black shrink-0">
+                {popup.type === "success"
+                  ? "✓"
+                  : popup.type === "warning"
+                  ? "!"
+                  : "✕"}
+              </span>
+              <h3 className="text-sm font-extrabold">{popup.title}</h3>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                {popup.message}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPopup(null)}
+                className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              >
+                ঠিক আছে
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

@@ -20,7 +20,7 @@ interface PushRequestBody {
 
 export async function POST(req: NextRequest) {
   try {
-    const wp = getWebPush();
+    const wp = await getWebPush();
     const admin = getSupabaseAdmin();
     if (!wp || !admin) {
       return NextResponse.json(
