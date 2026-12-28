@@ -17,6 +17,7 @@ export function FamilyModal({
   familyGen2,
   familyGen3,
   isUser,
+  isVolunteer = false,
   canViewVoterDob,
   printLayout,
   onClose,
@@ -32,6 +33,7 @@ export function FamilyModal({
   familyGen2: FamilyRelation<Voter>[];
   familyGen3: FamilyRelation<Voter>[];
   isUser: boolean;
+  isVolunteer?: boolean;
   canViewVoterDob: (voterId: string) => boolean;
   printLayout: PrintLayoutConfig;
   onClose: () => void;
@@ -109,7 +111,7 @@ export function FamilyModal({
                 aria-label={`${v.name} নির্বাচন`}
               />
             )}
-            {!isUser && (
+            {!isUser && !isVolunteer && (
               <span className="text-[10px] font-bold bg-slate-900 text-white px-2 py-0.5 rounded-full">
                 #{toBn(v.serial_no)}
               </span>

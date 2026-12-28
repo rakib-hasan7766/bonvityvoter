@@ -371,7 +371,7 @@ export function SearchTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {!isUser && (
+                    {!isUser && !isVolunteer && (
                       <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                         #{toBn(v.serial_no)}
                       </span>

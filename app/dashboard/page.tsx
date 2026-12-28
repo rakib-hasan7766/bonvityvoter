@@ -276,7 +276,9 @@ export default function DashboardPage() {
   );
   const dailySearchLimit = profile?.daily_search_limit ?? 5;
   const dailyCardLimit = isVolunteer
-    ? profile?.daily_card_limit ?? 30
+    ? profile?.daily_card_limit && profile.daily_card_limit !== 20
+      ? profile.daily_card_limit
+      : 30
     : profile?.daily_card_limit ?? 20;
 
   function showAlert(
@@ -2711,6 +2713,7 @@ export default function DashboardPage() {
           familyGen2={familyGen2}
           familyGen3={familyGen3}
           isUser={isUser}
+          isVolunteer={isVolunteer}
           canViewVoterDob={canViewVoterDob}
           printLayout={printLayout}
           onClose={closeModal}
