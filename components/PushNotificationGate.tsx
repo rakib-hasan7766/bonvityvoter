@@ -139,25 +139,24 @@ export function PushNotificationGate() {
 }
 
 export function PushTestButton() {
-  const [label, setLabel] = useState("📲 টেস্ট পুশ");
-  const [supported, setSupported] = useState(false);
-
-  useEffect(() => {
-    setSupported(isPushSupported());
-  }, []);
-
-  if (!supported) return null;
+  const [label, setLabel] = useState("📲 পুশ");
 
   return (
     <button
       type="button"
       onClick={async () => {
+        if (!isPushSupported()) {
+          alert(
+            "এই ব্রাউজার/ইন-অ্যাপ ব্রাউজারে পুশ সাপোর্ট নেই। অনুগ্রহ করে Chrome/Edge দিয়ে খুলুন অথবা iPhone-এ Share → Add to Home Screen করে অ্যাপ খুলুন।"
+          );
+          return;
+        }
         setLabel("পাঠাচ্ছে...");
         const subRes = await subscribeToWebPush();
         if (!subRes.ok) {
-          setLabel("⚠️ সেটআপ অসম্পূর্ণ");
+          setLabel("⚠️ সেটআপ বাকি");
           alert(subRes.error || "পুশ সাবস্ক্রিপশন ব্যর্থ হয়েছে।");
-          setTimeout(() => setLabel("📲 টেস্ট পুশ"), 3000);
+          setTimeout(() => setLabel("📲 পুশ"), 3000);
           return;
         }
         const res = await triggerWebPush({
@@ -167,25 +166,27 @@ export function PushTestButton() {
           url: "/dashboard",
         });
         if (res.skipped) {
-          setLabel("⚠️ Key সেট নেই");
-          alert("Vercel-এ VAPID_PRIVATE_KEY এবং SUPABASE_SERVICE_ROLE_KEY যোগ করে Redeploy করুন।");
+          setLabel("⚠️ Key নেই");
+          alert(
+            "Vercel-এ NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY এবং SUPABASE_SERVICE_ROLE_KEY যোগ করে Redeploy করুন।"
+          );
         } else if (!res.ok) {
           setLabel("❌ ব্যর্থ");
           alert(res.error || "পুশ পাঠানো যায়নি।");
         } else if ((res.sent ?? 0) > 0) {
-          setLabel(`✓ ${res.sent}টি ডিভাইসে গেছে`);
+          setLabel(`✓ ${res.sent}টি`);
         } else {
-          setLabel("⚠️ ০টি ডিভাইস");
+          setLabel("⚠️ ০টি");
           alert(
             res.errors && res.errors.length > 0
               ? `Push Error: ${res.errors[0]}`
               : "কোনো সাবস্ক্রাইব করা ডিভাইস পাওয়া যায়নি।"
           );
         }
-        setTimeout(() => setLabel("📲 টেস্ট পুশ"), 3500);
+        setTimeout(() => setLabel("📲 পুশ"), 3500);
       }}
       title="পুশ নোটিফিকেশন টেস্ট করুন"
-      className="text-[11px] bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1"
+      className="text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg cursor-pointer inline-flex items-center gap-1 shrink-0"
     >
       <span>{label}</span>
     </button>
