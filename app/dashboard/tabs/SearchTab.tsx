@@ -493,13 +493,13 @@ export function SearchTab({
                         className="w-7 h-7"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.3"
+                        strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <circle cx="10" cy="14" r="5" />
-                        <path d="M19 5l-5.4 5.4" />
-                        <path d="M15 5h4v4" />
+                        <circle cx="12" cy="7" r="3.8" />
+                        <path d="M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" />
+                        <path d="m10 14 2 2.2 2-2.2" />
                       </svg>
                     ) : (
                       <svg
@@ -507,13 +507,13 @@ export function SearchTab({
                         className="w-7 h-7"
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth="2.3"
+                        strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       >
-                        <circle cx="12" cy="9" r="5" />
-                        <path d="M12 14v7" />
-                        <path d="M9 18h6" />
+                        <circle cx="12" cy="7.5" r="3.3" />
+                        <path d="M7.5 11.5C7 7.5 8.5 3.5 12 3.5s5 4 4.5 8" />
+                        <path d="M6.5 21l2-6.2a3.6 3.6 0 0 1 7 0l2 6.2H6.5Z" />
                       </svg>
                     )}
                   </div>

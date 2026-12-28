@@ -216,11 +216,13 @@ th{background:#f1f5f9}
           label="মোট ভোটার"
           value={toBn(stats.total)}
           color="emerald"
+          iconType="total"
         />
         <StatCard
           label="পুরুষ / মহিলা"
           value={`${toBn(stats.male)} / ${toBn(stats.female)}`}
           color="sky"
+          iconType="gender"
         />
         <StatCard
           label="স্লিপ দেওয়া হয়েছে"
@@ -228,11 +230,13 @@ th{background:#f1f5f9}
             stats.total ? Math.round((stats.given / stats.total) * 100) : 0
           }%)`}
           color="amber"
+          iconType="given"
         />
         <StatCard
           label="স্লিপ বাকি"
           value={toBn(stats.remaining)}
           color="violet"
+          iconType="remaining"
         />
       </div>
 
@@ -453,10 +457,12 @@ function StatCard({
   label,
   value,
   color,
+  iconType,
 }: {
   label: string;
   value: string;
   color: string;
+  iconType: "total" | "gender" | "given" | "remaining";
 }) {
   const colors: Record<string, string> = {
     emerald: "from-blue-500 to-blue-700",
@@ -467,10 +473,39 @@ function StatCard({
   return (
     <div className="bg-white border border-blue-100 rounded-xl p-4 shadow-sm">
       <div
-        className={`w-9 h-9 rounded-lg bg-gradient-to-br ${
+        className={`w-10 h-10 rounded-xl bg-gradient-to-br ${
           colors[color] || colors.emerald
-        } mb-2.5`}
-      />
+        } flex items-center justify-center text-white shadow-xs mb-2.5`}
+      >
+        {iconType === "total" && (
+          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </svg>
+        )}
+        {iconType === "gender" && (
+          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="8" cy="7" r="3" />
+            <path d="M3 20v-1.5a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4V20" />
+            <circle cx="17" cy="8" r="2.5" />
+            <path d="M13.5 20l1.5-5a2.5 2.5 0 0 1 4.5 0l1.5 5h-7.5Z" />
+          </svg>
+        )}
+        {iconType === "given" && (
+          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 12l2 2 4-4" />
+            <rect x="4" y="4" width="16" height="16" rx="3" />
+          </svg>
+        )}
+        {iconType === "remaining" && (
+          <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        )}
+      </div>
       <p className="text-xs sm:text-[13px] text-slate-500 font-medium">{label}</p>
       <p className="text-lg sm:text-xl font-bold text-slate-900 mt-0.5">{value}</p>
     </div>
