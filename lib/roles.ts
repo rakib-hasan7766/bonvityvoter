@@ -13,7 +13,8 @@ export type DashboardTabKey =
   | "recycle"
   | "my_opinions"
   | "activity_log"
-  | "my_info";
+  | "my_info"
+  | "public_info";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
@@ -159,6 +160,10 @@ export function canViewMyInfo(role?: string | null): boolean {
   return isUserRole(role);
 }
 
+export function canManagePublicInfo(role?: string | null): boolean {
+  return isAdminRole(role);
+}
+
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
   if (r === "user") return ["search", "my_info", "my_opinions"];
@@ -169,6 +174,7 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
     "opinions",
     "requests",
     "notice",
+    "public_info",
     "upload",
     "print",
     "settings",

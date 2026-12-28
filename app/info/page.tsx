@@ -1,0 +1,265 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  DEFAULT_PUBLIC_INFO,
+  NATIONAL_EMERGENCY_NUMBERS,
+  PublicInfoData,
+  fetchPublicInfo,
+} from "@/lib/public-info";
+
+export default function PublicInfoPage() {
+  const [info, setInfo] = useState<PublicInfoData>(DEFAULT_PUBLIC_INFO);
+  const [loading, setLoading] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchPublicInfo()
+      .then((data) => {
+        if (active) setInfo(data);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const publishedNews = info.news.filter((n) => n.published);
+
+  async function handleSharePage() {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    if ((navigator as any).share) {
+      try {
+        await (navigator as any).share({
+          title: "বনভেটি • ভোটকেন্দ্র, জরুরি নম্বর ও সরকারি সেবা",
+          url,
+        });
+        return;
+      } catch {}
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {}
+  }
+
+  return (
+    <div className="min-h-screen bg-[#030816] text-slate-100 pb-20">
+      <header className="sticky top-0 z-40 bg-[#030816]/90 backdrop-blur-md border-b border-white/10">
+        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs shrink-0"
+            >
+              ← হোম
+            </Link>
+            <p className="text-xs sm:text-sm font-extrabold truncate">
+              বনভেটি • তথ্য, জরুরি নম্বর ও সেবা গাইড
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSharePage}
+            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer shrink-0"
+          >
+            {copied ? "লিংক কপি হয়েছে ✓" : "শেয়ার করুন"}
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-5xl mx-auto px-4 py-8 space-y-10">
+        {loading && (
+          <div className="text-xs text-slate-400 text-center py-4">
+            তথ্য লোড হচ্ছে...
+          </div>
+        )}
+
+        {/* নির্বাচনের খবর */}
+        <section id="news" className="space-y-4">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              নির্বাচন আপডেট
+            </span>
+            <h1 className="text-xl sm:text-2xl font-black mt-1">
+              নির্বাচনের খবর ও ঘোষণা
+            </h1>
+          </div>
+          {publishedNews.length === 0 ? (
+            <div className="glass-card rounded-2xl p-5 text-xs text-slate-400 border border-white/10">
+              বর্তমানে কোনো নতুন খবর প্রকাশিত হয়নি।
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {publishedNews.map((n) => (
+                <article
+                  key={n.id}
+                  className="glass-card rounded-2xl p-4 border border-emerald-400/20 space-y-2"
+                >
+                  <h2 className="text-sm sm:text-base font-extrabold text-white">
+                    {n.title}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 whitespace-pre-line leading-relaxed">
+                    {n.body}
+                  </p>
+                  <p className="text-[10px] text-slate-400">
+                    {new Date(n.created_at).toLocaleDateString("bn-BD", {
+                      dateStyle: "medium",
+                    })}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* ভোটকেন্দ্রের তালিকা */}
+        <section id="centers" className="space-y-4">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              ভোটকেন্দ্র
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              ভোটকেন্দ্রের নাম ও ঠিকানা
+            </h2>
+          </div>
+          {info.centers.length === 0 ? (
+            <div className="glass-card rounded-2xl p-5 text-xs text-slate-400 border border-white/10">
+              ভোটকেন্দ্রের তালিকা শীঘ্রই যুক্ত হবে।
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {info.centers.map((c) => (
+                <div
+                  key={c.id}
+                  className="glass-card rounded-2xl p-4 border border-white/10 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-white">
+                      {c.name}
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-1">{c.address}</p>
+                  </div>
+                  {c.mapUrl && (
+                    <a
+                      href={c.mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs font-bold"
+                    >
+                      Google Map-এ দেখুন →
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* জরুরি নম্বর */}
+        <section id="emergency" className="space-y-4">
+          <div>
+            <span className="text-amber-400 font-bold text-xs tracking-widest uppercase">
+              জরুরি হেল্পলাইন
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              জাতীয় ও স্থানীয় জরুরি নম্বর
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {NATIONAL_EMERGENCY_NUMBERS.map((item) => (
+              <a
+                key={item.number}
+                href={`tel:${item.number}`}
+                className="glass-card rounded-2xl p-4 border border-amber-400/25 hover:border-amber-400/60 transition space-y-1.5"
+              >
+                <p className="text-xl sm:text-2xl font-black text-amber-400">
+                  {item.display}
+                </p>
+                <p className="text-xs sm:text-sm font-bold text-white">
+                  {item.title}
+                </p>
+                <p className="text-[11px] text-slate-400">{item.desc}</p>
+              </a>
+            ))}
+          </div>
+
+          {info.localContacts.length > 0 && (
+            <div className="space-y-2.5 pt-2">
+              <h3 className="text-sm font-extrabold text-emerald-300">
+                স্থানীয় জরুরি নম্বর (থানা, UNO, ইউনিয়ন ও হাসপাতাল)
+              </h3>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {info.localContacts.map((lc) => (
+                  <a
+                    key={lc.id}
+                    href={`tel:${lc.phone}`}
+                    className="glass-card rounded-2xl p-4 border border-white/10 hover:border-emerald-400/40 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">
+                        {lc.category}
+                      </span>
+                      <p className="text-sm font-bold text-white mt-1 truncate">
+                        {lc.title}
+                      </p>
+                      {lc.note && (
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {lc.note}
+                        </p>
+                      )}
+                    </div>
+                    <span className="text-sm font-extrabold text-emerald-300 shrink-0">
+                      📞 {lc.phone}
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* সরকারি সেবা গাইড */}
+        <section id="guides" className="space-y-4">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              নাগরিক সেবা
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              সরকারি সেবা গাইড
+            </h2>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {info.serviceGuides.map((g) => (
+              <div
+                key={g.id}
+                className="glass-card rounded-2xl p-4 border border-white/10 space-y-2.5"
+              >
+                <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+                  {g.title}
+                </h3>
+                <p className="text-[11px] text-slate-300">
+                  <strong className="text-white">কোথায় যাবেন:</strong>{" "}
+                  {g.office}
+                </p>
+                <p className="text-[11px] text-slate-300">
+                  <strong className="text-white">প্রয়োজনীয় কাগজপত্র:</strong>{" "}
+                  {g.documents}
+                </p>
+                <div className="bg-white/5 rounded-xl p-2.5 text-[11px] text-slate-200 whitespace-pre-line leading-relaxed">
+                  {g.steps}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

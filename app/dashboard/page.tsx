@@ -31,6 +31,7 @@ import {
   canManageAreas,
   canManageNotice,
   canManagePrintLayout,
+  canManagePublicInfo,
   canManageRequests,
   canManageSettings,
   canManageUsers,
@@ -49,6 +50,13 @@ import {
   isUserRole,
   normalizeRole,
 } from "@/lib/roles";
+import {
+  DEFAULT_PUBLIC_INFO,
+  PUBLIC_INFO_KEY,
+  PublicInfoData,
+  parsePublicInfo,
+  savePublicInfo,
+} from "@/lib/public-info";
 import { downloadVoterExcelBackup } from "@/lib/excel-backup";
 import { queueViewActivity } from "@/lib/activity-logger";
 import {
@@ -92,6 +100,7 @@ import { MyInfoTab } from "./tabs/MyInfoTab";
 import { ActivityLogTab } from "./tabs/ActivityLogTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
+import { PublicInfoTab } from "./tabs/PublicInfoTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { UsersTab } from "./tabs/UsersTab";
@@ -225,6 +234,9 @@ export default function DashboardPage() {
   const [exportingBackup, setExportingBackup] = useState(false);
   const [activityLogs, setActivityLogs] = useState<ActivityLogRow[]>([]);
   const [refreshingLogs, setRefreshingLogs] = useState(false);
+  const [publicInfo, setPublicInfo] =
+    useState<PublicInfoData>(DEFAULT_PUBLIC_INFO);
+  const [savingPublicInfo, setSavingPublicInfo] = useState(false);
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -403,6 +415,7 @@ export default function DashboardPage() {
         "gallery_4",
         "print_layout_config",
         "site_settings_v1",
+        PUBLIC_INFO_KEY,
       ]);
     if (!data) return;
     const nextGallery = [...DEFAULT_GALLERY];
@@ -450,6 +463,8 @@ export default function DashboardPage() {
         } catch {}
       } else if (row.key === "site_settings_v1" && row.value) {
         setSiteSettings(parseSiteSettings(row.value));
+      } else if (row.key === PUBLIC_INFO_KEY && row.value) {
+        setPublicInfo(parsePublicInfo(row.value));
       }
     });
     setGalleryUrls(nextGallery);
@@ -799,6 +814,19 @@ export default function DashboardPage() {
       showAlert("ছবি সেভ ব্যর্থ: " + (err?.message || ""), "error");
     } finally {
       setSavingImages(false);
+    }
+  }
+
+  async function handleSavePublicInfo(nextInfo?: PublicInfoData) {
+    if (!canManagePublicInfo(role)) return;
+    setSavingPublicInfo(true);
+    try {
+      await savePublicInfo(nextInfo || publicInfo);
+      showToast("পাবলিক তথ্য সেভ হয়েছে ✓");
+    } catch (err: any) {
+      showAlert("তথ্য সেভ ব্যর্থ: " + (err?.message || ""), "error");
+    } finally {
+      setSavingPublicInfo(false);
     }
   }
 
@@ -1986,6 +2014,12 @@ export default function DashboardPage() {
       show: canManageNotice(role),
     },
     {
+      k: "public_info",
+      label: "তথ্য ও খবর",
+      badge: 0,
+      show: canManagePublicInfo(role),
+    },
+    {
       k: "upload",
       label: "এক্সেল আপলোড",
       badge: 0,
@@ -2277,6 +2311,15 @@ export default function DashboardPage() {
             setGalleryUrls={setGalleryUrls}
             savingImages={savingImages}
             onSaveImages={saveSiteImages}
+          />
+        )}
+
+        {tab === "public_info" && canManagePublicInfo(role) && (
+          <PublicInfoTab
+            publicInfo={publicInfo}
+            setPublicInfo={setPublicInfo}
+            saving={savingPublicInfo}
+            onSave={handleSavePublicInfo}
           />
         )}
 

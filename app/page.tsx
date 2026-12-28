@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
+import {
+  DEFAULT_PUBLIC_INFO,
+  PUBLIC_INFO_KEY,
+  PublicInfoData,
+  parsePublicInfo,
+} from "@/lib/public-info";
 import AdminLoginModal from "@/components/AdminLoginModal";
 
 const DEFAULT: Record<string, string> = {
@@ -153,6 +160,8 @@ export default function Home() {
     created_at?: string;
     updated_at?: string;
   } | null>(null);
+  const [publicInfo, setPublicInfo] =
+    useState<PublicInfoData>(DEFAULT_PUBLIC_INFO);
 
   useEffect(() => {
     try {
@@ -277,6 +286,9 @@ export default function Home() {
               setNoticeSeen(true);
             }
           } catch {}
+        }
+        if (map[PUBLIC_INFO_KEY]) {
+          setPublicInfo(parsePublicInfo(map[PUBLIC_INFO_KEY]));
         }
       }
     })();
@@ -1034,6 +1046,97 @@ export default function Home() {
               <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* ================= PUBLIC INFO & CENTERS ================= */}
+      <section id="public-info" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 reveal">
+        <div className="flex items-end justify-between gap-3 flex-wrap">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              ভোটকেন্দ্র ও জরুরি তথ্য
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black mt-2">
+              নির্বাচনের <span className="grad-text">খবর</span> ও কেন্দ্র
+            </h2>
+          </div>
+          <Link
+            href="/info"
+            className="px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-xs sm:text-sm font-bold transition"
+          >
+            জরুরি নম্বর ও সরকারি সেবা গাইড →
+          </Link>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-4 mt-7">
+          <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+            <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+              সর্বশেষ নির্বাচনের খবর
+            </h3>
+            {publicInfo.news.filter((n) => n.published).length === 0 ? (
+              <p className="text-xs text-slate-400">
+                এখনও কোনো খবর প্রকাশিত হয়নি।
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {publicInfo.news
+                  .filter((n) => n.published)
+                  .slice(0, 3)
+                  .map((n) => (
+                    <div
+                      key={n.id}
+                      className="bg-white/5 border border-white/10 rounded-xl p-3 space-y-1"
+                    >
+                      <p className="text-xs sm:text-sm font-bold text-white">
+                        {n.title}
+                      </p>
+                      <p className="text-xs text-slate-300 line-clamp-2">
+                        {n.body}
+                      </p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+
+          <div className="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+            <h3 className="text-sm sm:text-base font-extrabold text-emerald-300">
+              ভোটকেন্দ্রের তালিকা
+            </h3>
+            {publicInfo.centers.length === 0 ? (
+              <p className="text-xs text-slate-400">
+                ভোটকেন্দ্রের তথ্য শীঘ্রই যুক্ত হবে।
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {publicInfo.centers.slice(0, 4).map((center) => (
+                  <div
+                    key={center.id}
+                    className="bg-white/5 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-bold text-white truncate">
+                        {center.name}
+                      </p>
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {center.address}
+                      </p>
+                    </div>
+                    {center.mapUrl && (
+                      <a
+                        href={center.mapUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold shrink-0"
+                      >
+                        ম্যাপ →
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
 
