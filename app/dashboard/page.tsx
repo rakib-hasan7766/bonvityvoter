@@ -213,7 +213,7 @@ export default function DashboardPage() {
   const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
   const [userSearch, setUserSearch] = useState("");
   const [userRoleFilter, setUserRoleFilter] = useState<
-    "all" | "user" | "manager" | "admin" | "super_admin"
+    "all" | "user" | "volunteer" | "manager" | "admin" | "super_admin"
   >("all");
   const [managerAreas, setManagerAreas] = useState<ManagerAreaRow[]>([]);
   const [requests, setRequests] = useState<DeleteRequestRow[]>([]);
@@ -264,6 +264,7 @@ export default function DashboardPage() {
   const isSuperAdmin = isSuperAdminRole(role);
   const isAdmin = isAdminRole(role);
   const isManager = isManagerRole(role);
+  const isVolunteer = isVolunteerRole(role);
   const isUser = isUserRole(role);
   const hasGlobalDob =
     isAdmin || isManager || profile?.can_view_dob === true;
@@ -274,7 +275,9 @@ export default function DashboardPage() {
     [hasGlobalDob, approvedDobVoterIds]
   );
   const dailySearchLimit = profile?.daily_search_limit ?? 5;
-  const dailyCardLimit = profile?.daily_card_limit ?? 20;
+  const dailyCardLimit = isVolunteer
+    ? profile?.daily_card_limit ?? 30
+    : profile?.daily_card_limit ?? 20;
 
   function showAlert(
     message: string,
@@ -1288,11 +1291,11 @@ export default function DashboardPage() {
       showAlert("বর্তমানে কার্ড দেখা সাময়িকভাবে বন্ধ আছে।", "warning");
       return;
     }
-    if (isUser && cardOpensRef.current >= dailyCardLimit) {
+    if ((isUser || isVolunteer) && cardOpensRef.current >= dailyCardLimit) {
       showAlert(`আজকের ${dailyCardLimit}টি কার্ড দেখার লিমিট শেষ!`, "warning");
       return;
     }
-    if (isUser) {
+    if (isUser || isVolunteer) {
       cardOpensRef.current += 1;
       setCardOpens(cardOpensRef.current);
       recordActivity("card_open_count");
@@ -2406,6 +2409,7 @@ export default function DashboardPage() {
             activeAreaName={activeAreaName}
             votersCount={voters.length}
             isUser={isUser}
+            isVolunteer={isVolunteer}
             isManager={isManager}
             isAdmin={isAdmin}
             dailySearchLimit={dailySearchLimit}

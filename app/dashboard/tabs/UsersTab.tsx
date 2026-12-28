@@ -60,9 +60,9 @@ export function UsersTab({
   filteredUsers: UserProfile[];
   userSearch: string;
   setUserSearch: (v: string) => void;
-  userRoleFilter: "all" | "user" | "manager" | "admin" | "super_admin";
+  userRoleFilter: "all" | "user" | "volunteer" | "manager" | "admin" | "super_admin";
   setUserRoleFilter: (
-    v: "all" | "user" | "manager" | "admin" | "super_admin"
+    v: "all" | "user" | "volunteer" | "manager" | "admin" | "super_admin"
   ) => void;
   userActivities: Record<
     string,
@@ -221,6 +221,7 @@ export function UsersTab({
                 options={[
                   { value: "all", label: "সব রোল" },
                   { value: "user", label: "ইউজার" },
+                  { value: "volunteer", label: "স্বেচ্ছাসেবক" },
                   { value: "manager", label: "ম্যানেজার" },
                   { value: "admin", label: "অ্যাডমিন" },
                   { value: "super_admin", label: "সুপার অ্যাডমিন" },
