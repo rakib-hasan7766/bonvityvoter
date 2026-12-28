@@ -35,6 +35,7 @@ import {
   canManageRequests,
   canManageSettings,
   canManageUsers,
+  canManageVolunteers,
   canUploadVoters,
   canViewActivityLog,
   canViewMyInfo,
@@ -75,6 +76,7 @@ import {
   OpinionRow,
   UploadRow,
   UserProfile,
+  VolunteerApplicationRow,
   Voter,
 } from "@/lib/dashboard-types";
 import PrintLayoutSection from "@/components/PrintLayoutSection";
@@ -101,6 +103,7 @@ import { ActivityLogTab } from "./tabs/ActivityLogTab";
 import { RequestsTab } from "./tabs/RequestsTab";
 import { NoticeTab } from "./tabs/NoticeTab";
 import { PublicInfoTab } from "./tabs/PublicInfoTab";
+import { VolunteersTab } from "./tabs/VolunteersTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { UsersTab } from "./tabs/UsersTab";
@@ -157,6 +160,10 @@ export default function DashboardPage() {
   );
   const [slipFilter, setSlipFilter] = useState<"all" | "given">("all");
   const [wardFilter, setWardFilter] = useState<string>("all");
+  const [tagFilter, setTagFilter] = useState<string>("all");
+  const [volunteerApps, setVolunteerApps] = useState<
+    VolunteerApplicationRow[]
+  >([]);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
@@ -486,7 +493,7 @@ export default function DashboardPage() {
       let q = supabase
         .from("voters")
         .select(
-          "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id"
+          "id,serial_no,name,gender,father_husband_name,mother_name,occupation,birth_date,age,address_full,area_id,ward_name,family_id,slip_given,slip_given_at,slip_given_by,is_starred,upload_id,campaign_tag,follow_up_note,voter_status"
         )
         .eq("is_deleted", false)
         .order("serial_no", { ascending: true })
@@ -542,6 +549,7 @@ export default function DashboardPage() {
       { data: reads },
       { data: batches },
       { data: logs },
+      { data: vols },
     ] = await Promise.all([
       supabase
         .from("users")
@@ -584,6 +592,12 @@ export default function DashboardPage() {
             .order("created_at", { ascending: false })
             .limit(300)
         : Promise.resolve({ data: [] }),
+      isAdminNow
+        ? supabase
+            .from("volunteer_applications")
+            .select("*")
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
     ]);
     const orderedAreas = applySavedAreaOrder((ar as AreaRow[]) || []);
     setAllUsers((u as UserProfile[]) || []);
@@ -592,6 +606,7 @@ export default function DashboardPage() {
     setAreas(orderedAreas);
     setDeleteBatches((batches as DeleteBatchRow[]) || []);
     setActivityLogs((logs as ActivityLogRow[]) || []);
+    setVolunteerApps((vols as VolunteerApplicationRow[]) || []);
     const readIds = new Set(
       (reads || []).map((r: { opinion_id: string }) => r.opinion_id)
     );
@@ -1102,7 +1117,12 @@ export default function DashboardPage() {
     async (explicitQ?: string, explicitSlip?: "all" | "given") => {
       const q = (explicitQ ?? query).trim();
       const slipMode = explicitSlip ?? slipFilter;
-      if (q.length < 1 && slipMode !== "given" && wardFilter === "all") {
+      if (
+        q.length < 1 &&
+        slipMode !== "given" &&
+        wardFilter === "all" &&
+        tagFilter === "all"
+      ) {
         setSearched(false);
         setResults([]);
         return;
@@ -1120,9 +1140,21 @@ export default function DashboardPage() {
         pool = pool.filter((v) => v.gender === genderFilter);
       if (!isUser && wardFilter !== "all")
         pool = pool.filter((v) => (v.ward_name || "সাধারণ") === wardFilter);
+      if (!isUser && tagFilter !== "all") {
+        if (tagFilter.startsWith("tag:")) {
+          const t = tagFilter.slice(4);
+          pool = pool.filter((v) => v.campaign_tag === t);
+        } else if (tagFilter.startsWith("status:")) {
+          const s = tagFilter.slice(7);
+          pool = pool.filter((v) => (v.voter_status || "active") === s);
+        }
+      }
       if (slipMode === "given") pool = pool.filter((v) => v.slip_given);
       let finalList: { voter: Voter; score: number }[] = [];
-      if (q.length < 1 && (slipMode === "given" || wardFilter !== "all")) {
+      if (
+        q.length < 1 &&
+        (slipMode === "given" || wardFilter !== "all" || tagFilter !== "all")
+      ) {
         finalList = pool
           .slice(0, isUser ? 20 : 300)
           .map((voter) => ({ voter, score: 100 }));
@@ -1176,6 +1208,7 @@ export default function DashboardPage() {
       genderFilter,
       slipFilter,
       wardFilter,
+      tagFilter,
       voters,
       isUser,
       dailySearchLimit,
@@ -1191,7 +1224,7 @@ export default function DashboardPage() {
   useEffect(() => {
     if (isUser) return;
     if (
-      (slipFilter === "given" || wardFilter !== "all") &&
+      (slipFilter === "given" || wardFilter !== "all" || tagFilter !== "all") &&
       query.trim().length === 0
     ) {
       performSearch("", slipFilter);
@@ -1214,6 +1247,7 @@ export default function DashboardPage() {
     genderFilter,
     slipFilter,
     wardFilter,
+    tagFilter,
     activeAreaId,
     voters.length,
   ]);
@@ -1795,6 +1829,67 @@ export default function DashboardPage() {
     return true;
   }
 
+  async function updateVoterFieldMeta(
+    voterId: string,
+    patch: {
+      campaign_tag?: string | null;
+      follow_up_note?: string;
+      voter_status?: string;
+    }
+  ) {
+    if (isUser) return;
+    const { data, error } = await supabase.rpc("update_voter_field_meta", {
+      p_voter_id: voterId,
+      p_campaign_tag: patch.campaign_tag ?? null,
+      p_clear_tag: patch.campaign_tag === null,
+      p_follow_up_note:
+        patch.follow_up_note !== undefined ? patch.follow_up_note : null,
+      p_voter_status: patch.voter_status ?? null,
+    });
+    if (error) {
+      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    if (data) {
+      const updated = data as Voter;
+      const updater = (x: Voter): Voter =>
+        x.id === voterId
+          ? {
+              ...x,
+              campaign_tag: updated.campaign_tag,
+              follow_up_note: updated.follow_up_note,
+              voter_status: updated.voter_status,
+            }
+          : x;
+      setAllVoters((prev) => prev.map(updater));
+      setResults((prev) =>
+        prev.map((r) =>
+          r.voter.id === voterId ? { ...r, voter: updater(r.voter) } : r
+        )
+      );
+      setModalStack((prev) =>
+        prev.map((m) =>
+          m.voter.id === voterId ? { ...m, voter: updater(m.voter) } : m
+        )
+      );
+      showToast("তথ্য সেভ হয়েছে ✓");
+    }
+  }
+
+  async function reviewVolunteerApplication(id: string, approve: boolean) {
+    if (!isAdmin) return;
+    const { error } = await supabase.rpc("review_volunteer_application", {
+      p_application_id: id,
+      p_approve: approve,
+    });
+    if (error) {
+      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    await loadAdminData();
+    showToast(approve ? "স্বেচ্ছাসেবক অনুমোদিত ✓" : "প্রত্যাখ্যাত");
+  }
+
   async function handleRequest(req: DeleteRequestRow, approve: boolean) {
     if (!isAdmin) return;
     try {
@@ -2006,6 +2101,12 @@ export default function DashboardPage() {
       label: "রিকোয়েস্ট",
       badge: pendingReqCount,
       show: canManageRequests(role),
+    },
+    {
+      k: "volunteers",
+      label: "স্বেচ্ছাসেবক",
+      badge: volunteerApps.filter((a) => a.status === "pending").length,
+      show: canManageVolunteers(role),
     },
     {
       k: "notice",
@@ -2230,6 +2331,8 @@ export default function DashboardPage() {
             setGenderFilter={setGenderFilter}
             slipFilter={slipFilter}
             setSlipFilter={setSlipFilter}
+            tagFilter={tagFilter}
+            setTagFilter={setTagFilter}
             searched={searched}
             setSearched={setSearched}
             results={results}
@@ -2290,6 +2393,14 @@ export default function DashboardPage() {
             userMap={userMap}
             onHandleRequest={handleRequest}
             onDeleteRequest={deleteRequestRow}
+          />
+        )}
+
+        {tab === "volunteers" && canManageVolunteers(role) && (
+          <VolunteersTab
+            applications={volunteerApps}
+            areaMap={areaMap}
+            onReview={reviewVolunteerApplication}
           />
         )}
 
@@ -2459,6 +2570,7 @@ export default function DashboardPage() {
           onOpenFamily={openFamilyFromVoter}
           onRequestDelete={handleDeleteVoter}
           onSubmitCorrection={submitVoterCorrection}
+          onUpdateFieldMeta={updateVoterFieldMeta}
         />
       )}
 

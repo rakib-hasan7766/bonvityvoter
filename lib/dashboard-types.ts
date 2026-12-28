@@ -17,6 +17,9 @@ export interface Voter {
   slip_given_by?: string | null;
   is_starred: boolean;
   upload_id?: string;
+  campaign_tag?: "supporter" | "undecided" | "expatriate" | "needs_transport" | string | null;
+  follow_up_note?: string | null;
+  voter_status?: "active" | "duplicate" | "deceased" | "expatriate" | string | null;
 }
 
 export interface UploadRow {
@@ -108,5 +111,17 @@ export interface ActivityLogRow {
   entity: string;
   entity_id?: string | null;
   details: Record<string, any>;
+  created_at: string;
+}
+
+export interface VolunteerApplicationRow {
+  id: string;
+  name: string;
+  phone: string;
+  area_id?: string | null;
+  ward_name?: string | null;
+  message?: string | null;
+  user_id?: string | null;
+  status: "pending" | "approved" | "rejected";
   created_at: string;
 }

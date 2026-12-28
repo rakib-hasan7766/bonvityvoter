@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Voter } from "@/lib/dashboard-types";
 import { PrintLayoutConfig, printVoterSlip } from "@/lib/print-slip";
@@ -15,6 +15,21 @@ const CORRECTION_FIELDS = [
   { value: "birth_date", label: "জন্ম তারিখ" },
   { value: "ward_name", label: "পাড়া" },
   { value: "address_full", label: "ঠিকানা" },
+];
+
+const TAG_OPTIONS = [
+  { value: "", label: "কোনো ট্যাগ নেই" },
+  { value: "supporter", label: "সমর্থক" },
+  { value: "undecided", label: "দোদুল্যমান" },
+  { value: "expatriate", label: "প্রবাসী / এলাকায় নেই" },
+  { value: "needs_transport", label: "যানবাহন লাগবে" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "সক্রিয় ভোটার" },
+  { value: "duplicate", label: "ডুপ্লিকেট" },
+  { value: "deceased", label: "মৃত" },
+  { value: "expatriate", label: "প্রবাসী" },
 ];
 
 export function VoterCardModal({
@@ -33,6 +48,7 @@ export function VoterCardModal({
   onOpenFamily,
   onRequestDelete,
   onSubmitCorrection,
+  onUpdateFieldMeta,
 }: {
   voter: Voter;
   areaName: string;
@@ -54,12 +70,31 @@ export function VoterCardModal({
     correctValue: string,
     reason?: string
   ) => Promise<boolean>;
+  onUpdateFieldMeta: (
+    voterId: string,
+    patch: {
+      campaign_tag?: string | null;
+      follow_up_note?: string;
+      voter_status?: string;
+    }
+  ) => Promise<void>;
 }) {
   const [corrOpen, setCorrOpen] = useState(false);
   const [corrField, setCorrField] = useState("name");
   const [corrValue, setCorrValue] = useState("");
   const [corrReason, setCorrReason] = useState("");
   const [submittingCorr, setSubmittingCorr] = useState(false);
+
+  const [tag, setTag] = useState<string>(voter.campaign_tag || "");
+  const [status, setStatus] = useState<string>(voter.voter_status || "active");
+  const [note, setNote] = useState<string>(voter.follow_up_note || "");
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  useEffect(() => {
+    setTag(voter.campaign_tag || "");
+    setStatus(voter.voter_status || "active");
+    setNote(voter.follow_up_note || "");
+  }, [voter.id, voter.campaign_tag, voter.voter_status, voter.follow_up_note]);
 
   return (
     <div
@@ -122,6 +157,53 @@ export function VoterCardModal({
                 : "স্লিপ দেওয়া হয়েছে মার্ক করুন"}
             </button>
           )}
+
+          {!isUser && (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+              <p className="text-xs font-bold text-slate-800">
+                ফলো-আপ ট্যাগ, ভোটার স্ট্যাটাস ও নোট (শুধু টিম দেখবে)
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <CustomSelect
+                  title="ট্যাগ"
+                  value={tag}
+                  onChange={setTag}
+                  options={TAG_OPTIONS}
+                />
+                <CustomSelect
+                  title="ভোটার স্ট্যাটাস"
+                  value={status}
+                  onChange={setStatus}
+                  options={STATUS_OPTIONS}
+                />
+              </div>
+              <div className="flex gap-2">
+                <input
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="ফলো-আপ নোট (যেমন: বিকেলে যাবেন / গাড়ি লাগবে)..."
+                  className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs select-text"
+                />
+                <button
+                  type="button"
+                  disabled={savingMeta}
+                  onClick={async () => {
+                    setSavingMeta(true);
+                    await onUpdateFieldMeta(voter.id, {
+                      campaign_tag: tag || null,
+                      follow_up_note: note,
+                      voter_status: status,
+                    });
+                    setSavingMeta(false);
+                  }}
+                  className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer shrink-0"
+                >
+                  {savingMeta ? "..." : "সেভ"}
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-2">
             <button
               onClick={() => onShare(voter)}
