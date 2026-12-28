@@ -2023,12 +2023,37 @@ export default function DashboardPage() {
     const ex = managerAreas.find(
       (m) => m.manager_id === managerId && m.area_id === areaId
     );
-    if (ex) await supabase.from("manager_areas").delete().eq("id", ex.id);
-    else
-      await supabase
+    let err: any = null;
+    if (ex) {
+      const res = await supabase
+        .from("manager_areas")
+        .delete()
+        .eq("manager_id", managerId)
+        .eq("area_id", areaId);
+      err = res.error;
+    } else {
+      const res = await supabase
         .from("manager_areas")
         .insert({ manager_id: managerId, area_id: areaId });
+      err = res.error;
+    }
+
+    if (err) {
+      const rpcRes = await supabase.rpc("toggle_manager_area", {
+        p_manager_id: managerId,
+        p_area_id: areaId,
+      });
+      if (rpcRes.error) {
+        showAlert(
+          rpcRes.error.message || err.message || "এলাকা পরিবর্তন করা যায়নি।",
+          "error"
+        );
+        return;
+      }
+    }
+
     await loadAdminData();
+    showToast(ex ? "এলাকা সরানো হয়েছে ✓" : "এলাকা যুক্ত হয়েছে ✓");
   }
 
   async function handleAddArea(e: React.FormEvent) {
