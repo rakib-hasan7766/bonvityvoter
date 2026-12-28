@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
+import { PushNotificationGate } from "@/components/PushNotificationGate";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="overflow-x-hidden">
         {children}
         <PwaInstallBanner />
+        <PushNotificationGate />
       </body>
     </html>
   );
