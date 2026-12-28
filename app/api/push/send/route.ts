@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSupabaseAdmin, getWebPush } from "@/lib/web-push-server";
+import {
+  getSupabaseAdmin,
+  getWebPush,
+  verifyCallerUserId,
+} from "@/lib/web-push-server";
 
 export type PushEventType =
   | "notice"
@@ -45,9 +49,8 @@ export async function POST(req: NextRequest) {
     let callerId: string | null = null;
     let callerRole: string | null = null;
     if (token) {
-      const { data: userData } = await admin.auth.getUser(token);
-      if (userData?.user?.id) {
-        callerId = userData.user.id;
+      callerId = await verifyCallerUserId(token);
+      if (callerId) {
         const { data: profileRow } = await admin
           .from("users")
           .select("role")
