@@ -63,6 +63,7 @@ const EC_LIGATURE_MAP: Record<string, string> = {
   "\u0122": "ন্ত",
   "\u0128": "ন্ন",
   "\u008C": "ন্ট",
+  "\u0152": "ন্ট",
   "\u0154": "শ্চ",
   "\u00F5": "জ্জ",
   "\u0186": "হু",
@@ -75,6 +76,7 @@ const EC_LIGATURE_MAP: Record<string, string> = {
   "\u0171": "স্ত্র",
   "\u012F": "ন্য",
   "\u008B": "ধ",
+  "\u2039": "ধ",
   "\u00D7": "ক্ত",
   "\u0184": "শু",
   "\u0144": "ম্ব",
@@ -90,14 +92,17 @@ const EC_LIGATURE_MAP: Record<string, string> = {
   "\u015E": "স্ট",
   "\u0170": "স্র",
   "\u00FA": "জ্ব",
+  "\u016F": "জ্ব",
   "\u0127": "ন্দ্র",
   "\u012A": "দ্দা",
   "\u0098": "হ্",
+  "\u02DC": "হ্",
   "\u0150": "ল্প",
   "\u0131": "প্ল",
   "\u0162": "স্ট্র",
   "\u00FD": "ঞ্জ",
   "\u010B": "ন",
+  "\u0164": "র্ট",
   "\u0165": "র্ত",
   "\u0163": "র্ট",
   "\u0160": "ষ্ট",
@@ -105,6 +110,9 @@ const EC_LIGATURE_MAP: Record<string, string> = {
   "\u015F": "ষ্ম",
   "\u0161": "স্ক",
   "\u0178": "্য",
+  "\u0159": "র",
+  "\u0133": "স্মি",
+  "\u0132": "স্মি",
   "\u2020": "ত্ত",
   "\u2021": "দ্দ",
   "\u02C6": "ন্ত",
@@ -310,6 +318,14 @@ function parseBlockText(
     const line = rawLine.trim();
     if (!line) continue;
 
+    if (
+      /^(?:চূ[ড়ড়]ান্ত\s*ভোটার\s*তালিকা|ফরম[-–\s]*[১1]|ছবি\s*ছা[ড়ড়]া|প্রকাশের\s*তারিখ|অঞ্চল\s*[:：]|জেলা\s*[:：]|উপজেলা\/থানা|সিটি\s*কর্পোরেশন|ইউনি[য়য়]ন\/|ওয়া[রর্]্ড\s*নম্বর|ডাকঘর\s*[:：]|পোস্টকোড\s*[:：]|ভোটার\s*এলাকার|সর্বমোট|মোট\s*(?:পুরুষ|মহিলা)\s*ভোটার)/.test(
+        line
+      )
+    ) {
+      continue;
+    }
+
     if (line.includes("কর্তন করা হয়েছে") || line.includes("কর্তন করা হয়েছে")) {
       if (cur) cur.isDeleted = "1";
       flush();
@@ -352,12 +368,16 @@ function parseBlockText(
       const dobSplit = body.match(/^(.*?)[,，]?\s*জন্ম\s*তারিখ\s*[:：\-]\s*(.+)$/);
       if (dobSplit) {
         cur.occupation = dobSplit[1].trim();
-        cur.birth_date = dobSplit[2].trim();
+        const rawDob = dobSplit[2].trim();
+        const dateOnly = rawDob.match(/([০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{2,4})/);
+        cur.birth_date = dateOnly ? dateOnly[1] : rawDob;
       } else {
         cur.occupation = body;
       }
     } else if (/^জন্ম\s*তারিখ\s*[:：\-]/.test(line)) {
-      cur.birth_date = line.replace(/^জন্ম\s*তারিখ\s*[:：\-]\s*/, "").trim();
+      const rawDob = line.replace(/^জন্ম\s*তারিখ\s*[:：\-]\s*/, "").trim();
+      const dateOnly = rawDob.match(/([০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{1,2}[\/\-\.][০-৯0-9]{2,4})/);
+      cur.birth_date = dateOnly ? dateOnly[1] : rawDob;
     } else if (/^ঠিকানা\s*[:：\-]/.test(line)) {
       cur.address_full = line.replace(/^ঠিকানা\s*[:：\-]\s*/, "").trim();
     } else if (cur.address_full && !cur.address_full.includes(line)) {
