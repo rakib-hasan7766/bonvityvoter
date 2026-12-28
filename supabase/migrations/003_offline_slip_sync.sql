@@ -85,3 +85,16 @@ BEGIN
   RETURN jsonb_build_object('synced_ids', to_jsonb(v_synced_ids));
 END;
 $$;
+
+CREATE OR REPLACE FUNCTION public.current_user_role()
+RETURNS text
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT role FROM public.users WHERE id = auth.uid();
+$$;
+
+GRANT EXECUTE ON FUNCTION public.sync_slip_events(jsonb) TO authenticated;
+NOTIFY pgrst, 'reload schema';

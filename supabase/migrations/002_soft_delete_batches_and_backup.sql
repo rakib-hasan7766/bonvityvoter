@@ -423,3 +423,13 @@ BEGIN
   ORDER BY v.area_id, v.gender, v.serial_no, v.id;
 END;
 $$;
+
+GRANT EXECUTE ON FUNCTION public.soft_delete_all_data() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.soft_delete_area(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.soft_delete_upload(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.restore_delete_batch(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_delete_batch(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.purge_expired_delete_batches() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.export_voters_backup(uuid) TO authenticated;
+
+NOTIFY pgrst, 'reload schema';
