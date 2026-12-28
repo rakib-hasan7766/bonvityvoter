@@ -41,7 +41,113 @@ export interface PdfParseResult {
   unclearCount: number;
 }
 
+const EC_LIGATURE_MAP: Record<string, string> = {
+  "\u0181": "রু",
+  "\u017D": "গু",
+  "\u008E": "ফ্ফ",
+  "\u0125": "ন্ম",
+  "\u0114": "ত্র",
+  "\u013A": "ব্দ",
+  "\u00D9": "ক্ষ",
+  "\u00CB": "্য",
+  "\u0117": "দ্দ",
+  "\u0113": "ত্ত",
+  "\u01A3": "কু",
+  "\u017F": "নু",
+  "\u0158": "শ্র",
+  "\u0134": "প্র",
+  "\u0183": "দু",
+  "\u0147": "ম্ম",
+  "\u0180": "সু",
+  "\u0124": "ন্দ",
+  "\u0122": "ন্ত",
+  "\u0128": "ন্ন",
+  "\u008C": "ন্ট",
+  "\u0154": "শ্চ",
+  "\u00F5": "জ্জ",
+  "\u0186": "হু",
+  "\u0119": "দ্র",
+  "\u013C": "ব্ব",
+  "\u014C": "ল্ল",
+  "\u0169": "স্ত",
+  "\u0166": "স্ক",
+  "\u00EA": "ঙ্গ",
+  "\u0171": "স্ত্র",
+  "\u012F": "ন্য",
+  "\u008B": "ধ",
+  "\u00D7": "ক্ত",
+  "\u0184": "শু",
+  "\u0144": "ম্ব",
+  "\u013D": "ব্র",
+  "\u00D1": "ক্ক",
+  "\u015B": "শ্ব",
+  "\u015D": "ষ্ণ",
+  "\u0103": "ড্র",
+  "\u00D4": "ক্স",
+  "\u0142": "ঞ্চ",
+  "\u016E": "স্ব",
+  "\u00FB": "ঞ্চ",
+  "\u015E": "স্ট",
+  "\u0170": "স্র",
+  "\u00FA": "জ্ব",
+  "\u0127": "ন্দ্র",
+  "\u012A": "দ্দা",
+  "\u0098": "হ্",
+  "\u0150": "ল্প",
+  "\u0131": "প্ল",
+  "\u0162": "স্ট্র",
+  "\u25CC": "",
+};
+
+const BN_CONS = "[ক-হড়ঢ়য়]";
+const BN_CLUSTER = `${BN_CONS}(?:\u09CD${BN_CONS})*`;
+
+export function decodeEcBengali(input: string): string {
+  if (!input) return "";
+  let s = input;
+
+  // 1. Replace EC ANSI/hybrid ligatures
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    out += ch in EC_LIGATURE_MAP ? EC_LIGATURE_MAP[ch] : ch;
+  }
+  s = out;
+
+  // Fix ‹য -> ধ্য (from ম‹যপাড়া)
+  s = s.replace(/ধয/g, "ধ্য");
+
+  // 2. Reorder Reph (Î = U+00CE) placed after consonant back before consonant
+  s = s.replace(new RegExp(`(${BN_CLUSTER})\u00CE`, "g"), "র্$1");
+  s = s.replace(/\u00CE/g, "র্");
+
+  // 3. Reorder visual pre-base ি (U+09BF) placed before consonant/cluster
+  s = s.replace(
+    new RegExp(`\u09BF(${BN_CLUSTER}(?:[\u09C1-\u09C4])?)`, "g"),
+    "$1\u09BF"
+  );
+
+  // 4. Reorder visual pre-base Ï (U+00CF = ে) or ে (U+09C7) + cluster + optional া -> cluster + ো / ে
+  s = s.replace(
+    new RegExp(`[\u00CF\u09C7](${BN_CLUSTER})\u09BE`, "g"),
+    "$1\u09CB"
+  );
+  s = s.replace(
+    new RegExp(`[\u00CF\u09C7](${BN_CLUSTER})`, "g"),
+    "$1\u09C7"
+  );
+
+  // 5. Reorder visual pre-base Ð (U+00D0 = ৈ)
+  s = s.replace(
+    new RegExp(`\u00D0(${BN_CLUSTER})`, "g"),
+    "$1\u09C8"
+  );
+
+  return s.replace(/\s+/g, " ").trim();
+}
+
 const GARBLED_RE = /[\uFFFD\u25A1\u25AF\u25AB\u25AA?]{2,}|[\uFFFD\u25A1\u25AF]/;
+const NON_BN_WEIRD_RE = /[^\u0980-\u09FF\u0020-\u007E]/;
 
 export function encodeUnclearNote(
   fields: VoterUnclearField[],
@@ -73,7 +179,7 @@ export function stripUnclearNote(note?: string | null): string {
 function isFieldUnclear(key: VoterUnclearField, val: string): boolean {
   const v = (val || "").trim();
   if (!v || v === "-" || v === "—") return true;
-  if (GARBLED_RE.test(v)) return true;
+  if (GARBLED_RE.test(v) || NON_BN_WEIRD_RE.test(v)) return true;
   if (key === "birth_date") {
     const en = bnToEnDigits(v);
     if (!/\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/.test(en) && !/\d{4}/.test(en)) {
@@ -113,16 +219,22 @@ function parseBlockText(
   lines: string[],
   areaId: string,
   gender: "male" | "female",
-  uploadId?: string
+  uploadId?: string,
+  seqOffset = 1
 ): ParsedPdfVoter[] {
   const voters: ParsedPdfVoter[] = [];
   let cur: Record<string, string> | null = null;
-  let seq = 1;
+  let seq = seqOffset;
 
   const flush = () => {
     if (!cur) return;
     const name = (cur.name || "").trim();
-    if (!name || name.includes("ভোটারের নাম") || name.includes("কর্তন")) {
+    if (
+      !name ||
+      cur.isDeleted === "1" ||
+      name.includes("ভোটারের নাম") ||
+      name.includes("কর্তন")
+    ) {
       cur = null;
       return;
     }
@@ -177,23 +289,24 @@ function parseBlockText(
     const line = rawLine.trim();
     if (!line) continue;
 
-    // Detect start of a new voter block (e.g. "০০১." or "001." or "নাম:")
-    const serialPrefix = line.match(/^([০-৯0-9]{1,4})[\.\)]\s*(.*)$/);
-    const hasNameLabel = /^(?:ভোটারের\s*)?নাম\s*[:：\-]/.test(line);
-
-    if (serialPrefix && (serialPrefix[2].includes("নাম") || !cur)) {
+    if (line.includes("কর্তন করা হয়েছে") || line.includes("কর্তন করা হয়েছে")) {
+      if (cur) cur.isDeleted = "1";
       flush();
-      cur = { serial_no: serialPrefix[1] };
-      const rest = serialPrefix[2].trim();
-      if (rest) {
-        const m = rest.match(/^(?:ভোটারের\s*)?নাম\s*[:：\-]\s*(.+)$/);
-        if (m) cur.name = m[1].trim();
-        else cur.name = rest;
-      }
       continue;
     }
 
-    if (hasNameLabel) {
+    // Detect start of a new voter block (e.g. "০০১. নাম: ..." or "০০৪.")
+    const serialNameMatch = line.match(
+      /^([০-৯0-9]{1,4})[\.\)]\s*(?:(?:ভোটারের\s*)?নাম\s*[:：\-]\s*(.*))?$/
+    );
+    if (serialNameMatch && (line.includes("নাম") || /^[০-৯0-9]{1,4}[\.\)]$/.test(line))) {
+      flush();
+      cur = { serial_no: serialNameMatch[1] };
+      if (serialNameMatch[2]) cur.name = serialNameMatch[2].trim();
+      continue;
+    }
+
+    if (/^(?:ভোটারের\s*)?নাম\s*[:：\-]/.test(line)) {
       if (cur && cur.name) flush();
       if (!cur) cur = {};
       cur.name = line.replace(/^(?:ভোটারের\s*)?নাম\s*[:：\-]\s*/, "").trim();
@@ -213,7 +326,15 @@ function parseBlockText(
     } else if (/^(?:মাতা|মাতার নাম)\s*[:：\-]/.test(line)) {
       cur.mother_name = line.replace(/^(?:মাতা|মাতার নাম)\s*[:：\-]\s*/, "").trim();
     } else if (/^পেশা\s*[:：\-]/.test(line)) {
-      cur.occupation = line.replace(/^পেশা\s*[:：\-]\s*/, "").trim();
+      // EC PDFs often combine: "পেশা: কৃষক,জন্ম তারিখ:০১/০১/১৯৮৪"
+      const body = line.replace(/^পেশা\s*[:：\-]\s*/, "").trim();
+      const dobSplit = body.match(/^(.*?)[,，]?\s*জন্ম\s*তারিখ\s*[:：\-]\s*(.+)$/);
+      if (dobSplit) {
+        cur.occupation = dobSplit[1].trim();
+        cur.birth_date = dobSplit[2].trim();
+      } else {
+        cur.occupation = body;
+      }
     } else if (/^জন্ম\s*তারিখ\s*[:：\-]/.test(line)) {
       cur.birth_date = line.replace(/^জন্ম\s*তারিখ\s*[:：\-]\s*/, "").trim();
     } else if (/^ঠিকানা\s*[:：\-]/.test(line)) {
@@ -226,70 +347,23 @@ function parseBlockText(
   return voters;
 }
 
-function parseTabularRows(
-  rows: string[][],
-  areaId: string,
-  gender: "male" | "female",
-  uploadId?: string
-): ParsedPdfVoter[] {
-  const voters: ParsedPdfVoter[] = [];
-  let seq = 1;
-
-  for (const cols of rows) {
-    if (cols.length < 3) continue;
-    const serialRaw = (cols[0] || "").trim();
-    const nameRaw = (cols[1] || "").trim();
-    if (!nameRaw || nameRaw.includes("ভোটারের নাম") || nameRaw.includes("কর্তন")) {
-      continue;
+function groupItemsToLines(items: { str: string; x: number; y: number }[]): string[] {
+  const sorted = [...items].sort((a, b) => b.y - a.y || a.x - b.x);
+  const yGroups: { y: number; items: { str: string; x: number }[] }[] = [];
+  for (const item of sorted) {
+    const last = yGroups[yGroups.length - 1];
+    if (last && Math.abs(last.y - item.y) <= 3) {
+      last.items.push({ str: item.str, x: item.x });
+    } else {
+      yGroups.push({ y: item.y, items: [{ str: item.str, x: item.x }] });
     }
-    const serialDigits = bnToEnDigits(serialRaw).replace(/\D/g, "");
-    if (!serialDigits && cols.length < 4) continue;
-
-    const serial = (serialDigits || String(seq)).padStart(3, "0");
-    let voterNo = bnToEnDigits(cols[2] || "").replace(/\s+/g, "");
-    const father = (cols[3] || "").trim();
-    const mother = (cols[4] || "").trim();
-    const occ = (cols[5] || "").trim();
-    const birth = (cols[6] || "").trim();
-    const addr = normalizeAddress((cols.slice(7).join(", ") || "").trim());
-
-    const unclear = detectUnclearFields({
-      serial_no: serial,
-      name: nameRaw,
-      voter_no: voterNo,
-      father_husband_name: father,
-      mother_name: mother,
-      occupation: occ,
-      birth_date: birth,
-      address_full: addr,
-    });
-
-    if (!voterNo) {
-      voterNo = `PDF-${serial}-${seq}`;
-    }
-
-    voters.push({
-      serial_no: serial,
-      voter_no: voterNo,
-      name: nameRaw,
-      gender,
-      father_husband_name: father,
-      mother_name: mother,
-      occupation: occ,
-      birth_date: birth,
-      age: calcAgeFromBirth(birth),
-      address_full: addr,
-      ward_name: extractWard(addr),
-      family_id: `${coreName(father)}|${coreName(mother)}`,
-      area_id: areaId,
-      upload_id: uploadId,
-      unclear_fields: unclear,
-      follow_up_note: encodeUnclearNote(unclear),
-    });
-    seq += 1;
   }
-
-  return voters;
+  return yGroups
+    .map((grp) => {
+      grp.items.sort((a, b) => a.x - b.x);
+      return decodeEcBengali(grp.items.map((i) => i.str).join(" "));
+    })
+    .filter(Boolean);
 }
 
 export async function parseVoterPdf(
@@ -304,14 +378,13 @@ export async function parseVoterPdf(
   const arrayBuffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) }).promise;
 
-  const allLines: string[] = [];
-  const allTabularRows: string[][] = [];
+  const allVoters: ParsedPdfVoter[] = [];
   let totalTextItems = 0;
 
   for (let p = 1; p <= pdf.numPages; p++) {
     const page = await pdf.getPage(p);
     const content = await page.getTextContent();
-    const items = (content.items as any[])
+    const rawItems = (content.items as any[])
       .filter((it) => typeof it.str === "string" && it.str.trim() !== "")
       .map((it) => ({
         str: it.str as string,
@@ -319,42 +392,40 @@ export async function parseVoterPdf(
         y: Math.round(it.transform?.[5] ?? 0),
       }));
 
-    totalTextItems += items.length;
+    totalTextItems += rawItems.length;
+    if (rawItems.length === 0) continue;
 
-    // Group items by Y coordinate (within 4px tolerance)
-    items.sort((a, b) => b.y - a.y || a.x - b.x);
-    const yGroups: { y: number; items: { str: string; x: number }[] }[] = [];
-    for (const item of items) {
-      const last = yGroups[yGroups.length - 1];
-      if (last && Math.abs(last.y - item.y) <= 4) {
-        last.items.push({ str: item.str, x: item.x });
-      } else {
-        yGroups.push({ y: item.y, items: [{ str: item.str, x: item.x }] });
+    // Detect if this page is an EC 3-column voter page (has multiple voter card X-columns)
+    const voterCardStarts = rawItems.filter((it) =>
+      /^[০-৯0-9]{1,4}[\.\)]\s*/.test(it.str.trim()) &&
+      (decodeEcBengali(it.str).includes("নাম") || /^[০-৯0-9]{1,4}[\.\)]$/.test(it.str.trim()))
+    );
+
+    if (voterCardStarts.length >= 2) {
+      // Cluster into up to 3 columns (EC standard: ~70, ~307, ~544)
+      const col1: typeof rawItems = [];
+      const col2: typeof rawItems = [];
+      const col3: typeof rawItems = [];
+      for (const it of rawItems) {
+        if (it.x < 280) col1.push(it);
+        else if (it.x < 520) col2.push(it);
+        else col3.push(it);
       }
-    }
-
-    for (const grp of yGroups) {
-      grp.items.sort((a, b) => a.x - b.x);
-      const lineStr = grp.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
-      if (lineStr) allLines.push(lineStr);
-
-      // Build columns by large X gaps (>16px) for tabular PDFs
-      const cols: string[] = [];
-      let curCol = "";
-      let prevX = -999;
-      for (const it of grp.items) {
-        if (prevX !== -999 && it.x - prevX > 18) {
-          if (curCol.trim()) cols.push(curCol.trim());
-          curCol = it.str;
-        } else {
-          curCol = curCol ? `${curCol} ${it.str}` : it.str;
-        }
-        prevX = it.x + it.str.length * 4;
+      for (const col of [col1, col2, col3]) {
+        if (col.length === 0) continue;
+        const lines = groupItemsToLines(col);
+        const parsed = parseBlockText(lines, areaId, gender, uploadId, allVoters.length + 1);
+        allVoters.push(...parsed);
       }
-      if (curCol.trim()) cols.push(curCol.trim());
-      if (cols.length >= 3) allTabularRows.push(cols);
+    } else {
+      const lines = groupItemsToLines(rawItems);
+      const parsed = parseBlockText(lines, areaId, gender, uploadId, allVoters.length + 1);
+      allVoters.push(...parsed);
     }
   }
+
+  // Sort by serial number so Excel & DB order is clean
+  allVoters.sort((a, b) => Number(a.serial_no) - Number(b.serial_no));
 
   if (totalTextItems === 0) {
     return {
@@ -365,16 +436,10 @@ export async function parseVoterPdf(
     };
   }
 
-  // Try block-based EC format first, fallback to tabular if block yields fewer rows
-  const blockVoters = parseBlockText(allLines, areaId, gender, uploadId);
-  const tabularVoters = parseTabularRows(allTabularRows, areaId, gender, uploadId);
-  const voters =
-    blockVoters.length >= tabularVoters.length ? blockVoters : tabularVoters;
-
-  const unclearCount = voters.filter((v) => v.unclear_fields.length > 0).length;
+  const unclearCount = allVoters.filter((v) => v.unclear_fields.length > 0).length;
 
   return {
-    voters,
+    voters: allVoters,
     totalPages: pdf.numPages,
     isScannedOrEmpty: false,
     unclearCount,
