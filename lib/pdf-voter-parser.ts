@@ -96,6 +96,20 @@ const EC_LIGATURE_MAP: Record<string, string> = {
   "\u0150": "ল্প",
   "\u0131": "প্ল",
   "\u0162": "স্ট্র",
+  "\u00FD": "ঞ্জ",
+  "\u010B": "ন",
+  "\u0165": "র্ত",
+  "\u0163": "র্ট",
+  "\u0160": "ষ্ট",
+  "\u017E": "ঞ্জ",
+  "\u015F": "ষ্ম",
+  "\u0161": "স্ক",
+  "\u0178": "্য",
+  "\u2020": "ত্ত",
+  "\u2021": "দ্দ",
+  "\u02C6": "ন্ত",
+  "\u2030": "ন্দ",
+  "\u2122": "স্ম",
   "\u25CC": "",
 };
 
@@ -117,20 +131,24 @@ export function decodeEcBengali(input: string): string {
   // Fix ‹য -> ধ্য (from ম‹যপাড়া)
   s = s.replace(/ধয/g, "ধ্য");
 
-  // 2. Reorder Reph (Î = U+00CE) placed after consonant back before consonant
+  // 2. Reorder Reph (Î = U+00CE) placed after consonant/cluster back before consonant/cluster
   s = s.replace(new RegExp(`(${BN_CLUSTER})\u00CE`, "g"), "র্$1");
   s = s.replace(/\u00CE/g, "র্");
 
-  // 3. Reorder visual pre-base ি (U+09BF) placed before consonant/cluster
+  // 3. Reorder visual pre-base ি (U+09BF) placed before consonant/cluster (including conjuncts + u/uu/ri)
   s = s.replace(
     new RegExp(`\u09BF(${BN_CLUSTER}(?:[\u09C1-\u09C4])?)`, "g"),
     "$1\u09BF"
   );
 
-  // 4. Reorder visual pre-base Ï (U+00CF = ে) or ে (U+09C7) + cluster + optional া -> cluster + ো / ে
+  // 4. Reorder visual pre-base Ï (U+00CF = ে) or ে (U+09C7) + cluster + optional া/ৗ -> cluster + ো / ৌ / ে
   s = s.replace(
     new RegExp(`[\u00CF\u09C7](${BN_CLUSTER})\u09BE`, "g"),
     "$1\u09CB"
+  );
+  s = s.replace(
+    new RegExp(`[\u00CF\u09C7](${BN_CLUSTER})\u09D7`, "g"),
+    "$1\u09CC"
   );
   s = s.replace(
     new RegExp(`[\u00CF\u09C7](${BN_CLUSTER})`, "g"),
@@ -142,6 +160,9 @@ export function decodeEcBengali(input: string): string {
     new RegExp(`\u00D0(${BN_CLUSTER})`, "g"),
     "$1\u09C8"
   );
+
+  // 6. Normalize split ে + া -> ো
+  s = s.replace(/\u09C7\u09BE/g, "\u09CB");
 
   return s.replace(/\s+/g, " ").trim();
 }
