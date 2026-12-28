@@ -1,9 +1,21 @@
 "use client";
 
+import { useState } from "react";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { Voter } from "@/lib/dashboard-types";
 import { PrintLayoutConfig, printVoterSlip } from "@/lib/print-slip";
 import { toBn } from "@/lib/voter-utils";
 import { formatDob } from "../utils";
+
+const CORRECTION_FIELDS = [
+  { value: "name", label: "নাম" },
+  { value: "father_husband_name", label: "পিতা / স্বামী" },
+  { value: "mother_name", label: "মাতা" },
+  { value: "occupation", label: "পেশা" },
+  { value: "birth_date", label: "জন্ম তারিখ" },
+  { value: "ward_name", label: "পাড়া" },
+  { value: "address_full", label: "ঠিকানা" },
+];
 
 export function VoterCardModal({
   voter,
@@ -20,6 +32,7 @@ export function VoterCardModal({
   onSavePicture,
   onOpenFamily,
   onRequestDelete,
+  onSubmitCorrection,
 }: {
   voter: Voter;
   areaName: string;
@@ -35,7 +48,19 @@ export function VoterCardModal({
   onSavePicture: (v: Voter) => void;
   onOpenFamily: (v: Voter) => void;
   onRequestDelete: (v: Voter) => void;
+  onSubmitCorrection: (
+    voterId: string,
+    field: string,
+    correctValue: string,
+    reason?: string
+  ) => Promise<boolean>;
 }) {
+  const [corrOpen, setCorrOpen] = useState(false);
+  const [corrField, setCorrField] = useState("name");
+  const [corrValue, setCorrValue] = useState("");
+  const [corrReason, setCorrReason] = useState("");
+  const [submittingCorr, setSubmittingCorr] = useState(false);
+
   return (
     <div
       className="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4"
@@ -130,6 +155,63 @@ export function VoterCardModal({
           >
             পরিবার দেখুন →
           </button>
+
+          <button
+            type="button"
+            onClick={() => setCorrOpen((v) => !v)}
+            className="w-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 py-2.5 rounded-xl text-xs font-semibold cursor-pointer"
+          >
+            ভুল আছে? জানান
+          </button>
+
+          {corrOpen && (
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+              <p className="text-xs font-bold text-slate-800">
+                সঠিক তথ্য জানান (অ্যাডমিন যাচাই করে আপডেট করবেন)
+              </p>
+              <CustomSelect
+                title="কোন ঘরটি ভুল?"
+                value={corrField}
+                onChange={setCorrField}
+                options={CORRECTION_FIELDS}
+              />
+              <input
+                value={corrValue}
+                onChange={(e) => setCorrValue(e.target.value)}
+                placeholder="সঠিক তথ্য লিখুন..."
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs select-text"
+              />
+              <input
+                value={corrReason}
+                onChange={(e) => setCorrReason(e.target.value)}
+                placeholder="মন্তব্য (ঐচ্ছিক)"
+                className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs select-text"
+              />
+              <button
+                type="button"
+                disabled={submittingCorr || !corrValue.trim()}
+                onClick={async () => {
+                  setSubmittingCorr(true);
+                  const ok = await onSubmitCorrection(
+                    voter.id,
+                    corrField,
+                    corrValue,
+                    corrReason
+                  );
+                  setSubmittingCorr(false);
+                  if (ok) {
+                    setCorrOpen(false);
+                    setCorrValue("");
+                    setCorrReason("");
+                  }
+                }}
+                className="w-full bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white py-2 rounded-xl text-xs font-bold cursor-pointer"
+              >
+                {submittingCorr ? "পাঠানো হচ্ছে..." : "সংশোধন অনুরোধ পাঠান"}
+              </button>
+            </div>
+          )}
+
           {isManager && (
             <button
               onClick={() => onRequestDelete(voter)}
