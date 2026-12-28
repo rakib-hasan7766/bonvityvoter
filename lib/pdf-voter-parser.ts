@@ -193,7 +193,7 @@ function isFieldUnclear(key: VoterUnclearField, val: string): boolean {
   return false;
 }
 
-function detectUnclearFields(row: {
+export function detectUnclearFields(row: {
   serial_no: string;
   name: string;
   voter_no: string;
