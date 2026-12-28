@@ -43,6 +43,8 @@ export interface SearchTabProps {
   setGenderFilter: (g: "all" | "male" | "female") => void;
   slipFilter: "all" | "given";
   setSlipFilter: (s: "all" | "given") => void;
+  tagFilter: string;
+  setTagFilter: (t: string) => void;
   searched: boolean;
   setSearched: (s: boolean) => void;
   results: { voter: Voter; score: number }[];
@@ -84,6 +86,8 @@ export function SearchTab({
   setGenderFilter,
   slipFilter,
   setSlipFilter,
+  tagFilter,
+  setTagFilter,
   searched,
   setSearched,
   results,
@@ -268,12 +272,31 @@ export function SearchTab({
               { value: "given", label: "স্লিপ দেওয়া হয়েছে" },
             ]}
           />
+          {!isUser && (
+            <CustomSelect
+              title="ট্যাগ / স্ট্যাটাস"
+              value={tagFilter}
+              onChange={setTagFilter}
+              options={[
+                { value: "all", label: "সব ট্যাগ/স্ট্যাটাস" },
+                { value: "tag:supporter", label: "ট্যাগ: সমর্থক" },
+                { value: "tag:undecided", label: "ট্যাগ: দোদুল্যমান" },
+                { value: "tag:needs_transport", label: "ট্যাগ: যানবাহন লাগবে" },
+                { value: "tag:expatriate", label: "ট্যাগ: প্রবাসী" },
+                { value: "status:active", label: "স্ট্যাটাস: সক্রিয়" },
+                { value: "status:duplicate", label: "স্ট্যাটাস: ডুপ্লিকেট" },
+                { value: "status:deceased", label: "স্ট্যাটাস: মৃত" },
+                { value: "status:expatriate", label: "স্ট্যাটাস: প্রবাসী" },
+              ]}
+            />
+          )}
           <button
             type="button"
             onClick={() => {
               setQuery("");
               setSlipFilter("all");
               setWardFilter("all");
+              setTagFilter("all");
               setSearched(false);
               setResults([]);
             }}

@@ -162,6 +162,23 @@ export default function Home() {
   } | null>(null);
   const [publicInfo, setPublicInfo] =
     useState<PublicInfoData>(DEFAULT_PUBLIC_INFO);
+  const [publicAreas, setPublicAreas] = useState<{ id: string; name: string }[]>([]);
+  const [vcName, setVcName] = useState("");
+  const [vcParent, setVcParent] = useState("");
+  const [vcYear, setVcYear] = useState("");
+  const [vcLoading, setVcLoading] = useState(false);
+  const [vcError, setVcError] = useState("");
+  const [vcMatches, setVcMatches] = useState<
+    { name: string; voting_center: string; serial_no: string }[] | null
+  >(null);
+
+  const [volName, setVolName] = useState("");
+  const [volPhone, setVolPhone] = useState("");
+  const [volAreaId, setVolAreaId] = useState("");
+  const [volWard, setVolWard] = useState("");
+  const [volMsg, setVolMsg] = useState("");
+  const [volSending, setVolSending] = useState(false);
+  const [volDone, setVolDone] = useState("");
 
   useEffect(() => {
     try {
@@ -264,7 +281,15 @@ export default function Home() {
 
   useEffect(() => {
     (async () => {
-      const { data } = await supabase.from("site_content").select("key,value");
+      const [{ data }, { data: arData }] = await Promise.all([
+        supabase.from("site_content").select("key,value"),
+        supabase
+          .from("areas")
+          .select("id,name")
+          .is("deleted_at", null)
+          .order("name"),
+      ]);
+      if (arData) setPublicAreas(arData as { id: string; name: string }[]);
       if (data) {
         const map: Record<string, string> = { ...DEFAULT };
         data.forEach((x: any) => {
@@ -1137,6 +1162,219 @@ export default function Home() {
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* ================= PUBLIC VOTER CENTER LOOKUP & VOLUNTEER ================= */}
+      <section id="voter-lookup" className="max-w-6xl mx-auto px-4 sm:px-6 py-12 grid lg:grid-cols-2 gap-6 reveal">
+        <div className="glass-card rounded-3xl p-6 border border-emerald-400/20 space-y-4">
+          <div>
+            <span className="text-emerald-400 font-bold text-xs tracking-widest uppercase">
+              লগইন ছাড়াই
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              আপনার <span className="grad-text">ভোটকেন্দ্র ও ক্রমিক</span> খুঁজুন
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              নাম, পিতা বা মাতার নাম এবং জন্মসাল দিলে সর্বোচ্চ ৩টি ফলাফল দেখাবে।
+            </p>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!vcName.trim() || !vcParent.trim() || !vcYear.trim()) return;
+              setVcLoading(true);
+              setVcError("");
+              setVcMatches(null);
+              try {
+                const { data, error } = await supabase.rpc(
+                  "public_find_voter_center",
+                  {
+                    p_name: vcName.trim(),
+                    p_parent_name: vcParent.trim(),
+                    p_birth_year: vcYear.trim(),
+                  }
+                );
+                if (error) throw error;
+                setVcMatches(
+                  (data as {
+                    name: string;
+                    voting_center: string;
+                    serial_no: string;
+                  }[]) || []
+                );
+              } catch (err: any) {
+                setVcError(err?.message || "খোঁজা যায়নি, আবার চেষ্টা করুন।");
+              } finally {
+                setVcLoading(false);
+              }
+            }}
+            className="space-y-2.5"
+          >
+            <input
+              required
+              value={vcName}
+              onChange={(e) => setVcName(e.target.value)}
+              placeholder="আপনার নাম"
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+            />
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <input
+                required
+                value={vcParent}
+                onChange={(e) => setVcParent(e.target.value)}
+                placeholder="পিতা বা মাতার নাম"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                required
+                value={vcYear}
+                onChange={(e) => setVcYear(e.target.value)}
+                placeholder="জন্মসাল (যেমন: ১৯৯৯)"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={vcLoading}
+              className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
+            >
+              {vcLoading ? "খুঁজছে..." : "কেন্দ্র ও ক্রমিক দেখুন"}
+            </button>
+          </form>
+          {vcError && (
+            <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl p-2.5">
+              {vcError}
+            </p>
+          )}
+          {vcMatches !== null && vcMatches.length === 0 && (
+            <p className="text-xs text-slate-400">
+              প্রদত্ত তথ্যের সাথে মিল রেখে কোনো ভোটার পাওয়া যায়নি।
+            </p>
+          )}
+          {vcMatches && vcMatches.length > 0 && (
+            <div className="space-y-2">
+              {vcMatches.map((m, idx) => (
+                <div
+                  key={`${m.serial_no}-${idx}`}
+                  className="bg-white/5 border border-emerald-400/25 rounded-xl p-3 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-white truncate">
+                      {m.name}
+                    </p>
+                    <p className="text-[11px] text-slate-300 truncate">
+                      ভোটকেন্দ্র: {m.voting_center}
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-extrabold shrink-0">
+                    ক্রমিক #{m.serial_no}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div id="volunteer" className="glass-card rounded-3xl p-6 border border-white/10 space-y-4">
+          <div>
+            <span className="text-amber-400 font-bold text-xs tracking-widest uppercase">
+              টিমে যোগ দিন
+            </span>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">
+              স্বেচ্ছাসেবক <span className="grad-text">আবেদন</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-1">
+              এলাকার কাজে অংশ নিতে আবেদন করুন — লগইন করে আবেদন করলে অনুমোদনের
+              সাথে সাথেই ড্যাশবোর্ড অ্যাক্সেস পাবেন।
+            </p>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!volName.trim() || !volPhone.trim()) return;
+              setVolSending(true);
+              setVolDone("");
+              try {
+                const { error } = await supabase.rpc(
+                  "submit_volunteer_application",
+                  {
+                    p_name: volName.trim(),
+                    p_phone: volPhone.trim(),
+                    p_area_id: volAreaId || null,
+                    p_ward_name: volWard.trim() || null,
+                    p_message: volMsg.trim() || null,
+                  }
+                );
+                if (error) throw error;
+                setVolName("");
+                setVolPhone("");
+                setVolWard("");
+                setVolMsg("");
+                setVolDone("ধন্যবাদ! আপনার স্বেচ্ছাসেবক আবেদন জমা হয়েছে।");
+              } catch (err: any) {
+                setVolDone(err?.message || "আবেদন পাঠানো যায়নি।");
+              } finally {
+                setVolSending(false);
+              }
+            }}
+            className="space-y-2.5"
+          >
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <input
+                required
+                value={volName}
+                onChange={(e) => setVolName(e.target.value)}
+                placeholder="আপনার নাম"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+              <input
+                required
+                value={volPhone}
+                onChange={(e) => setVolPhone(e.target.value)}
+                placeholder="মোবাইল নম্বর"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+            <div className="grid sm:grid-cols-2 gap-2.5">
+              <select
+                value={volAreaId}
+                onChange={(e) => setVolAreaId(e.target.value)}
+                className="w-full bg-[#071326] border border-white/10 rounded-xl px-3.5 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              >
+                <option value="">এলাকা নির্বাচন করুন (ঐচ্ছিক)</option>
+                {publicAreas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={volWard}
+                onChange={(e) => setVolWard(e.target.value)}
+                placeholder="পাড়া (ঐচ্ছিক)"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+            <input
+              value={volMsg}
+              onChange={(e) => setVolMsg(e.target.value)}
+              placeholder="কীভাবে সাহায্য করতে চান (ঐচ্ছিক)"
+              className="w-full bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 text-xs sm:text-sm focus:outline-none focus:border-emerald-400"
+            />
+            <button
+              type="submit"
+              disabled={volSending}
+              className="w-full bg-white/10 hover:bg-white/20 border border-white/15 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
+            >
+              {volSending ? "পাঠানো হচ্ছে..." : "আবেদন জমা দিন"}
+            </button>
+          </form>
+          {volDone && (
+            <p className="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-xl p-2.5">
+              {volDone}
+            </p>
+          )}
         </div>
       </section>
 
