@@ -752,9 +752,9 @@ export default function PrintLayoutSection({
                             className={
                               layer.id.includes("symbol")
                                 ? "w-10 h-10 object-contain mx-auto pointer-events-none"
-                                : layer.borderRadius && layer.borderRadius > 0
-                                ? "w-full max-h-14 object-cover mx-auto pointer-events-none"
-                                : "max-h-14 object-contain mx-auto pointer-events-none"
+                                : layer.borderRadius && layer.borderRadius >= 900
+                                ? "w-14 h-14 object-cover object-top mx-auto pointer-events-none"
+                                : "w-14 h-16 object-cover object-top mx-auto pointer-events-none"
                             }
                             style={{
                               borderRadius: layer.borderRadius
@@ -800,13 +800,17 @@ export default function PrintLayoutSection({
 
                       {layer.type === "fields_table" && (
                         <div className="divide-y divide-dotted divide-slate-200 text-left">
-                          {layout.fieldOrder
-                            .filter((k) =>
+                          {(() => {
+                            const keys = layout.fieldOrder.filter((k) =>
                               k === "serial_no"
                                 ? !!(layout.visibleFields.serial_no || layout.showSerialBadge)
                                 : !!layout.visibleFields[k]
-                            )
-                            .map((k) => (
+                            );
+                            if (layout.showSerialBadge && !keys.includes("serial_no")) {
+                              keys.splice(1, 0, "serial_no");
+                            }
+                            return keys;
+                          })().map((k) => (
                               <div key={k} className="flex items-start py-0.5 gap-1.5">
                                 <span className="inline-flex items-center gap-1 w-[39%] shrink-0 text-slate-600 font-semibold leading-tight">
                                   {layout.showFieldIcons !== false && (
