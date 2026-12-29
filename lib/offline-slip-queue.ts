@@ -7,9 +7,23 @@ export interface OfflineSlipEvent {
   acted_at: string;
 }
 
+export interface OfflineDashboardSnapshot {
+  key: string;
+  userId: string;
+  savedAt: string;
+  profile: any;
+  areas: any[];
+  myAreaIds: string[];
+  voters: any[];
+  printLayout?: any;
+  siteSettings?: any;
+  publicInfo?: any;
+}
+
 const DB_NAME = "bonbheti_offline_db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = "pending_slip_events";
+const SNAPSHOT_STORE = "offline_snapshot";
 
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof window === "undefined" || !("indexedDB" in window)) {
@@ -22,6 +36,9 @@ function openDb(): Promise<IDBDatabase | null> {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: "client_event_id" });
+        }
+        if (!db.objectStoreNames.contains(SNAPSHOT_STORE)) {
+          db.createObjectStore(SNAPSHOT_STORE, { keyPath: "key" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -127,4 +144,67 @@ export async function flushOfflineSlipQueue(): Promise<{
     : pending.map((p) => p.client_event_id);
   const remainingCount = await removeSyncedSlipEvents(syncedIds);
   return { syncedCount: syncedIds.length, remainingCount };
+}
+
+export async function saveOfflineSnapshot(
+  snapshot: Omit<OfflineDashboardSnapshot, "key">
+): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(SNAPSHOT_STORE, "readwrite");
+      const store = tx.objectStore(SNAPSHOT_STORE);
+      store.put({ ...snapshot, key: snapshot.userId });
+      store.put({ ...snapshot, key: "latest" });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function loadOfflineSnapshot(
+  userId?: string
+): Promise<OfflineDashboardSnapshot | null> {
+  const db = await openDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(SNAPSHOT_STORE, "readonly");
+      const store = tx.objectStore(SNAPSHOT_STORE);
+      const req = store.get(userId || "latest");
+      req.onsuccess = () => {
+        if (req.result) {
+          resolve(req.result as OfflineDashboardSnapshot);
+        } else if (userId) {
+          const fallbackReq = store.get("latest");
+          fallbackReq.onsuccess = () =>
+            resolve((fallbackReq.result as OfflineDashboardSnapshot) || null);
+          fallbackReq.onerror = () => resolve(null);
+        } else {
+          resolve(null);
+        }
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function clearOfflineSnapshot(): Promise<void> {
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(SNAPSHOT_STORE, "readwrite");
+      tx.objectStore(SNAPSHOT_STORE).clear();
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
 }

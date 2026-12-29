@@ -1,9 +1,24 @@
-const CACHE_NAME = "bonvity-pwa-v2";
-const APP_SHELL = ["/", "/info", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "bonvity-pwa-v3";
+const APP_SHELL = [
+  "/",
+  "/dashboard",
+  "/info",
+  "/manifest.webmanifest",
+  "/icon.svg",
+  "/icon-maskable.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        Promise.all(
+          APP_SHELL.map((url) =>
+            cache.add(url).catch(() => {})
+          )
+        )
+      )
   );
   self.skipWaiting();
 });
@@ -13,7 +28,9 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        )
       )
   );
   self.clients.claim();
@@ -26,12 +43,69 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
+  const isStaticAsset =
+    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/icon") ||
+    url.pathname === "/manifest.webmanifest" ||
+    url.pathname === "/pdf.worker.min.mjs";
+
+  if (isStaticAsset) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request)
+          .then((response) => {
+            if (response && response.status === 200) {
+              const copy = response.clone();
+              caches
+                .open(CACHE_NAME)
+                .then((cache) => cache.put(request, copy))
+                .catch(() => {});
+            }
+            return response;
+          })
+          .catch(() => caches.match(request));
+      })
+    );
+    return;
+  }
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(request, copy))
+              .catch(() => {});
+          }
+          return response;
+        })
+        .catch(async () => {
+          const exact = await caches.match(request);
+          if (exact) return exact;
+          if (url.pathname.startsWith("/dashboard")) {
+            const dash = await caches.match("/dashboard");
+            if (dash) return dash;
+          }
+          const home = await caches.match("/");
+          return home || Response.error();
+        })
+    );
+    return;
+  }
+
   event.respondWith(
     fetch(request)
       .then((response) => {
         if (response && response.status === 200 && response.type === "basic") {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+          caches
+            .open(CACHE_NAME)
+            .then((cache) => cache.put(request, copy))
+            .catch(() => {});
         }
         return response;
       })
