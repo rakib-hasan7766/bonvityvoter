@@ -748,7 +748,16 @@ export default function PrintLayoutSection({
                           <img
                             src={layer.imageUrl || layout.logoUrl}
                             alt={layer.label}
-                            className="max-h-12 object-contain mx-auto pointer-events-none"
+                            className={
+                              layer.borderRadius && layer.borderRadius > 0
+                                ? "w-full max-h-20 object-cover mx-auto pointer-events-none"
+                                : "max-h-16 object-contain mx-auto pointer-events-none"
+                            }
+                            style={{
+                              borderRadius: layer.borderRadius
+                                ? `${layer.borderRadius}px`
+                                : undefined,
+                            }}
                           />
                         ) : (
                           <div className="border border-dashed border-blue-300 rounded-lg py-2 text-[10px] text-blue-600 text-center">

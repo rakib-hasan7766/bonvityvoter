@@ -758,12 +758,13 @@ async function renderTemplateToThermalCanvas(
       )
     : [];
 
-  const iconSize = showIcons ? Math.round(18 * k) : 0;
+  const iconSize = showIcons ? Math.round(17 * k) : 0;
   const labelX = pad + (showIcons ? iconSize + 7 : 2);
-  const colonX = pad + Math.round(innerW * 0.42);
+  const colonX = pad + Math.round(innerW * 0.43);
   const valX = colonX + 10;
   const valMaxW = width - pad - valX;
 
+  ctx.textBaseline = "middle";
   for (let i = 0; i < orderedKeys.length; i++) {
     const key = orderedKeys[i];
     const label = cfg.fieldLabels[key] || key;
@@ -771,13 +772,13 @@ async function renderTemplateToThermalCanvas(
 
     ctx.font = `700 ${f(14)}px ${fontFamily}`;
     const valLines = wrapCanvasText(ctx, val, valMaxW);
-    const rowTop = y + Math.round(18 * k);
+    const rowCenterY = y + Math.round(14 * k);
 
     if (showIcons && iconImgs[i]) {
       ctx.drawImage(
         iconImgs[i]!,
         pad,
-        rowTop - iconSize + 3,
+        rowCenterY - Math.round(iconSize / 2),
         iconSize,
         iconSize
       );
@@ -785,17 +786,17 @@ async function renderTemplateToThermalCanvas(
 
     ctx.font = `600 ${f(13)}px ${fontFamily}`;
     ctx.textAlign = "left";
-    ctx.fillText(label, labelX, rowTop, colonX - labelX - 4);
-    ctx.fillText(":", colonX, rowTop);
+    ctx.fillText(label, labelX, rowCenterY, colonX - labelX - 4);
+    ctx.fillText(":", colonX, rowCenterY);
 
     ctx.font = `700 ${f(14)}px ${fontFamily}`;
-    let vy = rowTop;
+    let vy = rowCenterY;
     for (let li = 0; li < valLines.length; li++) {
       ctx.fillText(valLines[li], valX, vy, valMaxW);
       if (li + 1 < valLines.length) vy += f(17);
     }
 
-    y = vy + Math.round(8 * k);
+    y = vy + Math.round(14 * k);
     ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -803,6 +804,7 @@ async function renderTemplateToThermalCanvas(
     ctx.lineTo(width - pad, y);
     ctx.stroke();
   }
+  ctx.textBaseline = "alphabetic";
 
   // Footer cut line
   if (cfg.showFooter) {
