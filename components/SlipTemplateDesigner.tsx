@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import {
   PrintLayoutConfig,
   SlipFieldKey,
+  PRINT_LAYOUT_STORAGE_KEY,
   convertTemplateToFreeformLayers,
   getFontStyleMeta,
   printVoterSlip,
@@ -22,6 +23,7 @@ export function SlipTemplateDesigner({
   setLayout,
   sampleVoter,
   previewSize,
+  onChangePreviewSize,
   onUploadAsset,
   onToast,
   onError,
@@ -30,6 +32,7 @@ export function SlipTemplateDesigner({
   setLayout: React.Dispatch<React.SetStateAction<PrintLayoutConfig>>;
   sampleVoter: PrintVoterSample;
   previewSize: "58mm" | "80mm" | "A4";
+  onChangePreviewSize?: (sz: "58mm" | "80mm" | "A4") => void;
   onUploadAsset: (
     file: File,
     kind: "logo" | "watermark" | "candidate" | "symbol"
@@ -245,11 +248,22 @@ export function SlipTemplateDesigner({
                   key={t.id}
                   type="button"
                   onClick={() =>
-                    setLayout((p) => ({
-                      ...p,
-                      designerMode: "template",
-                      templateId: t.id,
-                    }))
+                    setLayout((p) => {
+                      const next: PrintLayoutConfig = {
+                        ...p,
+                        designerMode: "template",
+                        templateId: t.id,
+                      };
+                      if (typeof window !== "undefined") {
+                        try {
+                          window.localStorage.setItem(
+                            PRINT_LAYOUT_STORAGE_KEY,
+                            JSON.stringify(next)
+                          );
+                        } catch {}
+                      }
+                      return next;
+                    })
                   }
                   className={`text-left rounded-xl p-3 border transition cursor-pointer flex items-start gap-2.5 ${
                     active
@@ -721,17 +735,33 @@ export function SlipTemplateDesigner({
 
       {/* Right 5 Cols: Live Paper Preview */}
       <div className="lg:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center space-y-3 lg:sticky lg:top-20 min-w-0 w-full">
-        <div className="w-full flex items-center justify-between gap-2">
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-extrabold text-slate-800">
             লাইভ স্লিপ প্রিভিউ ({previewSize})
           </p>
-          <button
-            type="button"
-            onClick={() => printVoterSlip(sampleVoter, previewSize, layout)}
-            className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer shadow-xs"
-          >
-            টেস্ট প্রিন্ট ({previewSize})
-          </button>
+          <div className="flex items-center gap-1 flex-wrap">
+            {(["58mm", "80mm", "A4"] as const).map((sz) => (
+              <button
+                key={sz}
+                type="button"
+                onClick={() => {
+                  onChangePreviewSize?.(sz);
+                  printVoterSlip(sampleVoter, sz, {
+                    ...layout,
+                    designerMode: "template",
+                    templateId: tplId,
+                  });
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer shadow-xs transition ${
+                  previewSize === sz
+                    ? "bg-blue-600 hover:bg-blue-700 text-white"
+                    : "bg-white hover:bg-blue-100 text-blue-700 border border-blue-200"
+                }`}
+              >
+                প্রিন্ট ({sz})
+              </button>
+            ))}
+          </div>
         </div>
 
         <div

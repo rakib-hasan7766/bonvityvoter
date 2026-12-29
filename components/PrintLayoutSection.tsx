@@ -735,6 +735,7 @@ export default function PrintLayoutSection({
           setLayout={setLayout}
           sampleVoter={sampleVoter}
           previewSize={previewSize}
+          onChangePreviewSize={setPreviewSize}
           onUploadAsset={onUploadAsset}
           onToast={onToast}
           onError={onError}
