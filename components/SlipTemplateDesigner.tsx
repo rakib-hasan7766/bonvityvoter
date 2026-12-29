@@ -198,9 +198,9 @@ export function SlipTemplateDesigner({
   };
 
   return (
-    <div className="grid lg:grid-cols-12 gap-4 items-start">
+    <div className="grid lg:grid-cols-12 gap-4 items-start min-w-0 w-full">
       {/* Left 7 Cols: 10 Template Gallery + Candidate & Symbol Controls */}
-      <div className="lg:col-span-7 space-y-4">
+      <div className="lg:col-span-7 space-y-4 min-w-0 w-full">
         {/* 10 Templates Picker */}
         <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -307,7 +307,7 @@ export function SlipTemplateDesigner({
         </div>
 
         {/* Candidate Photo & Symbol Studio */}
-        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-4">
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-4 min-w-0 w-full overflow-hidden">
           <h3 className="text-sm font-extrabold text-slate-900">
             প্রার্থীর ছবি ও নির্বাচনী প্রতীক সেটআপ
           </h3>
@@ -416,12 +416,12 @@ export function SlipTemplateDesigner({
                 )
               : BUILTIN_ELECTION_SYMBOLS;
             return (
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-2 min-w-0 w-full">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                   <p className="text-[11px] font-bold text-slate-600">
                     রেডিমেড নির্বাচনী প্রতীক ({filteredSymbols.length}টি • ডানে-বামে স্ক্রল করুন):
                   </p>
-                  <div className="relative flex-1 min-w-[170px] max-w-[260px]">
+                  <div className="relative w-full sm:w-64">
                     <svg
                       className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
                       viewBox="0 0 24 24"
@@ -457,7 +457,10 @@ export function SlipTemplateDesigner({
                     &ldquo;{symbolQuery}&rdquo; নামে কোনো প্রতীক পাওয়া যায়নি। চাইলে উপরে কাস্টম প্রতীকের ছবি আপলোড করতে পারেন।
                   </p>
                 ) : (
-                  <div className="flex gap-2 overflow-x-auto pb-2 snap-x">
+                  <div
+                    className="flex gap-2 overflow-x-auto pb-2 snap-x w-full max-w-full"
+                    style={{ WebkitOverflowScrolling: "touch" }}
+                  >
                     {filteredSymbols.map((sym) => {
                       const active =
                         !layout.symbolImageUrl &&
@@ -716,7 +719,7 @@ export function SlipTemplateDesigner({
       </div>
 
       {/* Right 5 Cols: Live Paper Preview */}
-      <div className="lg:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center space-y-3 lg:sticky lg:top-20">
+      <div className="lg:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center space-y-3 lg:sticky lg:top-20 min-w-0 w-full">
         <div className="w-full flex items-center justify-between gap-2">
           <p className="text-xs font-extrabold text-slate-800">
             লাইভ স্লিপ প্রিভিউ ({previewSize})
