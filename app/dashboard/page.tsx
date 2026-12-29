@@ -71,6 +71,8 @@ import {
   enqueueSlipEvents,
   flushOfflineSlipQueue,
   getPendingSlipEvents,
+  loadOfflineSnapshot,
+  saveOfflineSnapshot,
 } from "@/lib/offline-slip-queue";
 import {
   ActivityLogRow,
@@ -187,6 +189,9 @@ export default function DashboardPage() {
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [syncingOffline, setSyncingOffline] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [offlineSnapshotAt, setOfflineSnapshotAt] = useState<string | null>(
+    null
+  );
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState<{ voter: Voter; score: number }[]>([]);
   const [todayCount, setTodayCount] = useState(0);
@@ -790,31 +795,91 @@ export default function DashboardPage() {
       window.localStorage.removeItem("bonbheti_voters_cache");
     } catch {}
 
+    const hydrateFromOffline = async (targetUid?: string) => {
+      const snap = await loadOfflineSnapshot(targetUid);
+      if (!active || !snap?.profile) return false;
+      profileRef.current = snap.profile as UserProfile;
+      setProfile(snap.profile as UserProfile);
+      const orderedAreas = applySavedAreaOrder((snap.areas as AreaRow[]) || []);
+      setAreas(orderedAreas);
+      if (orderedAreas[0]) setUploadAreaId(orderedAreas[0].id);
+      if (Array.isArray(snap.myAreaIds)) {
+        myAreaIdsRef.current = snap.myAreaIds;
+        setMyAreaIds(snap.myAreaIds);
+      }
+      let cachedVoters: Voter[] = Array.isArray(snap.voters)
+        ? (snap.voters as Voter[])
+        : [];
+      const pending = await getPendingSlipEvents();
+      if (pending.length > 0) {
+        const latestByVoter = new Map<string, OfflineSlipEvent>();
+        pending.forEach((ev) => latestByVoter.set(ev.voter_id, ev));
+        cachedVoters = cachedVoters.map((v) => {
+          const ev = latestByVoter.get(v.id);
+          return ev
+            ? {
+                ...v,
+                slip_given: ev.slip_given,
+                slip_given_at: ev.slip_given ? ev.acted_at : null,
+              }
+            : v;
+        });
+      }
+      setAllVoters(cachedVoters);
+      if (snap.siteSettings) setSiteSettings(snap.siteSettings);
+      if (snap.publicInfo) setPublicInfo(snap.publicInfo);
+      if (snap.printLayout) {
+        setPrintLayout(sanitizePrintLayoutConfig(snap.printLayout));
+      } else {
+        setPrintLayout(loadPrintLayoutFromStorage());
+      }
+      setOfflineSnapshotAt(snap.savedAt || null);
+      setLoading(false);
+      return true;
+    };
+
     const initDashboard = async (userId?: string) => {
       let uid = userId;
       if (!uid) {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
-        uid = session?.user?.id;
-        if (!uid) {
-          await new Promise((r) => setTimeout(r, 350));
-          const { data: retry } = await supabase.auth.getSession();
-          uid = retry.session?.user?.id;
-        }
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          uid = session?.user?.id;
+          if (!uid && typeof navigator !== "undefined" && navigator.onLine) {
+            await new Promise((r) => setTimeout(r, 350));
+            const { data: retry } = await supabase.auth.getSession();
+            uid = retry.session?.user?.id;
+          }
+        } catch {}
       }
       if (!active) return;
+
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const ok = await hydrateFromOffline(uid);
+        if (ok) return;
+      }
+
       if (!uid) {
         setLoading(false);
         return;
       }
 
-      const { data: p } = await supabase
-        .from("users")
-        .select("*")
-        .eq("id", uid)
-        .single();
+      let p: any = null;
+      try {
+        const res = await supabase
+          .from("users")
+          .select("*")
+          .eq("id", uid)
+          .single();
+        p = res.data;
+      } catch {}
       if (!active) return;
+      if (!p) {
+        const ok = await hydrateFromOffline(uid);
+        if (!ok) setLoading(false);
+        return;
+      }
       if (p?.is_suspended) {
         await supabase.auth.signOut();
         window.location.replace("/?login=1");
@@ -928,6 +993,26 @@ export default function DashboardPage() {
   ]);
 
   useEffect(() => {
+    if (!profile?.id || allVoters.length === 0) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const now = new Date().toISOString();
+    const timer = setTimeout(() => {
+      saveOfflineSnapshot({
+        userId: profile.id,
+        savedAt: now,
+        profile,
+        areas,
+        myAreaIds,
+        voters: allVoters,
+        printLayout,
+        siteSettings,
+        publicInfo,
+      }).then(() => setOfflineSnapshotAt(now));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [profile, areas, myAreaIds, allVoters, printLayout, siteSettings, publicInfo]);
+
+  useEffect(() => {
     if (!loading && !profile) {
       window.location.replace("/?login=1");
     }
@@ -1026,6 +1111,10 @@ export default function DashboardPage() {
       try {
         window.localStorage.setItem(PRINT_LAYOUT_STORAGE_KEY, serialized);
       } catch {}
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        showToast("অফলাইনে লোকাল প্রিন্ট ডিজাইন সেভ হয়েছে ✓");
+        return;
+      }
       const { error } = await supabase
         .from("site_content")
         .upsert(
@@ -2809,16 +2898,25 @@ export default function DashboardPage() {
       </div>
 
       {(pendingSyncCount > 0 || !isOnline) && (
-        <div className="bg-amber-50 border-b border-sky-100 text-amber-950">
-          <div className="w-full px-3 sm:px-6 lg:px-8 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm">
-            <span className="font-semibold">
-              {!isOnline
-                ? "অফলাইন মোড — ইন্টারনেট নেই।"
-                : ""}{" "}
-              {pendingSyncCount > 0
-                ? `${toBn(pendingSyncCount)}টি মার্ক জমা আছে, sync বাকি`
-                : "ইন্টারনেট এলে পরিবর্তনগুলো sync হবে।"}
-            </span>
+        <div className="bg-amber-50 border-b border-amber-200 text-amber-950">
+          <div className="w-full px-3 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+            <div className="flex flex-wrap items-center gap-2 font-semibold">
+              {!isOnline && (
+                <span>
+                  অফলাইন মোড চালু ({toBn(allVoters.length)} জন ভোটার ক্যাশ করা আছে) — সার্চ, কার্ড/পরিবার দেখা, স্লিপ প্রিন্ট ও মার্ক করা যাবে।
+                </span>
+              )}
+              {pendingSyncCount > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-amber-200/70 text-amber-950 text-[11px] font-bold">
+                  {toBn(pendingSyncCount)}টি মার্ক Sync বাকি
+                </span>
+              )}
+              {!isOnline && offlineSnapshotAt && (
+                <span className="text-[11px] text-amber-800">
+                  (শেষ আপডেট: {new Date(offlineSnapshotAt).toLocaleTimeString("bn-BD")})
+                </span>
+              )}
+            </div>
             {pendingSyncCount > 0 && isOnline && (
               <button
                 type="button"
