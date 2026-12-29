@@ -187,6 +187,13 @@ export interface PublicAiMeta {
   welcomeMessage: string;
 }
 
+export interface AiTrainingPair {
+  id: string;
+  question: string;
+  answer: string;
+  enabled: boolean;
+}
+
 export interface SuperAdminProviderSlotView {
   model: string;
   customBaseUrl: string;
@@ -201,9 +208,42 @@ export interface SuperAdminAiSettingsView {
   welcomeMessage: string;
   activeProvider: FreeAiProviderId;
   autoFallback: boolean;
+  useBuiltInTraining: boolean;
   customTrainingNotes: string;
+  trainingPairs: AiTrainingPair[];
   providers: Record<FreeAiProviderId, SuperAdminProviderSlotView>;
 }
+
+export const AI_TRAINING_TEMPLATES: {
+  title: string;
+  question: string;
+  answer: string;
+}[] = [
+  {
+    title: "প্রার্থীর প্রতীক ও পরিচিতি",
+    question: "মোঃ আব্দুর রউফ (বিমান)-এর নির্বাচনী প্রতীক ও পরিচয় কী?",
+    answer:
+      "৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন (শাজাহানপুর, বগুড়া)-এর মেম্বার প্রার্থী মোঃ আব্দুর রউফ (বিমান)। তিনি দীর্ঘদিন ধরে এলাকার মানুষের চিকিৎসা, শিক্ষা ও সামাজিক উন্নয়নে কাজ করে যাচ্ছেন।",
+  },
+  {
+    title: "ভোটকেন্দ্রের নাম ও ঠিকানা",
+    question: "৩ নং ওয়ার্ড বনভেটির ভোটকেন্দ্র কোথায়?",
+    answer:
+      "আপনার নির্দিষ্ট ভোটকেন্দ্র ও ক্রমিক নম্বর জানতে হোম পেজের 'ভোটার সার্চ' সেকশন থেকে নিজের নাম ও জন্মসাল দিয়ে খুঁজুন অথবা /info পেজে কেন্দ্রের তালিকা দেখুন।",
+  },
+  {
+    title: "ক্যাম্পেইন অফিস ও হেল্পলাইন",
+    question: "প্রার্থীর ক্যাম্পেইন অফিস বা স্বেচ্ছাসেবক টিমের সাথে কীভাবে যোগাযোগ করব?",
+    answer:
+      "সরাসরি মতামত বা সাহায্যের জন্য হোম পেজের 'মতামত দিন' ফর্মে আপনার নাম, মোবাইল নম্বর ও বার্তা পাঠান। আমাদের টিম দ্রুত আপনার সাথে যোগাযোগ করবে।",
+  },
+  {
+    title: "ভোটের দিনের সময়সূচি",
+    question: "ভোট গ্রহণ কখন শুরু ও শেষ হবে?",
+    answer:
+      "ভোটের দিন সকাল ৮টা থেকে বিকেল ৪টা পর্যন্ত বিরতিহীনভাবে ভোট গ্রহণ চলবে। অনুগ্রহ করে আপনার ভোটার স্লিপ ও জাতীয় পরিচয়পত্র (NID) সঙ্গে নিয়ে কেন্দ্রে আসবেন।",
+  },
+];
 
 export const DEFAULT_PUBLIC_AI_META: PublicAiMeta = {
   enabled: true,

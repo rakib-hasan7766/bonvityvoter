@@ -13,8 +13,15 @@ import {
   encryptApiKey,
   maskApiKey,
   parseStoredAiVaultConfig,
+  sanitizeTrainingPairs,
   toSuperAdminAiView,
 } from "@/lib/ai-crypto-server";
+import {
+  VOTER_PRIVACY_REFUSAL_TEXT,
+  answerFromPortalKnowledge,
+  buildPortalSystemPrompt,
+  isVoterDataExtractionAttempt,
+} from "@/lib/portal-ai-knowledge";
 
 async function authenticateSuperAdmin(req: NextRequest) {
   const authHeader = req.headers.get("authorization") || "";
@@ -151,6 +158,98 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (action === "test_training") {
+    const question =
+      typeof body?.question === "string" ? body.question.trim().slice(0, 800) : "";
+    if (!question) {
+      return NextResponse.json(
+        { ok: false, error: "টেস্ট করার জন্য একটি প্রশ্ন লিখুন।" },
+        { status: 400 }
+      );
+    }
+
+    if (isVoterDataExtractionAttempt(question)) {
+      return NextResponse.json({
+        ok: true,
+        reply: VOTER_PRIVACY_REFUSAL_TEXT,
+        provider: "privacy-guard",
+        model: "voter-privacy-shield",
+        latencyMs: 0,
+      });
+    }
+
+    const useBuiltIn =
+      typeof body?.useBuiltInTraining === "boolean"
+        ? body.useBuiltInTraining
+        : current.useBuiltInTraining;
+    const customNotes =
+      typeof body?.customTrainingNotes === "string"
+        ? body.customTrainingNotes.slice(0, 12000)
+        : current.customTrainingNotes;
+    const pairs = Array.isArray(body?.trainingPairs)
+      ? sanitizeTrainingPairs(body.trainingPairs)
+      : current.trainingPairs;
+    const assistantName =
+      typeof body?.assistantName === "string" && body.assistantName.trim()
+        ? body.assistantName.trim().slice(0, 60)
+        : current.assistantName;
+
+    const systemPrompt = buildPortalSystemPrompt(assistantName, {
+      useBuiltInTraining: useBuiltIn,
+      customTrainingNotes: customNotes,
+      trainingPairs: pairs,
+    });
+
+    const provider: FreeAiProviderId = validIds.includes(body?.activeProvider)
+      ? body.activeProvider
+      : current.activeProvider;
+    const candidateOrder: FreeAiProviderId[] = [provider];
+    if (current.autoFallback) {
+      for (const p of FREE_AI_PROVIDERS) {
+        if (!candidateOrder.includes(p.id)) candidateOrder.push(p.id);
+      }
+    }
+
+    const started = Date.now();
+    for (const pid of candidateOrder) {
+      const slot = current.providers?.[pid];
+      const apiKey = decryptApiKey(slot?.encryptedKey);
+      if (!apiKey) continue;
+      const meta = getProviderMeta(pid);
+      const model = slot?.model || meta.defaultModel;
+      const res = await callFreeAiProvider({
+        provider: pid,
+        model,
+        apiKey,
+        customBaseUrl: slot?.customBaseUrl || meta.defaultBaseUrl,
+        systemPrompt,
+        messages: [{ role: "user", content: question }],
+      });
+      if (res.ok && res.reply) {
+        return NextResponse.json({
+          ok: true,
+          reply: res.reply,
+          provider: pid,
+          model,
+          latencyMs: Date.now() - started,
+        });
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      reply: answerFromPortalKnowledge(
+        question,
+        "/dashboard",
+        assistantName,
+        pairs
+      ),
+      provider: "portal-knowledge",
+      model: "built-in",
+      latencyMs: Date.now() - started,
+    });
+  }
+
   // Save settings
   const nextConfig: StoredAiVaultConfig = {
     enabled:
@@ -170,10 +269,17 @@ export async function POST(req: NextRequest) {
       typeof body?.autoFallback === "boolean"
         ? body.autoFallback
         : current.autoFallback,
+    useBuiltInTraining:
+      typeof body?.useBuiltInTraining === "boolean"
+        ? body.useBuiltInTraining
+        : current.useBuiltInTraining,
     customTrainingNotes:
       typeof body?.customTrainingNotes === "string"
         ? body.customTrainingNotes.slice(0, 12000)
         : current.customTrainingNotes,
+    trainingPairs: Array.isArray(body?.trainingPairs)
+      ? sanitizeTrainingPairs(body.trainingPairs)
+      : current.trainingPairs,
     providers: { ...(current.providers || {}) },
   };
 
