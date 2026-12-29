@@ -2,6 +2,11 @@ import {
   isThermalPrinterConnected,
   printSlipsViaThermal,
 } from "./thermal-printer";
+import {
+  SlipTemplateId,
+  getElectionSymbolSvg,
+  getSlipFieldIconSvg,
+} from "./slip-templates";
 
 export type SlipFieldKey =
   | "serial_no"
@@ -124,7 +129,17 @@ export interface PrintLayoutConfig {
   fieldOrder: SlipFieldKey[];
   visibleFields: Record<SlipFieldKey, boolean>;
   fieldLabels: Record<SlipFieldKey, string>;
-  designerMode?: "structured" | "freeform";
+  designerMode?: "template" | "structured" | "freeform";
+  templateId?: SlipTemplateId;
+  candidatePhotoUrl?: string;
+  candidateName?: string;
+  candidateRole?: string;
+  leftSlogan?: string;
+  rightBadge?: string;
+  symbolId?: string;
+  symbolName?: string;
+  symbolImageUrl?: string;
+  showFieldIcons?: boolean;
   canvasHeightPx?: number;
   freeformLayers?: FreeformLayer[];
 }
@@ -374,6 +389,16 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
     address_full: "ঠিকানা",
   },
   designerMode: "freeform",
+  templateId: "photo_thermal_classic",
+  candidatePhotoUrl: "",
+  candidateName: "মোঃ আব্দুর রউফ (বিমান)",
+  candidateRole: "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন",
+  leftSlogan: "সৎ নেতৃত্ব • উন্নত ওয়ার্ড • সবার জন্য সমৃদ্ধি",
+  rightBadge: "আসন্ন ইউনিয়ন পরিষদ নির্বাচনে মেম্বার পদপ্রার্থী",
+  symbolId: "biman",
+  symbolName: "বিমান",
+  symbolImageUrl: "",
+  showFieldIcons: true,
   canvasHeightPx: 460,
   freeformLayers: createDefaultFreeformLayers({ accentColor: "#2563eb" }),
 };
@@ -545,6 +570,504 @@ export function printVoterSlip(
   printMultipleVoterSlips([voter], size, customLayout);
 }
 
+function renderTemplateSlipHtml(
+  voter: any,
+  cfg: PrintLayoutConfig,
+  size: "58mm" | "80mm" | "A4",
+  esc: (s: any) => string,
+  safeColor: string,
+  scale: number
+): string {
+  const tplId: SlipTemplateId = cfg.templateId || "photo_thermal_classic";
+  const isThermalSize = size === "58mm" || size === "80mm";
+  const darkInk = isThermalSize ? "#0f172a" : safeColor;
+  const solidBg = isThermalSize ? "#0f172a" : safeColor;
+  const f = size === "58mm" ? 0.78 : size === "80mm" ? 0.98 : 1.32;
+  const px = (n: number) => Math.max(7, Math.round(n * scale * f));
+
+  const candName = cfg.candidateName || "মোঃ আব্দুর রউফ (বিমান)";
+  const candRole =
+    cfg.candidateRole || "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন";
+  const leftSlogan =
+    cfg.leftSlogan || "সৎ নেতৃত্ব • উন্নত ওয়ার্ড • সবার জন্য সমৃদ্ধি";
+  const rightBadge =
+    cfg.rightBadge || "আসন্ন ইউনিয়ন পরিষদ নির্বাচনে মেম্বার পদপ্রার্থী";
+  const sloganLine =
+    cfg.slogan || "আপনার ভোটে, আমাদের আগামী • ভোট দিন";
+  const footerText =
+    cfg.electionDateText || "ভোট দিন, আপনার অধিকার নিশ্চিত করুন";
+  const symbolName = cfg.symbolName || "বিমান";
+  const showIcons = cfg.showFieldIcons !== false;
+
+  const renderSymbol = (boxPx: number, iconPx: number) => {
+    if (cfg.symbolImageUrl) {
+      return `<img src="${esc(
+        cfg.symbolImageUrl
+      )}" alt="" style="width:${iconPx}px;height:${iconPx}px;object-fit:contain;display:block;margin:0 auto;${
+        isThermalSize ? "filter:grayscale(100%) contrast(1.35);" : ""
+      }" />`;
+    }
+    return `<div style="width:${boxPx}px;height:${boxPx}px;border-radius:999px;border:1.8px solid ${darkInk};display:flex;align-items:center;justify-content:center;background:#fff;margin:0 auto;">${getElectionSymbolSvg(
+      cfg.symbolId,
+      darkInk,
+      iconPx
+    )}</div>`;
+  };
+
+  const renderPhoto = (w: number, h: number, round = false) => {
+    const imgStyle = isThermalSize
+      ? "filter:grayscale(100%) contrast(1.35);"
+      : "";
+    if (cfg.candidatePhotoUrl) {
+      return `<img src="${esc(
+        cfg.candidatePhotoUrl
+      )}" alt="" style="width:${w}px;height:${h}px;object-fit:cover;object-position:top center;border-radius:${
+        round ? "999px" : "6px"
+      };border:1.5px solid ${darkInk};display:block;${imgStyle}" />`;
+    }
+    return `<div style="width:${w}px;height:${h}px;border-radius:${
+      round ? "999px" : "6px"
+    };border:1.5px dashed ${darkInk};background:#f8fafc;display:flex;align-items:center;justify-content:center;color:${darkInk};font-size:${px(
+      8
+    )}px;font-weight:700;text-align:center;">প্রার্থীর ছবি</div>`;
+  };
+
+  const orderedKeys = (cfg.fieldOrder || []).filter(
+    (k) => cfg.visibleFields[k]
+  );
+  if (
+    cfg.showSerialBadge &&
+    cfg.visibleFields.serial_no &&
+    !orderedKeys.includes("serial_no")
+  ) {
+    orderedKeys.splice(1, 0, "serial_no");
+  }
+
+  const rowsHtml = orderedKeys
+    .map((k) => {
+      const lbl = cfg.fieldLabels[k] || k;
+      const val = voter?.[k] ?? "-";
+      const iconHtml = showIcons
+        ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:${px(
+            14
+          )}px;flex-shrink:0;">${getSlipFieldIconSvg(
+            k,
+            darkInk,
+            px(11)
+          )}</span>`
+        : "";
+      return `<div style="display:flex;align-items:flex-start;gap:${px(
+        5
+      )}px;padding:${px(2.5)}px 0;border-bottom:1px dotted #cbd5e1;font-size:${px(
+        9.5
+      )}px;line-height:1.3;">
+        ${iconHtml}
+        <span style="width:36%;flex-shrink:0;color:#334155;font-weight:600;">${esc(
+          lbl
+        )}</span>
+        <span style="font-weight:700;color:#0f172a;">:</span>
+        <span style="flex:1;font-weight:800;color:#0f172a;word-break:break-word;">${esc(
+          val || "-"
+        )}</span>
+      </div>`;
+    })
+    .join("");
+
+  const slipPillHeader = `<div style="display:flex;align-items:center;justify-content:center;gap:${px(
+    7
+  )}px;margin:${px(5)}px 0 ${px(4)}px 0;">
+    ${renderSymbol(px(24), px(15))}
+    <div style="text-align:center;">
+      <div style="background:${solidBg};color:#fff;font-weight:800;font-size:${px(
+        10.5
+      )}px;padding:${px(2.5)}px ${px(
+        12
+      )}px;border-radius:999px;display:inline-block;">ভোটার তথ্য স্লিপ</div>
+      <div style="font-size:${px(
+        7.5
+      )}px;color:#475569;font-weight:600;margin-top:2px;">নির্বাচন কমিশনের তথ্য অনুযায়ী যাচাই করুন</div>
+    </div>
+  </div>`;
+
+  const footerCutHtml = cfg.showFooter
+    ? `<div style="margin-top:${px(
+        6
+      )}px;padding-top:${px(4)}px;border-top:1.2px dashed #64748b;text-align:center;font-size:${px(
+        8
+      )}px;font-weight:700;color:#334155;">— ${esc(footerText)} —</div>`
+    : "";
+
+  let headerBlock = "";
+
+  switch (tplId) {
+    case "photo_thermal_classic":
+      headerBlock = `
+        <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:${px(
+          5
+        )}px;align-items:center;margin-bottom:${px(4)}px;">
+          <div style="font-size:${px(
+            7.8
+          )}px;font-weight:700;color:#0f172a;line-height:1.35;">${esc(
+        leftSlogan
+      )}</div>
+          <div style="display:flex;justify-content:center;">${renderPhoto(
+            px(56),
+            px(66)
+          )}</div>
+          <div style="display:flex;flex-direction:column;align-items:center;gap:${px(
+            3
+          )}px;text-align:center;">
+            <div style="background:${solidBg};color:#fff;font-size:${px(
+        7
+      )}px;font-weight:700;padding:${px(2)}px ${px(
+        5
+      )}px;border-radius:5px;line-height:1.25;">${esc(rightBadge)}</div>
+            ${renderSymbol(px(36), px(24))}
+            <div style="background:${solidBg};color:#fff;font-size:${px(
+        8
+      )}px;font-weight:800;padding:${px(1.5)}px ${px(
+        8
+      )}px;border-radius:999px;">${esc(symbolName)} মার্কায় ভোট দিন</div>
+          </div>
+        </div>
+        <div style="background:${solidBg};color:#fff;text-align:center;padding:${px(
+        4
+      )}px ${px(8)}px;border-radius:7px;font-size:${px(
+        13
+      )}px;font-weight:900;letter-spacing:0.2px;">${esc(candName)}</div>
+        <div style="text-align:center;font-size:${px(
+          8.8
+        )}px;font-weight:800;color:#0f172a;margin-top:${px(2.5)}px;">${esc(
+        candRole
+      )}</div>
+        <div style="background:${solidBg};color:#fff;text-align:center;padding:${px(
+        2
+      )}px ${px(6)}px;border-radius:4px;font-size:${px(
+        8
+      )}px;font-weight:700;margin-top:${px(2.5)}px;">${esc(sloganLine)}</div>
+        <div style="border-bottom:1.4px dashed #475569;margin:${px(5)}px 0;"></div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "photo_modern_split":
+      headerBlock = `
+        <div style="text-align:center;font-size:${px(
+          9
+        )}px;font-weight:800;color:${darkInk};border-bottom:1px solid #cbd5e1;padding-bottom:${px(
+        3
+      )}px;margin-bottom:${px(5)}px;">${esc(cfg.headerTitle)}</div>
+        <div style="display:flex;align-items:center;gap:${px(
+          7
+        )}px;margin-bottom:${px(5)}px;">
+          ${renderPhoto(px(50), px(58))}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:${px(
+              11.5
+            )}px;font-weight:900;color:#0f172a;line-height:1.2;">${esc(
+        candName
+      )}</div>
+            <div style="font-size:${px(
+              7.8
+            )}px;font-weight:700;color:#475569;margin-top:2px;">${esc(
+        candRole
+      )}</div>
+            <div style="display:inline-flex;align-items:center;gap:4px;margin-top:${px(
+              4
+            )}px;background:${solidBg};color:#fff;padding:${px(2)}px ${px(
+        7
+      )}px;border-radius:999px;font-size:${px(8)}px;font-weight:800;">প্রতীক: ${esc(
+        symbolName
+      )}</div>
+          </div>
+          <div style="flex-shrink:0;">${renderSymbol(px(34), px(22))}</div>
+        </div>
+        <div style="border-bottom:1.4px dashed #475569;margin:${px(4)}px 0;"></div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "photo_double_frame":
+      headerBlock = `
+        <div style="border:1.5px solid ${darkInk};border-radius:8px;padding:${px(
+        5
+      )}px;margin-bottom:${px(5)}px;text-align:center;">
+          <div style="font-size:${px(
+            8.5
+          )}px;font-weight:800;color:${darkInk};margin-bottom:${px(4)}px;">${esc(
+        cfg.headerTitle
+      )}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:${px(
+            12
+          )}px;">
+            ${renderPhoto(px(48), px(48), true)}
+            <div>
+              ${renderSymbol(px(44), px(28))}
+              <div style="font-size:${px(
+                8
+              )}px;font-weight:800;color:#0f172a;margin-top:2px;">${esc(
+        symbolName
+      )}</div>
+            </div>
+          </div>
+          <div style="background:${solidBg};color:#fff;font-size:${px(
+        11.5
+      )}px;font-weight:900;padding:${px(3)}px ${px(
+        8
+      )}px;border-radius:6px;margin-top:${px(5)}px;">${esc(candName)}</div>
+          <div style="font-size:${px(
+            7.8
+          )}px;font-weight:700;color:#475569;margin-top:2px;">${esc(
+        candRole
+      )}</div>
+        </div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "photo_top_ribbon":
+      headerBlock = `
+        <div style="background:${solidBg};color:#fff;text-align:center;padding:${px(
+        4
+      )}px ${px(6)}px;border-radius:6px;margin-bottom:${px(5)}px;">
+          <div style="font-size:${px(9)}px;font-weight:900;">${esc(
+        cfg.headerTitle
+      )}</div>
+          <div style="font-size:${px(7.5)}px;opacity:0.9;">${esc(
+        rightBadge
+      )}</div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:${px(
+          6
+        )}px;margin-bottom:${px(5)}px;">
+          ${renderPhoto(px(46), px(54))}
+          <div style="flex:1;text-align:center;">
+            <div style="font-size:${px(
+              11.5
+            )}px;font-weight:900;color:#0f172a;">${esc(candName)}</div>
+            <div style="font-size:${px(
+              7.8
+            )}px;font-weight:700;color:#475569;margin-top:2px;">${esc(
+        sloganLine
+      )}</div>
+          </div>
+          <div style="text-align:center;">
+            ${renderSymbol(px(34), px(22))}
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:800;color:#0f172a;margin-top:2px;">${esc(
+        symbolName
+      )}</div>
+          </div>
+        </div>
+        <div style="border-bottom:1.2px dashed #475569;margin:${px(4)}px 0;"></div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "photo_compact_receipt":
+      headerBlock = `
+        <div style="display:flex;align-items:center;gap:${px(
+          6
+        )}px;border-bottom:1.4px dashed #475569;padding-bottom:${px(
+        5
+      )}px;margin-bottom:${px(4)}px;">
+          ${renderPhoto(px(36), px(42))}
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:${px(
+              10.5
+            )}px;font-weight:900;color:#0f172a;">${esc(candName)}</div>
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:700;color:#475569;">${esc(candRole)}</div>
+          </div>
+          <div style="text-align:center;">
+            ${renderSymbol(px(28), px(18))}
+            <div style="font-size:${px(
+              7
+            )}px;font-weight:800;">${esc(symbolName)}</div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-bottom:${px(4)}px;">
+          <span style="background:${solidBg};color:#fff;font-size:${px(
+        9.5
+      )}px;font-weight:800;padding:${px(2)}px ${px(
+        10
+      )}px;border-radius:999px;">ভোটার তথ্য স্লিপ</span>
+        </div>
+      `;
+      break;
+
+    // 5 SYMBOL-ONLY TEMPLATES (NO CANDIDATE PHOTO)
+    case "symbol_center_royal":
+      headerBlock = `
+        <div style="text-align:center;margin-bottom:${px(5)}px;">
+          <div style="font-size:${px(
+            8.2
+          )}px;font-weight:800;color:#475569;">${esc(cfg.headerTitle)}</div>
+          <div style="margin:${px(4)}px auto;">${renderSymbol(
+        px(46),
+        px(30)
+      )}</div>
+          <div style="display:inline-block;background:${solidBg};color:#fff;font-size:${px(
+        8
+      )}px;font-weight:800;padding:${px(1.5)}px ${px(
+        10
+      )}px;border-radius:999px;margin-bottom:${px(4)}px;">${esc(
+        symbolName
+      )} মার্কায় ভোট দিন</div>
+          <div style="background:${solidBg};color:#fff;font-size:${px(
+        12.5
+      )}px;font-weight:900;padding:${px(4)}px ${px(
+        8
+      )}px;border-radius:7px;">${esc(candName)}</div>
+          <div style="font-size:${px(
+            8
+          )}px;font-weight:700;color:#334155;margin-top:3px;">${esc(
+        candRole
+      )}</div>
+        </div>
+        <div style="border-bottom:1.4px dashed #475569;margin:${px(4)}px 0;"></div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "symbol_dual_corner":
+      headerBlock = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:${px(
+          6
+        )}px;margin-bottom:${px(5)}px;">
+          ${renderSymbol(px(32), px(20))}
+          <div style="flex:1;text-align:center;">
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:700;color:#475569;">${esc(cfg.headerTitle)}</div>
+            <div style="font-size:${px(
+              11.5
+            )}px;font-weight:900;color:#0f172a;margin-top:1px;">${esc(
+        candName
+      )}</div>
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:800;color:${darkInk};">${esc(
+        symbolName
+      )} মার্কা</div>
+          </div>
+          ${renderSymbol(px(32), px(20))}
+        </div>
+        <div style="background:${solidBg};color:#fff;text-align:center;font-size:${px(
+        8
+      )}px;font-weight:700;padding:${px(2.5)}px ${px(
+        6
+      )}px;border-radius:5px;margin-bottom:${px(5)}px;">${esc(
+        sloganLine
+      )}</div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "symbol_receipt_clean":
+      headerBlock = `
+        <div style="display:flex;align-items:center;gap:${px(
+          8
+        )}px;border-bottom:1.4px dashed #475569;padding-bottom:${px(
+        5
+      )}px;margin-bottom:${px(5)}px;">
+          <div style="text-align:center;">
+            ${renderSymbol(px(40), px(25))}
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:800;color:#0f172a;margin-top:2px;">${esc(
+        symbolName
+      )}</div>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="font-size:${px(
+              11.5
+            )}px;font-weight:900;color:#0f172a;">${esc(candName)}</div>
+            <div style="font-size:${px(
+              7.8
+            )}px;font-weight:700;color:#475569;margin-top:2px;">${esc(
+        candRole
+      )}</div>
+            <div style="font-size:${px(
+              7.5
+            )}px;font-weight:700;color:${darkInk};margin-top:2px;">${esc(
+        sloganLine
+      )}</div>
+          </div>
+        </div>
+        ${slipPillHeader}
+      `;
+      break;
+
+    case "symbol_official_box":
+      headerBlock = `
+        <div style="border:1.6px solid ${darkInk};border-radius:7px;padding:${px(
+        5
+      )}px;text-align:center;margin-bottom:${px(5)}px;">
+          <div style="font-size:${px(
+            9.5
+          )}px;font-weight:900;color:${darkInk};">${esc(cfg.headerTitle)}</div>
+          <div style="display:flex;align-items:center;justify-content:center;gap:${px(
+            8
+          )}px;margin:${px(4)}px 0;">
+            ${renderSymbol(px(30), px(19))}
+            <div style="text-align:left;">
+              <div style="font-size:${px(
+                11
+              )}px;font-weight:900;color:#0f172a;">${esc(candName)}</div>
+              <div style="font-size:${px(
+                7.8
+              )}px;font-weight:700;color:#475569;">প্রতীক: ${esc(
+        symbolName
+      )} • ${esc(candRole)}</div>
+            </div>
+          </div>
+        </div>
+        <div style="text-align:center;margin-bottom:${px(4)}px;">
+          <span style="background:${solidBg};color:#fff;font-size:${px(
+        9.5
+      )}px;font-weight:800;padding:${px(2)}px ${px(
+        10
+      )}px;border-radius:999px;">ভোটার তথ্য স্লিপ</span>
+        </div>
+      `;
+      break;
+
+    case "symbol_ultra_fast":
+      headerBlock = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:${px(
+          5
+        )}px;border-bottom:1.2px solid #0f172a;padding-bottom:${px(
+        4
+      )}px;margin-bottom:${px(4)}px;">
+          <div style="display:flex;align-items:center;gap:${px(5)}px;">
+            ${renderSymbol(px(26), px(16))}
+            <div>
+              <div style="font-size:${px(
+                10
+              )}px;font-weight:900;color:#0f172a;">${esc(candName)}</div>
+              <div style="font-size:${px(
+                7.2
+              )}px;font-weight:700;color:#475569;">প্রতীক: ${esc(
+        symbolName
+      )}</div>
+            </div>
+          </div>
+          <span style="background:${solidBg};color:#fff;font-size:${px(
+        8
+      )}px;font-weight:800;padding:${px(2)}px ${px(
+        7
+      )}px;border-radius:999px;">ভোটার স্লিপ</span>
+        </div>
+      `;
+      break;
+  }
+
+  return `<div class="slip">${headerBlock}<div>${rowsHtml}</div>${footerCutHtml}</div>`;
+}
+
 export function printMultipleVoterSlips(
   voters: any[],
   size: "58mm" | "80mm" | "A4",
@@ -587,7 +1110,9 @@ export function printMultipleVoterSlips(
     Math.max(0.03, Number(cfg.watermarkOpacity) || 0.09)
   );
 
+  const isTemplate = cfg.designerMode === "template";
   const isFreeform =
+    !isTemplate &&
     cfg.designerMode === "freeform" &&
     Array.isArray(cfg.freeformLayers) &&
     cfg.freeformLayers.length > 0;
@@ -599,7 +1124,13 @@ export function printMultipleVoterSlips(
 
   let slipsHtml = "";
 
-  if (isFreeform) {
+  if (isTemplate) {
+    slipsHtml = voters
+      .map((voter) =>
+        renderTemplateSlipHtml(voter, cfg, size, esc, safeColor, scale)
+      )
+      .join("\n");
+  } else if (isFreeform) {
     slipsHtml = voters
       .map((voter) => {
         const layersHtml = (cfg.freeformLayers || [])
