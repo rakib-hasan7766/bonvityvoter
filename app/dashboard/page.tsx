@@ -120,6 +120,7 @@ import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
 import { AiSettingsTab } from "./tabs/AiSettingsTab";
+import { ProfileTab } from "./tabs/ProfileTab";
 import { UsersTab } from "./tabs/UsersTab";
 import { RecycleBinTab } from "./tabs/RecycleBinTab";
 import { VoterCardModal } from "./components/VoterCardModal";
@@ -2766,10 +2767,10 @@ export default function DashboardPage() {
       show: canManagePrintLayout(role),
     },
     {
-      k: "settings",
-      label: "সেটিংস",
-      badge: siteSettings.maintenanceMode ? 1 : 0,
-      show: canManageSettings(role),
+      k: "profile",
+      label: "প্রোফাইল",
+      badge: isSuperAdmin && siteSettings.maintenanceMode ? 1 : 0,
+      show: true,
     },
     {
       k: "ai_settings",
@@ -3176,23 +3177,37 @@ export default function DashboardPage() {
           />
         )}
 
-        {tab === "settings" && canManageSettings(role) && (
-          <SettingsTab
-            siteSettings={siteSettings}
-            setSiteSettings={setSiteSettings}
-            savingSettings={savingSettings}
-            onSaveSettings={handleSaveSiteSettings}
-            canExportBackup={canExportBackup(role)}
-            areas={areas}
-            exportingBackup={exportingBackup}
-            onExportBackup={handleExportBackup}
-            canWipeAll={canWipeAllData(role)}
-            wipeConfirmText={wipeConfirmText}
-            setWipeConfirmText={setWipeConfirmText}
-            wipingData={wipingData}
-            onWipeAllData={handleWipeAllData}
-            onOpenAiSettings={
-              canManageAiSettings(role) ? () => setTab("ai_settings") : undefined
+        {tab === "profile" && (
+          <ProfileTab
+            profile={profile}
+            isSuperAdmin={isSuperAdmin}
+            onProfileUpdated={(next) => {
+              profileRef.current = next;
+              setProfile(next);
+            }}
+            onShowToast={showToast}
+            onShowAlert={showAlert}
+            settingsSlot={
+              isSuperAdmin && canManageSettings(role) ? (
+                <SettingsTab
+                  siteSettings={siteSettings}
+                  setSiteSettings={setSiteSettings}
+                  savingSettings={savingSettings}
+                  onSaveSettings={handleSaveSiteSettings}
+                  canExportBackup={canExportBackup(role)}
+                  areas={areas}
+                  exportingBackup={exportingBackup}
+                  onExportBackup={handleExportBackup}
+                  canWipeAll={canWipeAllData(role)}
+                  wipeConfirmText={wipeConfirmText}
+                  setWipeConfirmText={setWipeConfirmText}
+                  wipingData={wipingData}
+                  onWipeAllData={handleWipeAllData}
+                  onOpenAiSettings={
+                    canManageAiSettings(role) ? () => setTab("ai_settings") : undefined
+                  }
+                />
+              ) : undefined
             }
           />
         )}

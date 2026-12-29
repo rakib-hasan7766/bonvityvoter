@@ -17,7 +17,8 @@ export type DashboardTabKey =
   | "activity_log"
   | "my_info"
   | "public_info"
-  | "volunteers";
+  | "volunteers"
+  | "profile";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
   user: "ইউজার",
@@ -106,7 +107,7 @@ export function canRequestVoterDelete(role?: string | null): boolean {
 }
 
 export function canManageSettings(role?: string | null): boolean {
-  return isAdminRole(role);
+  return isSuperAdminRole(role);
 }
 
 export function canManageAiSettings(role?: string | null): boolean {
@@ -188,9 +189,9 @@ export function canManageVolunteers(role?: string | null): boolean {
 
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
-  if (r === "user") return ["search", "my_info", "my_opinions"];
-  if (r === "volunteer") return ["volunteer_hub", "search", "my_info", "my_opinions"];
-  if (r === "manager") return ["search", "stats", "opinions"];
+  if (r === "user") return ["search", "my_info", "my_opinions", "profile"];
+  if (r === "volunteer") return ["volunteer_hub", "search", "my_info", "my_opinions", "profile"];
+  if (r === "manager") return ["search", "stats", "opinions", "profile"];
   const adminTabs: DashboardTabKey[] = [
     "search",
     "stats",
@@ -201,10 +202,10 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
     "public_info",
     "upload",
     "print",
-    "settings",
     "users",
     "recycle",
     "activity_log",
+    "profile",
   ];
   if (r === "super_admin") {
     adminTabs.push("ai_settings");
