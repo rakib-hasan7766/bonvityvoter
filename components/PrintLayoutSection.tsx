@@ -885,14 +885,14 @@ export default function PrintLayoutSection({
                             alt={layer.label}
                             className={
                               layer.id.includes("symbol")
-                                ? "w-10 h-10 object-contain mx-auto pointer-events-none"
+                                ? "w-full aspect-square object-contain block pointer-events-none"
                                 : layer.borderRadius && layer.borderRadius >= 900
-                                ? "w-14 h-14 object-cover object-top mx-auto pointer-events-none"
-                                : "w-14 h-16 object-cover object-top mx-auto pointer-events-none"
+                                ? "w-full aspect-square object-cover object-top block pointer-events-none"
+                                : "w-full aspect-[4/5] object-cover object-top block pointer-events-none"
                             }
                             style={{
                               borderRadius: layer.borderRadius
-                                ? `${layer.borderRadius}px`
+                                ? `${Math.max(0, layer.borderRadius - layer.borderWidth)}px`
                                 : undefined,
                             }}
                           />

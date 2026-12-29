@@ -1786,10 +1786,11 @@ export function printMultipleVoterSlips(
     Array.isArray(cfg.freeformLayers) &&
     cfg.freeformLayers.length > 0;
 
-  const canvasRatio = (cfg.canvasHeightPx || 460) / 340;
+  const canvasWidthPx = size === "58mm" ? 260 : size === "80mm" ? 330 : 380;
+  const canvasRatio = (cfg.canvasHeightPx || 540) / canvasWidthPx;
   const slipWidthMm = size === "58mm" ? 54 : size === "80mm" ? 76 : 170;
   const slipHeightMm = Math.round(slipWidthMm * canvasRatio);
-  const sizeFactor = size === "58mm" ? 0.72 : size === "80mm" ? 0.92 : 1.45;
+  const sizeFactor = size === "58mm" ? 0.785 : size === "80mm" ? 0.87 : 1.69;
 
   let slipsHtml = "";
 
@@ -1806,7 +1807,11 @@ export function printMultipleVoterSlips(
           .filter((l) => l.visible)
           .map((layer, idx) => {
             const fSize = Math.max(7, Math.round(layer.fontSize * scale * sizeFactor));
-            const baseStyle = `position:absolute;left:${layer.x}%;top:${layer.y}%;width:${layer.width}%;font-size:${fSize}px;font-weight:${layer.fontWeight};text-align:${layer.align};color:${esc(
+            const baseStyle = `box-sizing:border-box;position:absolute;left:${layer.x}%;top:${layer.y}%;width:${layer.width}%;font-size:${fSize}px;font-weight:${layer.fontWeight};font-style:${
+              layer.italic ? "italic" : "normal"
+            };${layer.underline ? "text-decoration:underline;" : ""}${
+              layer.letterSpacing ? `letter-spacing:${layer.letterSpacing}px;` : ""
+            }text-align:${layer.align};color:${esc(
               layer.color
             )};background:${esc(layer.bgColor)};border:${layer.borderWidth}px solid ${esc(
               layer.borderColor
@@ -1814,7 +1819,11 @@ export function printMultipleVoterSlips(
               layer.padding * sizeFactor
             )}px;opacity:${layer.opacity};transform:rotate(${
               layer.rotation
-            }deg);z-index:${layer.type === "watermark" ? 0 : idx + 1};line-height:1.3;`;
+            }deg);${
+              layer.shadow ? "box-shadow:0 3px 10px rgba(15,23,42,0.18);" : ""
+            }z-index:${layer.type === "watermark" ? 0 : idx + 1};line-height:${
+              layer.lineHeight ?? 1.25
+            };`;
 
             if (layer.type === "divider") {
               return `<div style="${baseStyle}height:0;padding:0;border-bottom:${Math.max(
@@ -1826,13 +1835,16 @@ export function printMultipleVoterSlips(
             if (layer.type === "logo" || layer.type === "image") {
               const src = layer.imageUrl || (layer.type === "logo" ? cfg.logoUrl : "");
               if (!src) return "";
+              const isSymbol = layer.id.includes("symbol");
+              const innerRadius = Math.max(0, layer.borderRadius - layer.borderWidth);
+              const imgStyle = isSymbol
+                ? `width:100%;aspect-ratio:1/1;object-fit:contain;display:block;border-radius:${innerRadius}px;`
+                : `width:100%;aspect-ratio:${
+                    layer.borderRadius >= 900 ? "1/1" : "4/5"
+                  };object-fit:cover;object-position:top;display:block;border-radius:${innerRadius}px;`;
               return `<div style="${baseStyle}"><img src="${esc(
                 src
-              )}" alt="" style="max-height:${Math.round(
-                44 * sizeFactor
-              )}px;max-width:100%;object-fit:contain;margin:${
-                layer.align === "center" ? "0 auto" : "0"
-              };display:block;" /></div>`;
+              )}" alt="" style="${imgStyle}" /></div>`;
             }
 
             if (layer.type === "watermark") {
@@ -1864,16 +1876,36 @@ export function printMultipleVoterSlips(
             }
 
             if (layer.type === "fields_table") {
-              const rows = cfg.fieldOrder
-                .filter((k) => k !== "serial_no" && cfg.visibleFields[k])
+              const keys = cfg.fieldOrder.filter((k) =>
+                k === "serial_no"
+                  ? !!(cfg.visibleFields.serial_no || cfg.showSerialBadge)
+                  : !!cfg.visibleFields[k]
+              );
+              if (cfg.showSerialBadge && !keys.includes("serial_no")) {
+                keys.splice(1, 0, "serial_no");
+              }
+              const iconPx = Math.max(9, Math.round(11 * sizeFactor));
+              const showIcons = cfg.showFieldIcons !== false;
+              const rows = keys
                 .map((k) => {
                   const lbl = cfg.fieldLabels[k] || k;
                   const val = voter?.[k] ?? "-";
-                  return `<div style="display:flex;justify-content:space-between;gap:6px;padding:${Math.round(
-                    2.5 * sizeFactor
-                  )}px 0;border-bottom:1px dotted #e2e8f0;"><span style="color:#64748b;">${esc(
+                  const iconHtml = showIcons
+                    ? `<span style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${getSlipFieldIconSvg(
+                        k,
+                        "#0f172a",
+                        iconPx
+                      )}</span>`
+                    : "";
+                  return `<div style="display:flex;align-items:flex-start;gap:${Math.round(
+                    4 * sizeFactor
+                  )}px;padding:${Math.round(
+                    2 * sizeFactor
+                  )}px 0;border-bottom:1px dotted #e2e8f0;"><span style="display:inline-flex;align-items:center;gap:${Math.round(
+                    3 * sizeFactor
+                  )}px;width:39%;flex-shrink:0;color:#475569;font-weight:600;line-height:1.25;">${iconHtml}<span>${esc(
                     lbl
-                  )}</span><span style="font-weight:700;text-align:right;max-width:68%;">${esc(
+                  )}</span></span><span style="font-weight:700;line-height:1.25;">:</span><span style="flex:1;font-weight:700;color:#0f172a;word-break:break-word;line-height:1.25;">${esc(
                     val || "-"
                   )}</span></div>`;
                 })
@@ -2029,6 +2061,10 @@ body { font-family: ${fontMeta.cssFamily}; color: #0f172a; background: #fff; }
 .freeform-slip {
   height: ${slipHeightMm}mm;
   padding: 0;
+  border: 2px ${cfg.borderStyle} ${
+    size !== "A4" && cfg.templateId ? "#0f172a" : safeColor
+  };
+  border-radius: 12px;
 }
 .slip:last-child { page-break-after: auto; break-after: auto; margin-bottom: 0; }
 .watermark {
