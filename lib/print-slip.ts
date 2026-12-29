@@ -106,6 +106,11 @@ export interface FreeformLayer {
   rotation: number;
   visible: boolean;
   locked?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  letterSpacing?: number;
+  lineHeight?: number;
+  shadow?: boolean;
 }
 
 export interface PrintLayoutConfig {
@@ -404,9 +409,11 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
 };
 
 export function convertTemplateToFreeformLayers(
-  cfg: PrintLayoutConfig
+  cfg: PrintLayoutConfig,
+  previewSize: "58mm" | "80mm" | "A4" = "80mm"
 ): FreeformLayer[] {
-  const accent = cfg.accentColor || "#0f172a";
+  const accent =
+    previewSize !== "A4" ? "#0f172a" : cfg.accentColor || "#2563eb";
   const candName = cfg.candidateName || "মোঃ আব্দুর রউফ (বিমান)";
   const candRole =
     cfg.candidateRole || "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন";
@@ -445,10 +452,129 @@ export function convertTemplateToFreeformLayers(
     ...partial,
   });
 
+  const addSlipDividerAndFooter = (
+    arr: FreeformLayer[],
+    divY: number,
+    includePill = true
+  ) => {
+    if (includePill) {
+      arr.push(
+        baseLayer({
+          id: "tpl-div",
+          type: "divider",
+          label: "কাটিং রেখা",
+          x: 4,
+          y: divY,
+          width: 92,
+          borderColor: "#64748b",
+          borderWidth: 1,
+          padding: 0,
+        }),
+        baseLayer({
+          id: "tpl-slip-mini-sym",
+          type: "image",
+          label: "স্লিপ ছোট প্রতীক",
+          imageUrl: symbolSrc,
+          x: 16,
+          y: divY + 2,
+          width: 10,
+          borderColor: accent,
+          borderWidth: 1,
+          borderRadius: 999,
+          padding: 1,
+        }),
+        baseLayer({
+          id: "tpl-slip-pill",
+          type: "badge",
+          label: "ভোটার তথ্য স্লিপ হেডার",
+          text: "ভোটার তথ্য স্লিপ",
+          x: 30,
+          y: divY + 1.5,
+          width: 52,
+          fontSize: 10,
+          fontWeight: "extrabold",
+          color: "#ffffff",
+          bgColor: accent,
+          borderRadius: 999,
+          padding: 3,
+        }),
+        baseLayer({
+          id: "tpl-slip-sub",
+          type: "custom_text",
+          label: "যাচাই সাবটাইটেল",
+          text: "নির্বাচন কমিশনের তথ্য অনুযায়ী যাচাই করুন",
+          x: 26,
+          y: divY + 6.5,
+          width: 62,
+          fontSize: 7.5,
+          fontWeight: "normal",
+          color: "#64748b",
+          padding: 0,
+        }),
+        baseLayer({
+          id: "tpl-table",
+          type: "fields_table",
+          label: "ভোটার তথ্য তালিকা",
+          x: 4,
+          y: divY + 11,
+          width: 92,
+          fontSize: 10,
+          fontWeight: "normal",
+          align: "left",
+          color: "#0f172a",
+        })
+      );
+    } else {
+      arr.push(
+        baseLayer({
+          id: "tpl-div",
+          type: "divider",
+          label: "কাটিং রেখা",
+          x: 4,
+          y: divY,
+          width: 92,
+          borderColor: "#64748b",
+          borderWidth: 1,
+          padding: 0,
+        }),
+        baseLayer({
+          id: "tpl-table",
+          type: "fields_table",
+          label: "ভোটার তথ্য তালিকা",
+          x: 4,
+          y: divY + 3,
+          width: 92,
+          fontSize: 10,
+          fontWeight: "normal",
+          align: "left",
+          color: "#0f172a",
+        })
+      );
+    }
+    arr.push(
+      baseLayer({
+        id: "tpl-footer",
+        type: "footer",
+        label: "নিচের ফুটার লাইন",
+        text: `— ${footerText} —`,
+        x: 4,
+        y: 93,
+        width: 92,
+        fontSize: 8.5,
+        color: "#334155",
+        visible: cfg.showFooter ?? true,
+      })
+    );
+  };
+
   const layers: FreeformLayer[] = [];
 
-  if (tplId === "photo_modern_split" || tplId === "photo_top_ribbon" || tplId === "photo_compact_receipt") {
-    let topY = 2;
+  if (
+    tplId === "photo_modern_split" ||
+    tplId === "photo_top_ribbon" ||
+    tplId === "photo_compact_receipt"
+  ) {
+    let topY = 2.5;
     if (tplId === "photo_top_ribbon") {
       layers.push(
         baseLayer({
@@ -466,7 +592,7 @@ export function convertTemplateToFreeformLayers(
           padding: 3,
         })
       );
-      topY = 10;
+      topY = 9.5;
     }
     const isCompact = tplId === "photo_compact_receipt";
     layers.push(
@@ -477,7 +603,7 @@ export function convertTemplateToFreeformLayers(
         imageUrl: cfg.candidatePhotoUrl || "",
         x: 4,
         y: topY,
-        width: isCompact ? 18 : 21,
+        width: isCompact ? 17 : 20,
         borderColor: accent,
         borderWidth: 1,
         borderRadius: 8,
@@ -487,10 +613,10 @@ export function convertTemplateToFreeformLayers(
         type: "candidate",
         label: "প্রার্থীর নাম",
         text: candName,
-        x: isCompact ? 24 : 27,
+        x: isCompact ? 23 : 26,
         y: topY,
-        width: isCompact ? 53 : 50,
-        fontSize: isCompact ? 12 : 13,
+        width: isCompact ? 54 : 51,
+        fontSize: isCompact ? 11.5 : 12.5,
         fontWeight: "extrabold",
         align: "left",
         color: "#0f172a",
@@ -501,12 +627,12 @@ export function convertTemplateToFreeformLayers(
         type: "custom_text",
         label: "পদবি ও এলাকা",
         text: candRole,
-        x: isCompact ? 24 : 27,
-        y: topY + 6,
-        width: isCompact ? 53 : 50,
+        x: isCompact ? 23 : 26,
+        y: topY + 5.5,
+        width: isCompact ? 54 : 51,
         fontSize: 8.5,
         align: "left",
-        color: "#334155",
+        color: "#475569",
         padding: 1,
       }),
       baseLayer({
@@ -514,8 +640,8 @@ export function convertTemplateToFreeformLayers(
         type: "badge",
         label: "প্রতীক ব্যাজ",
         text: `প্রতীক: ${symbolName}`,
-        x: isCompact ? 24 : 27,
-        y: topY + 12,
+        x: isCompact ? 23 : 26,
+        y: topY + 11.5,
         width: 34,
         fontSize: 8.5,
         color: "#ffffff",
@@ -528,82 +654,41 @@ export function convertTemplateToFreeformLayers(
         type: "image",
         label: "নির্বাচনী প্রতীক",
         imageUrl: symbolSrc,
-        x: 79,
-        y: topY + 1,
-        width: 17,
+        x: 80,
+        y: topY + 1.5,
+        width: 15,
         borderColor: accent,
         borderWidth: 1,
         borderRadius: 999,
         padding: 2,
       })
     );
-
-    const midY = topY + 19;
-    layers.push(
-      baseLayer({
-        id: "tpl-div",
-        type: "divider",
-        label: "কাটিং রেখা",
-        x: 4,
-        y: midY,
-        width: 92,
-        borderColor: "#64748b",
-        borderWidth: 1,
-        padding: 0,
-      }),
-      baseLayer({
-        id: "tpl-slip-pill",
-        type: "badge",
-        label: "ভোটার তথ্য স্লিপ হেডার",
-        text: "ভোটার তথ্য স্লিপ",
-        x: 22,
-        y: midY + 2,
-        width: 56,
-        fontSize: 10,
-        fontWeight: "extrabold",
-        color: "#ffffff",
-        bgColor: accent,
-        borderRadius: 999,
-        padding: 3,
-      }),
-      baseLayer({
-        id: "tpl-table",
-        type: "fields_table",
-        label: "ভোটার তথ্য তালিকা",
-        x: 4,
-        y: midY + 9,
-        width: 92,
-        fontSize: 10,
-        fontWeight: "normal",
-        align: "left",
-        color: "#0f172a",
-      }),
-      baseLayer({
-        id: "tpl-footer",
-        type: "footer",
-        label: "নিচের ফুটার লাইন",
-        text: `— ${footerText} —`,
-        x: 4,
-        y: 92,
-        width: 92,
-        fontSize: 8.5,
-        color: "#334155",
-        visible: cfg.showFooter ?? true,
-      })
-    );
+    addSlipDividerAndFooter(layers, topY + 18.5, true);
     return layers;
   }
 
   if (tplId === "photo_double_frame") {
     layers.push(
       baseLayer({
+        id: "tpl-header",
+        type: "header",
+        label: "উপরের শিরোনাম",
+        text: cfg.headerTitle,
+        x: 4,
+        y: 2,
+        width: 92,
+        fontSize: 9.5,
+        fontWeight: "extrabold",
+        color: accent,
+      }),
+      baseLayer({
         id: "tpl-cand-photo",
         type: "image",
         label: "প্রার্থীর ছবি",
         imageUrl: cfg.candidatePhotoUrl || "",
-        x: 18,
-        y: 2,
-        width: 22,
+        x: 24,
+        y: 6.5,
+        width: 20,
         borderColor: accent,
         borderWidth: 1.5,
         borderRadius: 999,
@@ -613,53 +698,109 @@ export function convertTemplateToFreeformLayers(
         type: "image",
         label: "নির্বাচনী প্রতীক",
         imageUrl: symbolSrc,
-        x: 60,
-        y: 2,
-        width: 20,
+        x: 56,
+        y: 6.5,
+        width: 16,
         borderColor: accent,
         borderWidth: 1.5,
         borderRadius: 999,
         padding: 2,
       }),
       baseLayer({
-        id: "tpl-symbol-pill",
-        type: "badge",
-        label: "প্রতীক ব্যাজ",
-        text: `${symbolName} মার্কায় ভোট দিন`,
-        x: 24,
-        y: 16,
-        width: 52,
+        id: "tpl-symbol-label",
+        type: "custom_text",
+        label: "প্রতীকের নাম",
+        text: symbolName,
+        x: 52,
+        y: 17.5,
+        width: 24,
         fontSize: 8.5,
-        color: "#ffffff",
-        bgColor: accent,
-        borderRadius: 999,
-        padding: 2,
+        fontWeight: "extrabold",
+        color: "#0f172a",
       }),
       baseLayer({
         id: "tpl-cand-name",
         type: "candidate",
         label: "প্রার্থীর নাম ব্যানার",
         text: candName,
-        x: 4,
-        y: 22,
-        width: 92,
-        fontSize: 13,
+        x: 6,
+        y: 22.5,
+        width: 88,
+        fontSize: 12,
         fontWeight: "extrabold",
         color: "#ffffff",
         bgColor: accent,
-        borderRadius: 8,
+        borderRadius: 6,
         padding: 3.5,
+      })
+    );
+    addSlipDividerAndFooter(layers, 30.5, true);
+    return layers;
+  }
+
+  if (tplId === "symbol_dual_corner") {
+    layers.push(
+      baseLayer({
+        id: "tpl-symbol-img",
+        type: "image",
+        label: "বামের প্রতীক",
+        imageUrl: symbolSrc,
+        x: 4,
+        y: 3,
+        width: 15,
+        borderColor: accent,
+        borderWidth: 1,
+        borderRadius: 999,
+        padding: 2,
       }),
       baseLayer({
-        id: "tpl-cand-role",
-        type: "custom_text",
-        label: "পদবি ও এলাকা",
-        text: candRole,
-        x: 4,
-        y: 30,
-        width: 92,
-        fontSize: 9,
+        id: "tpl-header",
+        type: "header",
+        label: "হেডার শিরোনাম",
+        text: cfg.headerTitle,
+        x: 21,
+        y: 2.5,
+        width: 58,
+        fontSize: 8.5,
+        color: "#64748b",
+      }),
+      baseLayer({
+        id: "tpl-cand-name",
+        type: "candidate",
+        label: "প্রার্থীর নাম",
+        text: candName,
+        x: 21,
+        y: 6.5,
+        width: 58,
+        fontSize: 12,
+        fontWeight: "extrabold",
         color: "#0f172a",
+        padding: 1,
+      }),
+      baseLayer({
+        id: "tpl-symbol-label",
+        type: "custom_text",
+        label: "প্রতীক নাম",
+        text: `${symbolName} মার্কা`,
+        x: 21,
+        y: 12,
+        width: 58,
+        fontSize: 8.5,
+        fontWeight: "bold",
+        color: accent,
+      }),
+      baseLayer({
+        id: "tpl-symbol-img-right",
+        type: "image",
+        label: "ডানের প্রতীক",
+        imageUrl: symbolSrc,
+        x: 81,
+        y: 3,
+        width: 15,
+        borderColor: accent,
+        borderWidth: 1,
+        borderRadius: 999,
+        padding: 2,
       }),
       baseLayer({
         id: "tpl-slogan",
@@ -667,69 +808,24 @@ export function convertTemplateToFreeformLayers(
         label: "মূল স্লোগান",
         text: sloganLine,
         x: 4,
-        y: 35,
+        y: 17.5,
         width: 92,
         fontSize: 8.5,
         color: "#ffffff",
         bgColor: accent,
         borderRadius: 5,
         padding: 2.5,
-      }),
-      baseLayer({
-        id: "tpl-div",
-        type: "divider",
-        label: "কাটিং রেখা",
-        x: 4,
-        y: 41,
-        width: 92,
-        borderColor: "#64748b",
-        borderWidth: 1,
-        padding: 0,
-      }),
-      baseLayer({
-        id: "tpl-slip-pill",
-        type: "badge",
-        label: "ভোটার তথ্য স্লিপ হেডার",
-        text: "ভোটার তথ্য স্লিপ",
-        x: 22,
-        y: 43,
-        width: 56,
-        fontSize: 10,
-        fontWeight: "extrabold",
-        color: "#ffffff",
-        bgColor: accent,
-        borderRadius: 999,
-        padding: 3,
-      }),
-      baseLayer({
-        id: "tpl-table",
-        type: "fields_table",
-        label: "ভোটার তথ্য তালিকা",
-        x: 4,
-        y: 50,
-        width: 92,
-        fontSize: 10,
-        fontWeight: "normal",
-        align: "left",
-        color: "#0f172a",
-      }),
-      baseLayer({
-        id: "tpl-footer",
-        type: "footer",
-        label: "নিচের ফুটার লাইন",
-        text: `— ${footerText} —`,
-        x: 4,
-        y: 92,
-        width: 92,
-        fontSize: 8.5,
-        color: "#334155",
-        visible: cfg.showFooter ?? true,
       })
     );
+    addSlipDividerAndFooter(layers, 24, true);
     return layers;
   }
 
-  if (!hasPhoto && tplId !== "symbol_center_royal") {
+  if (
+    tplId === "symbol_receipt_clean" ||
+    tplId === "symbol_official_box" ||
+    tplId === "symbol_ultra_fast"
+  ) {
     layers.push(
       baseLayer({
         id: "tpl-symbol-img",
@@ -745,16 +841,28 @@ export function convertTemplateToFreeformLayers(
         padding: 2,
       }),
       baseLayer({
+        id: "tpl-symbol-label",
+        type: "custom_text",
+        label: "প্রতীকের নাম",
+        text: symbolName,
+        x: 3,
+        y: 13.5,
+        width: 19,
+        fontSize: 8.5,
+        fontWeight: "extrabold",
+        color: "#0f172a",
+      }),
+      baseLayer({
         id: "tpl-cand-name",
         type: "candidate",
         label: "প্রার্থীর নাম",
         text: candName,
-        x: 23,
-        y: 3,
-        width: tplId === "symbol_dual_corner" ? 54 : 73,
-        fontSize: 13,
+        x: 24,
+        y: 3.5,
+        width: 72,
+        fontSize: 12.5,
         fontWeight: "extrabold",
-        align: tplId === "symbol_dual_corner" ? "center" : "left",
+        align: "left",
         color: "#0f172a",
         padding: 1,
       }),
@@ -763,102 +871,25 @@ export function convertTemplateToFreeformLayers(
         type: "custom_text",
         label: "পদবি ও এলাকা",
         text: candRole,
-        x: 23,
-        y: 9,
-        width: tplId === "symbol_dual_corner" ? 54 : 73,
+        x: 24,
+        y: 9.5,
+        width: 72,
         fontSize: 8.5,
-        align: tplId === "symbol_dual_corner" ? "center" : "left",
-        color: "#334155",
+        align: "left",
+        color: "#475569",
         padding: 1,
-      }),
-      baseLayer({
-        id: "tpl-symbol-pill",
-        type: "badge",
-        label: "প্রতীক ব্যাজ",
-        text: `প্রতীক: ${symbolName}`,
-        x: 23,
-        y: 15,
-        width: 36,
-        fontSize: 8.5,
-        color: "#ffffff",
-        bgColor: accent,
-        borderRadius: 999,
-        padding: 2.5,
       })
     );
-    if (tplId === "symbol_dual_corner") {
-      layers.push(
-        baseLayer({
-          id: "tpl-symbol-img-right",
-          type: "image",
-          label: "ডানের প্রতীক",
-          imageUrl: symbolSrc,
-          x: 79,
-          y: 3,
-          width: 17,
-          borderColor: accent,
-          borderWidth: 1,
-          borderRadius: 999,
-          padding: 2,
-        })
-      );
-    }
-    layers.push(
-      baseLayer({
-        id: "tpl-div",
-        type: "divider",
-        label: "কাটিং রেখা",
-        x: 4,
-        y: 22,
-        width: 92,
-        borderColor: "#64748b",
-        borderWidth: 1,
-        padding: 0,
-      }),
-      baseLayer({
-        id: "tpl-slip-pill",
-        type: "badge",
-        label: "ভোটার তথ্য স্লিপ হেডার",
-        text: "ভোটার তথ্য স্লিপ",
-        x: 22,
-        y: 24,
-        width: 56,
-        fontSize: 10,
-        fontWeight: "extrabold",
-        color: "#ffffff",
-        bgColor: accent,
-        borderRadius: 999,
-        padding: 3,
-      }),
-      baseLayer({
-        id: "tpl-table",
-        type: "fields_table",
-        label: "ভোটার তথ্য তালিকা",
-        x: 4,
-        y: 31,
-        width: 92,
-        fontSize: 10,
-        fontWeight: "normal",
-        align: "left",
-        color: "#0f172a",
-      }),
-      baseLayer({
-        id: "tpl-footer",
-        type: "footer",
-        label: "নিচের ফুটার লাইন",
-        text: `— ${footerText} —`,
-        x: 4,
-        y: 92,
-        width: 92,
-        fontSize: 8.5,
-        color: "#334155",
-        visible: cfg.showFooter ?? true,
-      })
+    addSlipDividerAndFooter(
+      layers,
+      19,
+      tplId !== "symbol_ultra_fast"
     );
     return layers;
   }
 
   if (hasPhoto) {
+    // photo_thermal_classic
     layers.push(
       baseLayer({
         id: "tpl-left-slogan",
@@ -916,66 +947,106 @@ export function convertTemplateToFreeformLayers(
         label: "প্রতীক ব্যাজ",
         text: `${symbolName} মার্কায় ভোট দিন`,
         x: 62,
-        y: 21.5,
+        y: 21,
         width: 35,
         fontSize: 8,
         color: "#ffffff",
         bgColor: accent,
         borderRadius: 999,
         padding: 2,
-      })
-    );
-  } else {
-    layers.push(
+      }),
       baseLayer({
-        id: "tpl-header",
-        type: "header",
-        label: "হেডার শিরোনাম",
-        text: cfg.headerTitle,
+        id: "tpl-cand-name",
+        type: "candidate",
+        label: "প্রার্থীর নাম ব্যানার",
+        text: candName,
         x: 4,
-        y: 2,
+        y: 26.5,
         width: 92,
-        fontSize: 9.5,
-        color: "#475569",
+        fontSize: 13,
+        fontWeight: "extrabold",
+        color: "#ffffff",
+        bgColor: accent,
+        borderRadius: 8,
+        padding: 3.5,
       }),
       baseLayer({
-        id: "tpl-symbol-img",
-        type: "image",
-        label: "নির্বাচনী প্রতীক",
-        imageUrl: symbolSrc,
-        x: 42,
-        y: 6.5,
-        width: 16,
-        borderColor: accent,
-        borderWidth: 1,
-        borderRadius: 999,
-        padding: 2,
+        id: "tpl-cand-role",
+        type: "custom_text",
+        label: "পদবি ও এলাকা",
+        text: candRole,
+        x: 4,
+        y: 34,
+        width: 92,
+        fontSize: 9,
+        color: "#0f172a",
       }),
       baseLayer({
-        id: "tpl-symbol-pill",
-        type: "badge",
-        label: "প্রতীক ব্যাজ",
-        text: `${symbolName} মার্কায় ভোট দিন`,
-        x: 24,
-        y: 17.5,
-        width: 52,
+        id: "tpl-slogan",
+        type: "slogan",
+        label: "মূল স্লোগান",
+        text: sloganLine,
+        x: 4,
+        y: 38.5,
+        width: 92,
         fontSize: 8.5,
         color: "#ffffff",
         bgColor: accent,
-        borderRadius: 999,
+        borderRadius: 5,
         padding: 2.5,
       })
     );
+    addSlipDividerAndFooter(layers, 44, true);
+    return layers;
   }
 
+  // symbol_center_royal
   layers.push(
+    baseLayer({
+      id: "tpl-header",
+      type: "header",
+      label: "হেডার শিরোনাম",
+      text: cfg.headerTitle,
+      x: 4,
+      y: 2,
+      width: 92,
+      fontSize: 9.5,
+      color: "#475569",
+    }),
+    baseLayer({
+      id: "tpl-symbol-img",
+      type: "image",
+      label: "নির্বাচনী প্রতীক",
+      imageUrl: symbolSrc,
+      x: 42,
+      y: 6.5,
+      width: 16,
+      borderColor: accent,
+      borderWidth: 1,
+      borderRadius: 999,
+      padding: 2,
+    }),
+    baseLayer({
+      id: "tpl-symbol-pill",
+      type: "badge",
+      label: "প্রতীক ব্যাজ",
+      text: `${symbolName} মার্কায় ভোট দিন`,
+      x: 24,
+      y: 17,
+      width: 52,
+      fontSize: 8.5,
+      color: "#ffffff",
+      bgColor: accent,
+      borderRadius: 999,
+      padding: 2.5,
+    }),
     baseLayer({
       id: "tpl-cand-name",
       type: "candidate",
       label: "প্রার্থীর নাম ব্যানার",
       text: candName,
       x: 4,
-      y: 27.5,
+      y: 23.5,
       width: 92,
       fontSize: 13,
       fontWeight: "extrabold",
@@ -990,77 +1061,13 @@ export function convertTemplateToFreeformLayers(
       label: "পদবি ও এলাকা",
       text: candRole,
       x: 4,
-      y: 35.5,
+      y: 31.5,
       width: 92,
       fontSize: 9,
       color: "#0f172a",
-    }),
-    baseLayer({
-      id: "tpl-slogan",
-      type: "slogan",
-      label: "মূল স্লোগান",
-      text: sloganLine,
-      x: 4,
-      y: 40,
-      width: 92,
-      fontSize: 8.5,
-      color: "#ffffff",
-      bgColor: accent,
-      borderRadius: 5,
-      padding: 2.5,
-    }),
-    baseLayer({
-      id: "tpl-div",
-      type: "divider",
-      label: "কাটিং রেখা",
-      x: 4,
-      y: 46,
-      width: 92,
-      borderColor: "#64748b",
-      borderWidth: 1,
-      padding: 0,
-    }),
-    baseLayer({
-      id: "tpl-slip-pill",
-      type: "badge",
-      label: "ভোটার তথ্য স্লিপ হেডার",
-      text: "ভোটার তথ্য স্লিপ",
-      x: 22,
-      y: 48,
-      width: 56,
-      fontSize: 10,
-      fontWeight: "extrabold",
-      color: "#ffffff",
-      bgColor: accent,
-      borderRadius: 999,
-      padding: 3,
-    }),
-    baseLayer({
-      id: "tpl-table",
-      type: "fields_table",
-      label: "ভোটার তথ্য তালিকা",
-      x: 4,
-      y: 55,
-      width: 92,
-      fontSize: 10,
-      fontWeight: "normal",
-      align: "left",
-      color: "#0f172a",
-    }),
-    baseLayer({
-      id: "tpl-footer",
-      type: "footer",
-      label: "নিচের ফুটার লাইন",
-      text: `— ${footerText} —`,
-      x: 4,
-      y: 92,
-      width: 92,
-      fontSize: 8.5,
-      color: "#334155",
-      visible: cfg.showFooter ?? true,
     })
   );
-
+  addSlipDividerAndFooter(layers, 37, true);
   return layers;
 }
 

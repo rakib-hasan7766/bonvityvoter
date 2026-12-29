@@ -72,10 +72,11 @@ export function SlipTemplateDesigner({
   }
 
   function handleConvertToFreeform() {
-    const layers = convertTemplateToFreeformLayers(layout);
+    const layers = convertTemplateToFreeformLayers(layout, previewSize);
     setLayout((p) => ({
       ...p,
       designerMode: "freeform",
+      canvasHeightPx: previewSize === "58mm" ? 500 : 540,
       freeformLayers: layers,
     }));
     onToast("রেডি টেমপ্লেট ড্র্যাগ অ্যান্ড ড্রপ এডিটরে খোলা হয়েছে ✓");
