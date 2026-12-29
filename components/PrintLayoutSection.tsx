@@ -12,6 +12,7 @@ import {
   getFontStyleMeta,
   printVoterSlip,
 } from "@/lib/print-slip";
+import { getSlipFieldIconSvg } from "@/lib/slip-templates";
 import { SlipTemplateDesigner } from "./SlipTemplateDesigner";
 
 export interface PrintSelectOption {
@@ -749,9 +750,11 @@ export default function PrintLayoutSection({
                             src={layer.imageUrl || layout.logoUrl}
                             alt={layer.label}
                             className={
-                              layer.borderRadius && layer.borderRadius > 0
-                                ? "w-full max-h-20 object-cover mx-auto pointer-events-none"
-                                : "max-h-16 object-contain mx-auto pointer-events-none"
+                              layer.id.includes("symbol")
+                                ? "w-10 h-10 object-contain mx-auto pointer-events-none"
+                                : layer.borderRadius && layer.borderRadius > 0
+                                ? "w-full max-h-14 object-cover mx-auto pointer-events-none"
+                                : "max-h-14 object-contain mx-auto pointer-events-none"
                             }
                             style={{
                               borderRadius: layer.borderRadius
@@ -798,11 +801,30 @@ export default function PrintLayoutSection({
                       {layer.type === "fields_table" && (
                         <div className="divide-y divide-dotted divide-slate-200 text-left">
                           {layout.fieldOrder
-                            .filter((k) => k !== "serial_no" && layout.visibleFields[k])
+                            .filter((k) =>
+                              k === "serial_no"
+                                ? !!(layout.visibleFields.serial_no || layout.showSerialBadge)
+                                : !!layout.visibleFields[k]
+                            )
                             .map((k) => (
-                              <div key={k} className="flex justify-between py-0.5 gap-2">
-                                <span className="text-slate-500">{layout.fieldLabels[k]}</span>
-                                <span className="font-bold text-right">
+                              <div key={k} className="flex items-start py-0.5 gap-1.5">
+                                <span className="inline-flex items-center gap-1 w-[39%] shrink-0 text-slate-600 font-semibold leading-tight">
+                                  {layout.showFieldIcons !== false && (
+                                    <span
+                                      className="inline-flex items-center justify-center shrink-0"
+                                      dangerouslySetInnerHTML={{
+                                        __html: getSlipFieldIconSvg(
+                                          k,
+                                          layout.accentColor || "#0f172a",
+                                          11
+                                        ),
+                                      }}
+                                    />
+                                  )}
+                                  <span>{layout.fieldLabels[k] || k}</span>
+                                </span>
+                                <span className="font-bold leading-tight">:</span>
+                                <span className="flex-1 font-bold text-slate-900 break-words leading-tight">
                                   {(sampleVoter as any)[k] || "-"}
                                 </span>
                               </div>

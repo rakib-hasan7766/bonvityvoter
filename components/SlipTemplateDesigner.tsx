@@ -40,6 +40,7 @@ export function SlipTemplateDesigner({
   const [filterKind, setFilterKind] = useState<"all" | "photo" | "symbol">("all");
   const [uploading, setUploading] = useState<"candidate" | "symbol" | null>(null);
   const [dragKey, setDragKey] = useState<SlipFieldKey | null>(null);
+  const [symbolQuery, setSymbolQuery] = useState("");
 
   function moveField(key: SlipFieldKey, dir: -1 | 1) {
     setLayout((p) => {
@@ -404,49 +405,99 @@ export function SlipTemplateDesigner({
             </div>
           </div>
 
-          {/* 12 Built-in Symbols Grid */}
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-bold text-slate-600">
-              রেডিমেড নির্বাচনী প্রতীক (ক্লিক করলেই সেট হবে):
-            </p>
-            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
-              {BUILTIN_ELECTION_SYMBOLS.map((sym) => {
-                const active =
-                  !layout.symbolImageUrl &&
-                  (layout.symbolId || "biman") === sym.id;
-                return (
-                  <button
-                    key={sym.id}
-                    type="button"
-                    onClick={() =>
-                      setLayout((p) => ({
-                        ...p,
-                        symbolId: sym.id,
-                        symbolName: sym.name,
-                        symbolImageUrl: "",
-                      }))
-                    }
-                    className={`rounded-xl p-2 border flex flex-col items-center gap-1 transition cursor-pointer ${
-                      active
-                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                        : "bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200"
-                    }`}
-                  >
-                    <span
-                      dangerouslySetInnerHTML={{
-                        __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" style="color:${
-                          active ? "#ffffff" : "#0f172a"
-                        };display:block;">${sym.svgInner}</svg>`,
-                      }}
+          {/* Built-in Symbols Search + Horizontal Scroll */}
+          {(() => {
+            const q = symbolQuery.trim().normalize("NFC").toLowerCase();
+            const filteredSymbols = q
+              ? BUILTIN_ELECTION_SYMBOLS.filter(
+                  (sym) =>
+                    sym.name.normalize("NFC").toLowerCase().includes(q) ||
+                    sym.id.toLowerCase().includes(q)
+                )
+              : BUILTIN_ELECTION_SYMBOLS;
+            return (
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[11px] font-bold text-slate-600">
+                    রেডিমেড নির্বাচনী প্রতীক ({filteredSymbols.length}টি • ডানে-বামে স্ক্রল করুন):
+                  </p>
+                  <div className="relative flex-1 min-w-[170px] max-w-[260px]">
+                    <svg
+                      className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
+                    </svg>
+                    <input
+                      type="text"
+                      value={symbolQuery}
+                      onChange={(e) => setSymbolQuery(e.target.value)}
+                      placeholder="প্রতীক খুঁজুন (যেমন: মোরগ, হাঁস, হরিণ)..."
+                      className="w-full bg-slate-50 border border-blue-200 rounded-xl pl-8 pr-7 py-1.5 text-[11px] font-semibold text-slate-800 focus:outline-none focus:border-blue-500 select-text"
                     />
-                    <span className="text-[10px] font-bold truncate w-full text-center">
-                      {sym.name}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                    {symbolQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSymbolQuery("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs font-bold cursor-pointer"
+                        title="মুছুন"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {filteredSymbols.length === 0 ? (
+                  <p className="text-[11px] text-slate-500 py-2">
+                    &ldquo;{symbolQuery}&rdquo; নামে কোনো প্রতীক পাওয়া যায়নি। চাইলে উপরে কাস্টম প্রতীকের ছবি আপলোড করতে পারেন।
+                  </p>
+                ) : (
+                  <div className="flex gap-2 overflow-x-auto pb-2 snap-x">
+                    {filteredSymbols.map((sym) => {
+                      const active =
+                        !layout.symbolImageUrl &&
+                        (layout.symbolId || "biman") === sym.id;
+                      return (
+                        <button
+                          key={sym.id}
+                          type="button"
+                          onClick={() =>
+                            setLayout((p) => ({
+                              ...p,
+                              symbolId: sym.id,
+                              symbolName: sym.name,
+                              symbolImageUrl: "",
+                            }))
+                          }
+                          className={`shrink-0 w-20 snap-start rounded-xl p-2 border flex flex-col items-center gap-1 transition cursor-pointer ${
+                            active
+                              ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                              : "bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200"
+                          }`}
+                        >
+                          <span
+                            dangerouslySetInnerHTML={{
+                              __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" style="color:${
+                                active ? "#ffffff" : "#0f172a"
+                              };display:block;">${sym.svgInner}</svg>`,
+                            }}
+                          />
+                          <span className="text-[10px] font-bold truncate w-full text-center">
+                            {sym.name}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Editable Text Fields */}
           <div className="grid sm:grid-cols-2 gap-2.5 text-xs pt-1">
