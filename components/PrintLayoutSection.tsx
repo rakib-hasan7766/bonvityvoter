@@ -179,10 +179,13 @@ export default function PrintLayoutSection({
   const [selectedId, setSelectedId] = useState<string>(layers[2]?.id || layers[0]?.id || "");
   const [snapGrid, setSnapGrid] = useState(true);
   const [showGridOverlay, setShowGridOverlay] = useState(true);
+  const [showRulers, setShowRulers] = useState(true);
+  const [canvasZoom, setCanvasZoom] = useState<number>(1);
+  const [activeTool, setActiveTool] = useState<"move" | "transform">("transform");
   const [previewSize, setPreviewSize] = useState<"58mm" | "80mm" | "A4">("80mm");
   const [uploadingKind, setUploadingKind] = useState<"logo" | "watermark" | null>(null);
   const [dragFieldKey, setDragFieldKey] = useState<SlipFieldKey | null>(null);
-  const [rightTab, setRightTab] = useState<"layer" | "global">("layer");
+  const [rightTab, setRightTab] = useState<"layer" | "layers" | "global">("layer");
   const [symbolSearch, setSymbolSearch] = useState("");
   const [undoStack, setUndoStack] = useState<FreeformLayer[][]>([]);
   const [redoStack, setRedoStack] = useState<FreeformLayer[][]>([]);
@@ -195,10 +198,17 @@ export default function PrintLayoutSection({
     origX: number;
     origY: number;
   } | null>(null);
-  const resizingRef = useRef<{
+  const transformRef = useRef<{
     id: string;
+    handle: "nw" | "ne" | "sw" | "se" | "w" | "e" | "rotate";
     startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
     origWidth: number;
+    origFontSize: number;
+    origPadding: number;
+    origRotation: number;
   } | null>(null);
 
   const selectedLayer = layers.find((l) => l.id === selectedId) || layers[0];
@@ -327,18 +337,50 @@ export default function PrintLayoutSection({
     };
   }
 
-  function handleResizePointerDown(
+  function scaleSelectedLayer(factor: number) {
+    if (!selectedLayer || selectedLayer.locked) return;
+    const nextWidth = Math.max(
+      8,
+      Math.min(100, Math.round(selectedLayer.width * factor))
+    );
+    const nextFontSize = Math.max(
+      7,
+      Math.min(48, Math.round(selectedLayer.fontSize * factor))
+    );
+    const nextPadding = Math.max(
+      0,
+      Math.min(24, Math.round(selectedLayer.padding * factor))
+    );
+    const dx = (selectedLayer.width - nextWidth) / 2;
+    const nextX = Math.max(0, Math.min(92, Math.round(selectedLayer.x + dx)));
+    updateSelectedLayer({
+      x: nextX,
+      width: nextWidth,
+      fontSize: nextFontSize,
+      padding: nextPadding,
+    });
+  }
+
+  function handleTransformPointerDown(
     e: React.PointerEvent<HTMLDivElement>,
-    layer: FreeformLayer
+    layer: FreeformLayer,
+    handle: "nw" | "ne" | "sw" | "se" | "w" | "e" | "rotate"
   ) {
     e.stopPropagation();
     if (layer.locked) return;
     pushUndoSnapshot(layers);
     e.currentTarget.setPointerCapture(e.pointerId);
-    resizingRef.current = {
+    transformRef.current = {
       id: layer.id,
+      handle,
       startX: e.clientX,
+      startY: e.clientY,
+      origX: layer.x,
+      origY: layer.y,
       origWidth: layer.width,
+      origFontSize: layer.fontSize,
+      origPadding: layer.padding,
+      origRotation: layer.rotation,
     };
   }
 
@@ -346,14 +388,101 @@ export default function PrintLayoutSection({
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
 
-    const resize = resizingRef.current;
-    if (resize) {
-      const dxPct = ((e.clientX - resize.startX) / rect.width) * 100;
-      let nextW = Math.max(8, Math.min(100, resize.origWidth + dxPct));
-      nextW = snapGrid ? Math.round(nextW / 2) * 2 : Math.round(nextW);
+    const tr = transformRef.current;
+    if (tr) {
+      const dxPct = ((e.clientX - tr.startX) / rect.width) * 100;
+      const dyPct = ((e.clientY - tr.startY) / rect.height) * 100;
+
+      if (tr.handle === "rotate") {
+        const nextRot = Math.max(
+          -45,
+          Math.min(45, Math.round(tr.origRotation + dxPct * 0.9))
+        );
+        updateLayers(
+          (prev) =>
+            prev.map((l) => (l.id === tr.id ? { ...l, rotation: nextRot } : l)),
+          true
+        );
+        return;
+      }
+
+      if (tr.handle === "e") {
+        let nextW = Math.max(8, Math.min(100 - tr.origX, tr.origWidth + dxPct));
+        nextW = snapGrid ? Math.round(nextW / 2) * 2 : Math.round(nextW);
+        updateLayers(
+          (prev) =>
+            prev.map((l) => (l.id === tr.id ? { ...l, width: nextW } : l)),
+          true
+        );
+        return;
+      }
+
+      if (tr.handle === "w") {
+        let nextW = Math.max(8, Math.min(100, tr.origWidth - dxPct));
+        nextW = snapGrid ? Math.round(nextW / 2) * 2 : Math.round(nextW);
+        const nextX = Math.max(
+          0,
+          Math.min(92, Math.round(tr.origX + (tr.origWidth - nextW)))
+        );
+        updateLayers(
+          (prev) =>
+            prev.map((l) =>
+              l.id === tr.id ? { ...l, x: nextX, width: nextW } : l
+            ),
+          true
+        );
+        return;
+      }
+
+      // 4-Corner Proportional Scaling (NW, NE, SW, SE)
+      const signedDx =
+        tr.handle === "nw" || tr.handle === "sw" ? -dxPct : dxPct;
+      const signedDy =
+        tr.handle === "nw" || tr.handle === "ne" ? -dyPct : dyPct;
+      const avgDelta =
+        Math.abs(signedDx) >= Math.abs(signedDy) ? signedDx : signedDy;
+      const scaleRatio = Math.max(
+        0.3,
+        Math.min(2.8, (tr.origWidth + avgDelta) / Math.max(8, tr.origWidth))
+      );
+      const nextWidth = Math.max(
+        8,
+        Math.min(100, Math.round(tr.origWidth * scaleRatio))
+      );
+      const nextFontSize = Math.max(
+        7,
+        Math.min(48, Math.round(tr.origFontSize * scaleRatio))
+      );
+      const nextPadding = Math.max(
+        0,
+        Math.min(24, Math.round(tr.origPadding * scaleRatio))
+      );
+      const nextX =
+        tr.handle === "nw" || tr.handle === "sw"
+          ? Math.max(
+              0,
+              Math.min(92, Math.round(tr.origX + (tr.origWidth - nextWidth)))
+            )
+          : tr.origX;
+      const nextY =
+        tr.handle === "nw" || tr.handle === "ne"
+          ? Math.max(0, Math.min(95, Math.round(tr.origY + dyPct * 0.45)))
+          : tr.origY;
+
       updateLayers(
         (prev) =>
-          prev.map((l) => (l.id === resize.id ? { ...l, width: nextW } : l)),
+          prev.map((l) =>
+            l.id === tr.id
+              ? {
+                  ...l,
+                  x: nextX,
+                  y: nextY,
+                  width: nextWidth,
+                  fontSize: nextFontSize,
+                  padding: nextPadding,
+                }
+              : l
+          ),
         true
       );
       return;
@@ -381,7 +510,7 @@ export default function PrintLayoutSection({
 
   function handleCanvasPointerUp() {
     draggingRef.current = null;
-    resizingRef.current = null;
+    transformRef.current = null;
   }
 
   async function handleFileChange(
@@ -611,273 +740,426 @@ export default function PrintLayoutSection({
           onError={onError}
         />
       ) : mode === "freeform" ? (
-        <div className="grid xl:grid-cols-12 gap-4 items-start min-w-0 w-full">
-          {/* LEFT: Add Elements + Layers Panel */}
-          <div className="xl:col-span-3 bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-3 min-w-0 w-full">
-            <div>
-              <p className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider mb-2">
-                + নতুন এলিমেন্ট যোগ করুন
-              </p>
-              <div className="grid grid-cols-2 gap-1.5">
+        <div
+          tabIndex={0}
+          onKeyDown={(e) => {
+            const tag = (e.target as HTMLElement)?.tagName;
+            if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+              e.preventDefault();
+              handleUndo();
+              return;
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+              e.preventDefault();
+              handleRedo();
+              return;
+            }
+            if (!selectedLayer || selectedLayer.locked) return;
+            const step = e.shiftKey ? 5 : 1;
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              updateSelectedLayer({ x: Math.max(0, selectedLayer.x - step) });
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              updateSelectedLayer({ x: Math.min(92, selectedLayer.x + step) });
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              updateSelectedLayer({ y: Math.max(0, selectedLayer.y - step) });
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              updateSelectedLayer({ y: Math.min(95, selectedLayer.y + step) });
+            }
+          }}
+          className="space-y-3 min-w-0 w-full outline-none"
+        >
+          {/* Photoshop Top Tool Options Bar */}
+          <div className="bg-slate-900 text-slate-100 rounded-2xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-sm border border-slate-700">
+            <div className="flex items-center gap-1.5 flex-wrap text-[11px] font-bold">
+              <span className="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-extrabold">
+                {activeTool === "transform" ? "ফ্রি ট্রান্সফর্ম (৪ পাশ)" : "মুভ টুল"}
+              </span>
+              {selectedLayer && (
+                <div className="inline-flex items-center gap-1 bg-slate-800 border border-slate-700 rounded-lg px-1.5 py-0.5">
+                  <span className="text-[10px] text-slate-300 hidden sm:inline">৪ পাশ স্কেল:</span>
+                  <button
+                    type="button"
+                    disabled={selectedLayer.locked}
+                    onClick={() => scaleSelectedLayer(0.9)}
+                    className="px-2 py-0.5 rounded bg-slate-700 hover:bg-blue-600 disabled:opacity-40 text-white text-[10px] cursor-pointer"
+                    title="৪ পাশ সমান ১০% ছোট করুন"
+                  >
+                    − ছোট
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedLayer.locked}
+                    onClick={() => scaleSelectedLayer(1.1)}
+                    className="px-2 py-0.5 rounded bg-slate-700 hover:bg-blue-600 disabled:opacity-40 text-white text-[10px] cursor-pointer"
+                    title="৪ পাশ সমান ১০% বড় করুন"
+                  >
+                    + বড়
+                  </button>
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowRulers((v) => !v)}
+                className={`px-2 py-1 rounded-lg text-[10px] border cursor-pointer transition ${
+                  showRulers
+                    ? "bg-blue-600/25 border-blue-500 text-blue-200"
+                    : "bg-slate-800 border-slate-700 text-slate-400"
+                }`}
+              >
+                স্কেল {showRulers ? "ON" : "OFF"}
+              </button>
+              <div className="inline-flex items-center rounded-lg bg-slate-800 border border-slate-700 p-0.5">
+                {[0.8, 1, 1.15].map((zm) => (
+                  <button
+                    key={zm}
+                    type="button"
+                    onClick={() => setCanvasZoom(zm)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] cursor-pointer ${
+                      canvasZoom === zm
+                        ? "bg-blue-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    {Math.round(zm * 100)}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="inline-flex rounded-lg bg-slate-800 border border-slate-700 p-0.5 text-[10px] font-bold">
+                {(["58mm", "80mm", "A4"] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setPreviewSize(sz)}
+                    className={`px-2 py-0.5 rounded cursor-pointer transition ${
+                      previewSize === sz
+                        ? "bg-blue-600 text-white"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+              {selectedLayer && (
+                <span className="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-[10px] font-bold text-sky-300">
+                  X:{selectedLayer.x}% Y:{selectedLayer.y}% W:{selectedLayer.width}%
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="grid xl:grid-cols-12 gap-4 items-start min-w-0 w-full">
+            {/* LEFT + CENTER: Photoshop Tool Rail + Dark Canvas Studio */}
+            <div className="xl:col-span-8 flex items-stretch gap-2 bg-slate-800 border border-slate-700 rounded-2xl p-2.5 sm:p-3.5 shadow-md min-w-0 w-full">
+              {/* Vertical Left Photoshop Tool Rail */}
+              <div className="w-10 sm:w-11 shrink-0 bg-slate-900 border border-slate-700 rounded-xl py-2 px-1 flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("move")}
+                  title="মুভ টুল (V)"
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition ${
+                    activeTool === "move"
+                      ? "bg-blue-600 text-white shadow"
+                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("transform")}
+                  title="ফ্রি ট্রান্সফর্ম — ৪ পাশ ছোট-বড় ও ঘূর্ণন (T)"
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition ${
+                    activeTool === "transform"
+                      ? "bg-blue-600 text-white shadow"
+                      : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                  }`}
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="5" y="5" width="14" height="14" rx="1" strokeDasharray="3 2" />
+                    <rect x="2" y="2" width="4" height="4" fill="currentColor" />
+                    <rect x="18" y="2" width="4" height="4" fill="currentColor" />
+                    <rect x="2" y="18" width="4" height="4" fill="currentColor" />
+                    <rect x="18" y="18" width="4" height="4" fill="currentColor" />
+                  </svg>
+                </button>
+
+                <div className="w-6 h-px bg-slate-700 my-0.5" />
+
                 <button
                   type="button"
                   onClick={() => addNewLayer("custom_text")}
-                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                  title="+ টেক্সট যোগ করুন"
+                  className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center text-xs font-black cursor-pointer"
                 >
-                  + টেক্সট
+                  T+
                 </button>
                 <button
                   type="button"
                   onClick={() => addNewLayer("badge")}
-                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
+                  title="+ ব্যাজ বক্স যোগ করুন"
+                  className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center cursor-pointer"
                 >
-                  + ব্যাজ বক্স
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addNewLayer("field")}
-                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
-                >
-                  + ভোটার ফিল্ড
-                </button>
-                <button
-                  type="button"
-                  onClick={() => addNewLayer("divider")}
-                  className="px-2.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-100 text-blue-800 text-[11px] font-bold cursor-pointer transition"
-                >
-                  + রেখা
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <rect x="3" y="6" width="18" height="12" rx="4" />
+                  </svg>
                 </button>
                 <button
                   type="button"
                   onClick={() => addNewLayer("image")}
-                  className="col-span-2 px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold cursor-pointer transition"
+                  title="+ ছবি / প্রতীক যোগ করুন"
+                  className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center cursor-pointer"
                 >
-                  + ছবি / প্রতীক লেয়ার
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="8.5" cy="8.5" r="1.5" />
+                    <path d="M21 15l-5-5L5 21" />
+                  </svg>
                 </button>
-              </div>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("field")}
+                  title="+ ভোটার ফিল্ড যোগ করুন"
+                  className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <path d="M4 7h16M4 12h16M4 17h10" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addNewLayer("divider")}
+                  title="+ কাটিং রেখা যোগ করুন"
+                  className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center cursor-pointer"
+                >
+                  <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                    <path d="M3 12h18" strokeDasharray="3 3" />
+                  </svg>
+                </button>
 
-            <div className="border-t border-blue-50 pt-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                  লেয়ারসমূহ ({layers.length})
-                </p>
-                <span className="text-[10px] text-slate-400">উপর থেকে নিচে</span>
-              </div>
-              <div className="space-y-1 max-h-[360px] overflow-y-auto pr-0.5">
-                {[...layers].reverse().map((l) => {
-                  const active = l.id === selectedLayer?.id;
-                  return (
-                    <div
-                      key={l.id}
-                      onClick={() => {
-                        setSelectedId(l.id);
-                        setRightTab("layer");
-                      }}
-                      className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition ${
-                        active
-                          ? "bg-blue-50 border-blue-300 text-blue-900 font-bold"
-                          : "bg-slate-50/70 border-slate-100 text-slate-700 hover:bg-blue-50/40"
-                      }`}
-                    >
-                      <span className="truncate text-[11px]">{l.label}</span>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          title="উপরে তুলুন"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            moveLayerOrder(l.id, 1);
-                          }}
-                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
-                        >
-                          ▲
-                        </button>
-                        <button
-                          type="button"
-                          title="নিচে নামান"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            moveLayerOrder(l.id, -1);
-                          }}
-                          className="px-1 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
-                        >
-                          ▼
-                        </button>
-                        <button
-                          type="button"
-                          title={l.locked ? "আনলক" : "লক"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateLayers((prev) =>
-                              prev.map((x) =>
-                                x.id === l.id ? { ...x, locked: !x.locked } : x
-                              )
-                            );
-                          }}
-                          className="px-1.5 py-1 rounded bg-white border border-slate-200 text-slate-600 cursor-pointer"
-                        >
-                          {l.locked ? (
-                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="4" y="11" width="16" height="10" rx="2" />
-                              <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                            </svg>
-                          ) : (
-                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <rect x="4" y="11" width="16" height="10" rx="2" />
-                              <path d="M8 11V7a4 4 0 0 1 7.6-1.7" />
-                            </svg>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          title={l.visible ? "লুকান" : "দেখান"}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            updateLayers((prev) =>
-                              prev.map((x) =>
-                                x.id === l.id ? { ...x, visible: !x.visible } : x
-                              )
-                            );
-                          }}
-                          className={`px-1.5 py-1 rounded border text-[10px] cursor-pointer ${
-                            l.visible
-                              ? "bg-white border-blue-200 text-blue-700"
-                              : "bg-slate-100 border-slate-200 text-slate-400"
-                          }`}
-                        >
-                          {l.visible ? (
-                            <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          ) : (
-                            "—"
-                          )}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+                <div className="w-6 h-px bg-slate-700 my-0.5" />
 
-          {/* CENTER: Interactive Photoshop Canvas */}
-          <div className="xl:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center min-w-0 w-full">
-            <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600 mb-3">
-              <div className="flex items-center gap-1.5">
-                <span>ক্যানভাস ({previewSize})</span>
-                <div className="inline-flex rounded-lg bg-white border border-blue-200 p-0.5">
-                  {(["58mm", "80mm", "A4"] as const).map((sz) => (
+                {selectedLayer && (
+                  <>
                     <button
-                      key={sz}
                       type="button"
-                      onClick={() => setPreviewSize(sz)}
-                      className={`px-1.5 py-0.5 rounded-md text-[10px] cursor-pointer transition ${
-                        previewSize === sz
-                          ? "bg-blue-600 text-white"
-                          : "text-slate-600 hover:bg-blue-50"
+                      onClick={() => {
+                        const copy: FreeformLayer = {
+                          ...selectedLayer,
+                          id: `layer-${Date.now()}`,
+                          label: `${selectedLayer.label} কপি`,
+                          x: Math.min(85, selectedLayer.x + 4),
+                          y: Math.min(90, selectedLayer.y + 4),
+                        };
+                        updateLayers((prev) => [...prev, copy]);
+                        setSelectedId(copy.id);
+                      }}
+                      title="লেয়ার ডুপ্লিকেট করুন"
+                      className="w-8 h-8 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" />
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSelectedLayer({ locked: !selectedLayer.locked })}
+                      title={selectedLayer.locked ? "আনলক করুন" : "লক করুন"}
+                      className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer ${
+                        selectedLayer.locked
+                          ? "bg-amber-500/20 text-amber-300"
+                          : "text-slate-300 hover:bg-slate-800 hover:text-white"
                       }`}
                     >
-                      {sz}
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                      </svg>
                     </button>
-                  ))}
-                </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rem = layers.filter((l) => l.id !== selectedLayer.id);
+                        updateLayers(() => rem);
+                        setSelectedId(rem[0]?.id || "");
+                      }}
+                      title="লেয়ার ডিলিট করুন"
+                      className="w-8 h-8 rounded-lg text-rose-400 hover:bg-rose-500/20 flex items-center justify-center cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </div>
-              {selectedLayer && (
-                <span className="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-700">
-                  X:{selectedLayer.x}% • Y:{selectedLayer.y}% • W:{selectedLayer.width}%
-                </span>
-              )}
-            </div>
 
-            <div
-              ref={canvasRef}
-              onClick={() => setRightTab("global")}
-              className="relative bg-white text-slate-900 rounded-xl shadow-lg w-full overflow-hidden select-none touch-none transition-all"
-              style={{
-                maxWidth:
-                  previewSize === "58mm"
-                    ? "260px"
-                    : previewSize === "80mm"
-                    ? "330px"
-                    : "380px",
-                height: `${canvasHeight}px`,
-                border: `2px ${layout.borderStyle} ${
-                  previewSize !== "A4" && layout.templateId
-                    ? "#0f172a"
-                    : layout.accentColor
-                }`,
-                fontFamily: fontMeta.cssFamily,
-                backgroundImage: showGridOverlay
-                  ? "linear-gradient(to right, rgba(37,99,235,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.08) 1px, transparent 1px)"
-                  : undefined,
-                backgroundSize: showGridOverlay ? "17px 17px" : undefined,
-              }}
-            >
-              {layers
-                .filter((l) => l.visible)
-                .map((layer, idx) => {
-                  const isSel = layer.id === selectedLayer?.id;
-                  const fSize = Math.max(8, Math.round(layer.fontSize * layout.fontScale));
+              {/* Center Dark Studio Canvas Area with Rulers & Zoom */}
+              <div className="flex-1 min-w-0 overflow-auto flex flex-col items-center justify-start py-2">
+                <div
+                  className="origin-top transition-transform"
+                  style={{
+                    transform: `scale(${canvasZoom})`,
+                    width:
+                      previewSize === "58mm"
+                        ? "260px"
+                        : previewSize === "80mm"
+                        ? "330px"
+                        : "380px",
+                    maxWidth: "100%",
+                  }}
+                >
+                  {showRulers && (
+                    <div className="flex justify-between text-[8px] font-mono text-slate-400 px-1 pb-0.5 border-b border-slate-600 mb-1 select-none">
+                      <span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100%</span>
+                    </div>
+                  )}
 
-                  return (
+                  <div className="flex items-stretch">
+                    {showRulers && (
+                      <div className="w-4 shrink-0 flex flex-col justify-between text-[7px] font-mono text-slate-400 pr-1 border-r border-slate-600 mr-1 select-none">
+                        <span>0</span><span>25</span><span>50</span><span>75</span><span>100</span>
+                      </div>
+                    )}
+
                     <div
-                      key={layer.id}
-                      onPointerDown={(e) => handleCanvasPointerDown(e, layer)}
-                      onPointerMove={handleCanvasPointerMove}
-                      onPointerUp={handleCanvasPointerUp}
-                      onPointerCancel={handleCanvasPointerUp}
-                      className={`absolute transition-shadow ${
-                        layer.locked ? "cursor-not-allowed" : "cursor-move"
-                      } ${
-                        isSel
-                          ? "ring-2 ring-blue-500 ring-offset-1 shadow-sm"
-                          : "hover:ring-1 hover:ring-blue-300"
-                      }`}
+                      ref={canvasRef}
+                      onClick={() => setRightTab("global")}
+                      className="relative bg-white text-slate-900 rounded-xl shadow-2xl flex-1 min-w-0 overflow-hidden select-none touch-none transition-all"
                       style={{
-                        left: `${layer.x}%`,
-                        top: `${layer.y}%`,
-                        width: `${layer.width}%`,
-                        fontSize: `${fSize}px`,
-                        fontWeight: layer.fontWeight,
-                        fontStyle: layer.italic ? "italic" : "normal",
-                        textDecoration: layer.underline ? "underline" : undefined,
-                        letterSpacing: layer.letterSpacing
-                          ? `${layer.letterSpacing}px`
+                        height: `${canvasHeight}px`,
+                        border: `2px ${layout.borderStyle} ${
+                          previewSize !== "A4" && layout.templateId
+                            ? "#0f172a"
+                            : layout.accentColor
+                        }`,
+                        fontFamily: fontMeta.cssFamily,
+                        backgroundImage: showGridOverlay
+                          ? "linear-gradient(to right, rgba(37,99,235,0.08) 1px, transparent 1px), linear-gradient(to bottom, rgba(37,99,235,0.08) 1px, transparent 1px)"
                           : undefined,
-                        textAlign: layer.align,
-                        color: layer.color,
-                        backgroundColor: layer.bgColor,
-                        border:
-                          layer.type === "divider"
-                            ? "none"
-                            : `${layer.borderWidth}px solid ${layer.borderColor}`,
-                        borderBottom:
-                          layer.type === "divider"
-                            ? `${Math.max(1, layer.borderWidth)}px dashed ${layer.borderColor}`
-                            : undefined,
-                        borderRadius: `${layer.borderRadius}px`,
-                        padding: layer.type === "divider" ? 0 : `${layer.padding}px`,
-                        opacity: layer.opacity,
-                        transform: `rotate(${layer.rotation}deg)`,
-                        boxShadow: layer.shadow
-                          ? "0 3px 10px rgba(15,23,42,0.18)"
-                          : undefined,
-                        zIndex: layer.type === "watermark" ? 1 : idx + 2,
-                        lineHeight: layer.lineHeight ?? 1.25,
+                        backgroundSize: showGridOverlay ? "17px 17px" : undefined,
                       }}
                     >
-                      {isSel && !layer.locked && (
-                        <div
-                          onPointerDown={(e) => handleResizePointerDown(e, layer)}
-                          onPointerMove={handleCanvasPointerMove}
-                          onPointerUp={handleCanvasPointerUp}
-                          title="টেনে প্রস্থ (Width) ছোট-বড় করুন"
-                          className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-3 h-5 rounded-full bg-blue-600 border-2 border-white shadow cursor-ew-resize z-30"
-                        />
-                      )}
+                      {layers
+                        .filter((l) => l.visible)
+                        .map((layer, idx) => {
+                          const isSel = layer.id === selectedLayer?.id;
+                          const fSize = Math.max(8, Math.round(layer.fontSize * layout.fontScale));
+
+                          return (
+                            <div
+                              key={layer.id}
+                              onPointerDown={(e) => handleCanvasPointerDown(e, layer)}
+                              onPointerMove={handleCanvasPointerMove}
+                              onPointerUp={handleCanvasPointerUp}
+                              onPointerCancel={handleCanvasPointerUp}
+                              className={`absolute transition-shadow ${
+                                layer.locked ? "cursor-not-allowed" : "cursor-move"
+                              } ${
+                                isSel
+                                  ? "ring-2 ring-blue-500 ring-offset-1 shadow-sm"
+                                  : "hover:ring-1 hover:ring-blue-300"
+                              }`}
+                              style={{
+                                left: `${layer.x}%`,
+                                top: `${layer.y}%`,
+                                width: `${layer.width}%`,
+                                fontSize: `${fSize}px`,
+                                fontWeight: layer.fontWeight,
+                                fontStyle: layer.italic ? "italic" : "normal",
+                                textDecoration: layer.underline ? "underline" : undefined,
+                                letterSpacing: layer.letterSpacing
+                                  ? `${layer.letterSpacing}px`
+                                  : undefined,
+                                textAlign: layer.align,
+                                color: layer.color,
+                                backgroundColor: layer.bgColor,
+                                border:
+                                  layer.type === "divider"
+                                    ? "none"
+                                    : `${layer.borderWidth}px solid ${layer.borderColor}`,
+                                borderBottom:
+                                  layer.type === "divider"
+                                    ? `${Math.max(1, layer.borderWidth)}px dashed ${layer.borderColor}`
+                                    : undefined,
+                                borderRadius: `${layer.borderRadius}px`,
+                                padding: layer.type === "divider" ? 0 : `${layer.padding}px`,
+                                opacity: layer.opacity,
+                                transform: `rotate(${layer.rotation}deg)`,
+                                boxShadow: layer.shadow
+                                  ? "0 3px 10px rgba(15,23,42,0.18)"
+                                  : undefined,
+                                zIndex: layer.type === "watermark" ? 1 : idx + 2,
+                                lineHeight: layer.lineHeight ?? 1.25,
+                              }}
+                            >
+                              {isSel && !layer.locked && activeTool === "transform" && (
+                                <>
+                                  {/* Top Rotation Handle */}
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "rotate")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="টেনে ঘোরান (Rotate)"
+                                    className="absolute left-1/2 -translate-x-1/2 -top-4 w-3 h-3 rounded-full bg-amber-400 border-2 border-white shadow cursor-grab z-30"
+                                  />
+                                  {/* 4 Corner Proportional Scale Handles */}
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "nw")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="বাম-উপর থেকে ছোট-বড় করুন"
+                                    className="absolute -left-1.5 -top-1.5 w-3 h-3 rounded-xs bg-blue-600 border-2 border-white shadow cursor-nwse-resize z-30"
+                                  />
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "ne")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="ডান-উপর থেকে ছোট-বড় করুন"
+                                    className="absolute -right-1.5 -top-1.5 w-3 h-3 rounded-xs bg-blue-600 border-2 border-white shadow cursor-nesw-resize z-30"
+                                  />
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "sw")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="বাম-নিচ থেকে ছোট-বড় করুন"
+                                    className="absolute -left-1.5 -bottom-1.5 w-3 h-3 rounded-xs bg-blue-600 border-2 border-white shadow cursor-nesw-resize z-30"
+                                  />
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "se")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="ডান-নিচ থেকে ছোট-বড় করুন"
+                                    className="absolute -right-1.5 -bottom-1.5 w-3 h-3 rounded-xs bg-blue-600 border-2 border-white shadow cursor-nwse-resize z-30"
+                                  />
+                                  {/* Left & Right Width Handles */}
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "w")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="বাম পাশ থেকে প্রস্থ বদলান"
+                                    className="absolute -left-1.5 top-1/2 -translate-y-1/2 w-2.5 h-4 rounded-full bg-white border-2 border-blue-600 shadow cursor-ew-resize z-30"
+                                  />
+                                  <div
+                                    onPointerDown={(e) => handleTransformPointerDown(e, layer, "e")}
+                                    onPointerMove={handleCanvasPointerMove}
+                                    onPointerUp={handleCanvasPointerUp}
+                                    title="ডান পাশ থেকে প্রস্থ বদলান"
+                                    className="absolute -right-1.5 top-1/2 -translate-y-1/2 w-2.5 h-4 rounded-full bg-white border-2 border-blue-600 shadow cursor-ew-resize z-30"
+                                  />
+                                </>
+                              )}
                       {(layer.type === "logo" || layer.type === "image") &&
                         (layer.imageUrl || (layer.type === "logo" && layout.logoUrl) ? (
                           <img
@@ -994,46 +1276,131 @@ export default function PrintLayoutSection({
                     </div>
                   );
                 })}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
-          </div>
 
-          {/* RIGHT: Properties Inspector & Global Settings */}
+          {/* RIGHT: Properties Inspector, Layers & Global Settings */}
           <div className="xl:col-span-4 bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3 min-w-0 w-full overflow-hidden">
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-blue-50 border border-blue-100">
+            <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-blue-50 border border-blue-100">
               <button
                 type="button"
                 onClick={() => setRightTab("layer")}
-                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center gap-1 ${
                   rightTab === "layer"
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600"
                 }`}
               >
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="4" y1="21" x2="4" y2="14" /><line x1="4" y1="10" x2="4" y2="3" />
-                  <line x1="12" y1="21" x2="12" y2="12" /><line x1="12" y1="8" x2="12" y2="3" />
-                  <line x1="20" y1="21" x2="20" y2="16" /><line x1="20" y1="12" x2="20" y2="3" />
-                </svg>
-                <span>লেয়ার প্রোপার্টি</span>
+                <span>প্রোপার্টি</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("layers")}
+                className={`py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center gap-1 ${
+                  rightTab === "layers"
+                    ? "bg-white text-blue-700 shadow-xs"
+                    : "text-slate-600"
+                }`}
+              >
+                <span>লেয়ার ({layers.length})</span>
               </button>
               <button
                 type="button"
                 onClick={() => setRightTab("global")}
-                className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 rounded-lg text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center gap-1 ${
                   rightTab === "global"
                     ? "bg-white text-blue-700 shadow-xs"
                     : "text-slate-600"
                 }`}
               >
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.74 0-1.25.4-1.51 1z" />
-                </svg>
-                <span>গ্লোবাল ও ফিল্ড</span>
+                <span>গ্লোবাল</span>
               </button>
             </div>
 
-            {rightTab === "layer" && selectedLayer ? (
+            {rightTab === "layers" ? (
+              <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-0.5">
+                {[...layers].reverse().map((l) => {
+                  const active = l.id === selectedLayer?.id;
+                  return (
+                    <div
+                      key={l.id}
+                      onClick={() => {
+                        setSelectedId(l.id);
+                        setRightTab("layer");
+                      }}
+                      className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl border text-xs cursor-pointer transition ${
+                        active
+                          ? "bg-blue-50 border-blue-300 text-blue-900 font-bold"
+                          : "bg-slate-50/70 border-slate-100 text-slate-700 hover:bg-blue-50/40"
+                      }`}
+                    >
+                      <span className="truncate text-[11px]">{l.label}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          title="উপরে তুলুন"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveLayerOrder(l.id, 1);
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          title="নিচে নামান"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            moveLayerOrder(l.id, -1);
+                          }}
+                          className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[9px] cursor-pointer"
+                        >
+                          ▼
+                        </button>
+                        <button
+                          type="button"
+                          title={l.locked ? "আনলক" : "লক"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateLayers((prev) =>
+                              prev.map((x) =>
+                                x.id === l.id ? { ...x, locked: !x.locked } : x
+                              )
+                            );
+                          }}
+                          className="px-1.5 py-1 rounded bg-white border border-slate-200 text-slate-600 cursor-pointer text-[10px]"
+                        >
+                          {l.locked ? "🔒" : "🔓"}
+                        </button>
+                        <button
+                          type="button"
+                          title={l.visible ? "লুকান" : "দেখান"}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateLayers((prev) =>
+                              prev.map((x) =>
+                                x.id === l.id ? { ...x, visible: !x.visible } : x
+                              )
+                            );
+                          }}
+                          className={`px-1.5 py-1 rounded border text-[10px] cursor-pointer ${
+                            l.visible
+                              ? "bg-white border-blue-200 text-blue-700"
+                              : "bg-slate-100 border-slate-200 text-slate-400"
+                          }`}
+                        >
+                          {l.visible ? "👁" : "—"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : rightTab === "layer" && selectedLayer ? (
               <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-blue-50">
                   <input
@@ -1632,6 +1999,7 @@ export default function PrintLayoutSection({
               </div>
             )}
           </div>
+        </div>
         </div>
       ) : (
         /* STRUCTURED CLASSIC TEMPLATE MODE */
