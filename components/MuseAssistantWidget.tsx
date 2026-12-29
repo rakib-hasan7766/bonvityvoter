@@ -1,0 +1,381 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+}
+
+const INITIAL_GREETING: ChatMessage = {
+  id: "welcome",
+  role: "assistant",
+  content:
+    "আসসালামু আলাইকুম! আমি **Muse AI সহায়ক**। **মোঃ আব্দুর রউফ (বিমান)**-এর ৩ নং ওয়ার্ড বনভেটি পোর্টালের যেকোনো ফিচার, ভোটার সার্চ, স্লিপ প্রিন্ট বা ড্যাশবোর্ডের নিয়ম জানতে আমাকে প্রশ্ন করুন।",
+};
+
+const HOME_SUGGESTIONS = [
+  "ওয়েবসাইটে কী কী সুবিধা আছে?",
+  "ভোটার ক্রমিক কীভাবে খুঁজব?",
+  "অভিযোগ ও ট্র্যাকিং নিয়ম কী?",
+  "স্বেচ্ছাসেবক আবেদন কীভাবে করব?",
+];
+
+const DASHBOARD_SUGGESTIONS = [
+  "কোন রোলের কী কী ক্ষমতা?",
+  "থার্মাল প্রিন্টারে স্লিপ প্রিন্ট নিয়ম",
+  "PDF ভোটার তালিকা কীভাবে আপলোড করব?",
+  "পরিবার ভিউ ও স্লিপ ডিজাইন কীভাবে কাজ করে?",
+];
+
+function renderInlineBold(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-extrabold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+function FormattedReply({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5 text-xs sm:text-[13px] leading-relaxed text-slate-700">
+      {lines.map((raw, i) => {
+        const line = raw.trim();
+        if (!line) return <div key={i} className="h-1" />;
+        if (line === "---") {
+          return <hr key={i} className="border-blue-100 my-2" />;
+        }
+        if (line.startsWith("- ") || line.startsWith("• ")) {
+          return (
+            <div key={i} className="flex items-start gap-2 pl-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-1.5 shrink-0" />
+              <span>{renderInlineBold(line.slice(2))}</span>
+            </div>
+          );
+        }
+        return <p key={i}>{renderInlineBold(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+export function MuseAssistantWidget() {
+  const pathname = usePathname() || "/";
+  const isDashboard = pathname.startsWith("/dashboard");
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_GREETING]);
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, loading, open]);
+
+  useEffect(() => {
+    if (open) {
+      const t = setTimeout(() => inputRef.current?.focus(), 120);
+      return () => clearTimeout(t);
+    }
+  }, [open]);
+
+  async function sendQuestion(questionText: string) {
+    const trimmed = questionText.trim();
+    if (!trimmed || loading) return;
+
+    const userMsg: ChatMessage = {
+      id: `u-${Date.now()}`,
+      role: "user",
+      content: trimmed,
+    };
+    const nextHistory = [...messages, userMsg];
+    setMessages(nextHistory);
+    setInput("");
+    setLoading(true);
+
+    try {
+      const res = await fetch("/api/ai/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPath: pathname,
+          messages: nextHistory
+            .filter((m) => m.id !== "welcome")
+            .map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      const replyText =
+        typeof data?.reply === "string" && data.reply.trim()
+          ? data.reply.trim()
+          : "দুঃখিত, এই মুহূর্তে উত্তর দেওয়া সম্ভব হয়নি। আবার চেষ্টা করুন।";
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          content: replyText,
+        },
+      ]);
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `e-${Date.now()}`,
+          role: "assistant",
+          content:
+            "নেটওয়ার্ক সমস্যার কারণে সংযোগ করা যায়নি। ইন্টারনেট সংযোগ পরীক্ষা করে আবার চেষ্টা করুন।",
+        },
+      ]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleReset() {
+    setMessages([INITIAL_GREETING]);
+    setInput("");
+  }
+
+  const suggestions = isDashboard ? DASHBOARD_SUGGESTIONS : HOME_SUGGESTIONS;
+
+  return (
+    <div className="print:hidden">
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Muse AI পোর্টাল সহায়ক"
+          className={`fixed z-[95] right-3 left-3 sm:left-auto sm:right-5 sm:w-[395px] bg-white border border-blue-200 rounded-3xl shadow-[0_24px_64px_-12px_rgba(30,64,175,0.28)] flex flex-col overflow-hidden ${
+            isDashboard
+              ? "bottom-36 lg:bottom-20 max-h-[68vh] lg:max-h-[76vh]"
+              : "bottom-20 max-h-[76vh]"
+          }`}
+        >
+          {/* Header */}
+          <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-sky-600 px-4 py-3.5 text-white flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-5 h-5 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                  <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+                </svg>
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-sm font-extrabold tracking-tight truncate">
+                    Muse AI সহায়ক
+                  </h3>
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/20 text-[9px] font-bold uppercase tracking-wider">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                    সক্রিয়
+                  </span>
+                </div>
+                <p className="text-[11px] text-blue-100 truncate">
+                  ওয়েবসাইটের সব কাজ ও নিয়মের গাইড
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {messages.length > 1 && (
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  title="চ্যাট নতুন করে শুরু করুন"
+                  className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition cursor-pointer"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                    <path d="M3 3v5h5" />
+                  </svg>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="চ্যাট বন্ধ করুন"
+                className="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition cursor-pointer"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-4 h-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                >
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* Messages */}
+          <div
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-gradient-to-b from-blue-50/40 to-white"
+          >
+            {messages.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} className="flex justify-end">
+                  <div className="max-w-[84%] rounded-2xl rounded-br-md bg-blue-600 text-white px-3.5 py-2.5 text-xs sm:text-[13px] font-medium leading-relaxed shadow-xs">
+                    {m.content}
+                  </div>
+                </div>
+              ) : (
+                <div key={m.id} className="flex justify-start">
+                  <div className="max-w-[92%] rounded-2xl rounded-bl-md bg-white border border-blue-100 px-3.5 py-2.5 shadow-xs">
+                    <FormattedReply text={m.content} />
+                  </div>
+                </div>
+              )
+            )}
+
+            {loading && (
+              <div className="flex justify-start">
+                <div className="rounded-2xl rounded-bl-md bg-white border border-blue-100 px-4 py-3 shadow-xs flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce" />
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce"
+                    style={{ animationDelay: "150ms" }}
+                  />
+                  <span
+                    className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce"
+                    style={{ animationDelay: "300ms" }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {messages.length <= 2 && !loading && (
+              <div className="pt-1 space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                  দ্রুত প্রশ্ন করুন
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestions.map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => sendQuestion(q)}
+                      className="text-left text-[11px] font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200/80 rounded-xl px-2.5 py-1.5 transition cursor-pointer"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              sendQuestion(input);
+            }}
+            className="p-2.5 bg-white border-t border-blue-100 flex items-center gap-2 shrink-0"
+          >
+            <input
+              ref={inputRef}
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="যেকোনো ফিচার বা নিয়ম জানতে লিখুন..."
+              className="flex-1 min-w-0 bg-slate-50 border border-slate-200 focus:border-blue-500 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder-slate-400 focus:outline-none transition"
+            />
+            <button
+              type="submit"
+              disabled={!input.trim() || loading}
+              aria-label="প্রশ্ন পাঠান"
+              className="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-45 text-white flex items-center justify-center shrink-0 transition cursor-pointer shadow-xs"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M22 2L11 13" />
+                <path d="M22 2l-7 20-4-9-9-4 20-7z" />
+              </svg>
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Floating Launcher Button */}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Muse AI সহায়ক খুলুন"
+        className={`fixed z-[94] right-4 sm:right-5 ${
+          isDashboard ? "bottom-20 lg:bottom-5" : "bottom-5"
+        } group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 transition-all active:scale-95 cursor-pointer`}
+      >
+        <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
+          {open ? (
+            <svg
+              viewBox="0 0 24 24"
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+              <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+            </svg>
+          )}
+        </span>
+        <span className="text-xs font-extrabold tracking-tight">
+          Muse AI গাইড
+        </span>
+      </button>
+    </div>
+  );
+}

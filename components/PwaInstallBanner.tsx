@@ -64,7 +64,7 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-80 z-50 bg-blue-700 text-white border border-blue-500/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
+    <div className="print:hidden fixed bottom-20 sm:bottom-5 left-4 right-4 sm:right-auto sm:w-80 z-50 bg-blue-700 text-white border border-blue-500/40 rounded-2xl p-3.5 shadow-2xl flex items-center justify-between gap-3">
       <div className="min-w-0">
         <p className="text-xs font-bold text-blue-300">অ্যাপ ইনস্টল করুন</p>
         <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
