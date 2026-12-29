@@ -611,9 +611,9 @@ export default function PrintLayoutSection({
           onError={onError}
         />
       ) : mode === "freeform" ? (
-        <div className="grid xl:grid-cols-12 gap-4 items-start">
+        <div className="grid xl:grid-cols-12 gap-4 items-start min-w-0 w-full">
           {/* LEFT: Add Elements + Layers Panel */}
-          <div className="xl:col-span-3 bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-3">
+          <div className="xl:col-span-3 bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-3 min-w-0 w-full">
             <div>
               <p className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider mb-2">
                 + নতুন এলিমেন্ট যোগ করুন
@@ -764,7 +764,7 @@ export default function PrintLayoutSection({
           </div>
 
           {/* CENTER: Interactive Photoshop Canvas */}
-          <div className="xl:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center">
+          <div className="xl:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center min-w-0 w-full">
             <div className="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600 mb-3">
               <div className="flex items-center gap-1.5">
                 <span>ক্যানভাস ({previewSize})</span>
@@ -998,7 +998,7 @@ export default function PrintLayoutSection({
           </div>
 
           {/* RIGHT: Properties Inspector & Global Settings */}
-          <div className="xl:col-span-4 bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="xl:col-span-4 bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3 min-w-0 w-full overflow-hidden">
             <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-blue-50 border border-blue-100">
               <button
                 type="button"
@@ -1142,7 +1142,7 @@ export default function PrintLayoutSection({
                       className="w-full bg-white border border-blue-100 rounded-lg px-2.5 py-1.5 text-xs"
                     />
                     {selectedLayer.type !== "watermark" && (
-                      <div className="space-y-1.5 pt-1 border-t border-blue-100">
+                      <div className="space-y-1.5 pt-1 border-t border-blue-100 min-w-0 w-full">
                         <input
                           type="text"
                           value={symbolSearch}
@@ -1150,7 +1150,10 @@ export default function PrintLayoutSection({
                           placeholder="প্রতীক খুঁজুন (যেমন: মোরগ, হাঁস, হরিণ)..."
                           className="w-full bg-white border border-blue-100 rounded-lg px-2.5 py-1 text-[11px] select-text"
                         />
-                        <div className="flex gap-1.5 overflow-x-auto pb-1">
+                        <div
+                          className="flex gap-1.5 overflow-x-auto pb-1 w-full max-w-full"
+                          style={{ WebkitOverflowScrolling: "touch" }}
+                        >
                           {BUILTIN_ELECTION_SYMBOLS.filter((s) =>
                             symbolSearch.trim()
                               ? s.name
