@@ -2770,7 +2770,7 @@ export default function DashboardPage() {
       k: "profile",
       label: "প্রোফাইল",
       badge: isSuperAdmin && siteSettings.maintenanceMode ? 1 : 0,
-      show: true,
+      show: false,
     },
     {
       k: "ai_settings",
@@ -2853,13 +2853,19 @@ export default function DashboardPage() {
               </button>
             )}
             <button
-              onClick={async () => {
-                await supabase.auth.signOut();
-                window.location.href = "/";
-              }}
-              className="text-xs sm:text-sm font-bold bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 px-3.5 py-1.5 rounded-lg cursor-pointer transition"
+              type="button"
+              onClick={() => setTab("profile")}
+              className={`inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-lg cursor-pointer transition border ${
+                tab === "profile"
+                  ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                  : "bg-blue-50 hover:bg-blue-100 border-blue-200 text-blue-700"
+              }`}
             >
-              লগ আউট
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+              </svg>
+              <span>প্রোফাইল</span>
             </button>
           </div>
         </div>
@@ -3187,6 +3193,10 @@ export default function DashboardPage() {
             }}
             onShowToast={showToast}
             onShowAlert={showAlert}
+            onLogout={async () => {
+              await supabase.auth.signOut();
+              window.location.href = "/";
+            }}
             settingsSlot={
               isSuperAdmin && canManageSettings(role) ? (
                 <SettingsTab

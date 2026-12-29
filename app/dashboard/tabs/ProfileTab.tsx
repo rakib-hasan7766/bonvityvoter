@@ -11,6 +11,7 @@ export function ProfileTab({
   onProfileUpdated,
   onShowToast,
   onShowAlert,
+  onLogout,
   settingsSlot,
 }: {
   profile: UserProfile;
@@ -18,6 +19,7 @@ export function ProfileTab({
   onProfileUpdated: (next: UserProfile) => void;
   onShowToast: (msg: string) => void;
   onShowAlert: (msg: string, variant?: "info" | "success" | "warning" | "error") => void;
+  onLogout?: () => void | Promise<void>;
   settingsSlot?: React.ReactNode;
 }) {
   const [name, setName] = useState(profile.name || "");
@@ -209,7 +211,27 @@ export function ProfileTab({
           </div>
         </div>
 
-        <div className="flex justify-end pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            onClick={async () => {
+              if (onLogout) {
+                await onLogout();
+              } else {
+                await supabase.auth.signOut();
+                window.location.href = "/";
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs sm:text-sm font-extrabold cursor-pointer transition"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span>লগ আউট</span>
+          </button>
+
           <button
             type="submit"
             disabled={saving}
