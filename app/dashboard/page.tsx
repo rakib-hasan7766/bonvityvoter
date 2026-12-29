@@ -1150,7 +1150,7 @@ export default function DashboardPage() {
 
   async function uploadPrintAsset(
     file: File,
-    kind: "logo" | "watermark"
+    kind: "logo" | "watermark" | "candidate" | "symbol"
   ): Promise<string> {
     const ext = (file.name.split(".").pop() || "png").toLowerCase();
     const path = `print/${kind}-${Date.now()}.${ext}`;

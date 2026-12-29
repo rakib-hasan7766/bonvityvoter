@@ -12,6 +12,7 @@ import {
   getFontStyleMeta,
   printVoterSlip,
 } from "@/lib/print-slip";
+import { SlipTemplateDesigner } from "./SlipTemplateDesigner";
 
 export interface PrintSelectOption {
   value: string;
@@ -161,7 +162,10 @@ export default function PrintLayoutSection({
   onSave: () => void;
   saving: boolean;
   sampleVoter: PrintVoterSample;
-  onUploadAsset: (file: File, kind: "logo" | "watermark") => Promise<string>;
+  onUploadAsset: (
+    file: File,
+    kind: "logo" | "watermark" | "candidate" | "symbol"
+  ) => Promise<string>;
   onToast: (msg: string) => void;
   onError: (msg: string) => void;
 }) {
@@ -379,7 +383,24 @@ export default function PrintLayoutSection({
       {/* Studio Top Toolbar */}
       <div className="bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="inline-flex p-1 rounded-xl bg-blue-50 border border-blue-100">
+          <div className="inline-flex p-1 rounded-xl bg-blue-50 border border-blue-100 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setLayout((p) => ({ ...p, designerMode: "template" }))}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+                mode === "template"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "text-blue-800 hover:bg-blue-100/70"
+              }`}
+            >
+              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="3" y="3" width="7" height="9" rx="1.5" />
+                <rect x="14" y="3" width="7" height="5" rx="1.5" />
+                <rect x="14" y="12" width="7" height="9" rx="1.5" />
+                <rect x="3" y="16" width="7" height="5" rx="1.5" />
+              </svg>
+              <span>১০টি রেডিমেড টেমপ্লেট</span>
+            </button>
             <button
               type="button"
               onClick={() => setLayout((p) => ({ ...p, designerMode: "freeform" }))}
@@ -489,7 +510,17 @@ export default function PrintLayoutSection({
         </div>
       </div>
 
-      {mode === "freeform" ? (
+      {mode === "template" ? (
+        <SlipTemplateDesigner
+          layout={layout}
+          setLayout={setLayout}
+          sampleVoter={sampleVoter}
+          previewSize={previewSize}
+          onUploadAsset={onUploadAsset}
+          onToast={onToast}
+          onError={onError}
+        />
+      ) : mode === "freeform" ? (
         <div className="grid xl:grid-cols-12 gap-4 items-start">
           {/* LEFT: Add Elements + Layers Panel */}
           <div className="xl:col-span-3 bg-white border border-blue-100 rounded-2xl p-3.5 shadow-xs space-y-3">

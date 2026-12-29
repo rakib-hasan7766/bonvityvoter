@@ -1,0 +1,761 @@
+"use client";
+
+import React, { useState } from "react";
+import { PrintLayoutConfig, getFontStyleMeta, printVoterSlip } from "@/lib/print-slip";
+import {
+  BUILTIN_ELECTION_SYMBOLS,
+  SLIP_TEMPLATES,
+  SlipTemplateId,
+  getElectionSymbolMeta,
+  getSlipFieldIconSvg,
+} from "@/lib/slip-templates";
+import type { PrintVoterSample } from "./PrintLayoutSection";
+
+export function SlipTemplateDesigner({
+  layout,
+  setLayout,
+  sampleVoter,
+  previewSize,
+  onUploadAsset,
+  onToast,
+  onError,
+}: {
+  layout: PrintLayoutConfig;
+  setLayout: React.Dispatch<React.SetStateAction<PrintLayoutConfig>>;
+  sampleVoter: PrintVoterSample;
+  previewSize: "58mm" | "80mm" | "A4";
+  onUploadAsset: (
+    file: File,
+    kind: "logo" | "watermark" | "candidate" | "symbol"
+  ) => Promise<string>;
+  onToast: (msg: string) => void;
+  onError: (msg: string) => void;
+}) {
+  const [filterKind, setFilterKind] = useState<"all" | "photo" | "symbol">("all");
+  const [uploading, setUploading] = useState<"candidate" | "symbol" | null>(null);
+
+  const tplId: SlipTemplateId = layout.templateId || "photo_thermal_classic";
+  const fontMeta = getFontStyleMeta(layout.fontStyle);
+  const symbolMeta = getElectionSymbolMeta(layout.symbolId);
+  const symbolName = layout.symbolName || symbolMeta.name;
+  const candName = layout.candidateName || "মোঃ আব্দুর রউফ (বিমান)";
+  const candRole =
+    layout.candidateRole || "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন";
+  const leftSlogan =
+    layout.leftSlogan || "সৎ নেতৃত্ব • উন্নত ওয়ার্ড • সবার জন্য সমৃদ্ধি";
+  const rightBadge =
+    layout.rightBadge || "আসন্ন ইউনিয়ন পরিষদ নির্বাচনে মেম্বার পদপ্রার্থী";
+  const sloganLine =
+    layout.slogan || "আপনার ভোটে, আমাদের আগামী • ভোট দিন";
+  const footerText =
+    layout.electionDateText || "ভোট দিন, আপনার অধিকার নিশ্চিত করুন";
+  const showIcons = layout.showFieldIcons !== false;
+  const isThermalPreview = previewSize !== "A4";
+  const accent = isThermalPreview ? "#0f172a" : layout.accentColor || "#2563eb";
+
+  const visibleTemplates = SLIP_TEMPLATES.filter((t) => {
+    if (filterKind === "photo") return t.hasCandidatePhoto;
+    if (filterKind === "symbol") return !t.hasCandidatePhoto;
+    return true;
+  });
+
+  async function handleAssetUpload(
+    e: React.ChangeEvent<HTMLInputElement>,
+    kind: "candidate" | "symbol"
+  ) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(kind);
+    try {
+      const url = await onUploadAsset(file, kind);
+      if (kind === "candidate") {
+        setLayout((p) => ({ ...p, candidatePhotoUrl: url }));
+        onToast("প্রার্থীর ছবি আপলোড হয়েছে ✓");
+      } else {
+        setLayout((p) => ({ ...p, symbolImageUrl: url }));
+        onToast("প্রতীকের ছবি আপলোড হয়েছে ✓");
+      }
+    } catch (err: any) {
+      onError("আপলোড ব্যর্থ: " + (err?.message || "আবার চেষ্টা করুন"));
+    } finally {
+      setUploading(null);
+      e.target.value = "";
+    }
+  }
+
+  const orderedKeys = (layout.fieldOrder || []).filter(
+    (k) => layout.visibleFields[k]
+  );
+  if (
+    layout.showSerialBadge &&
+    layout.visibleFields.serial_no &&
+    !orderedKeys.includes("serial_no")
+  ) {
+    orderedKeys.splice(1, 0, "serial_no");
+  }
+
+  const renderPreviewSymbol = (boxClass: string, iconSize: number) => {
+    if (layout.symbolImageUrl) {
+      return (
+        <img
+          src={layout.symbolImageUrl}
+          alt={symbolName}
+          className={`${boxClass} object-contain mx-auto`}
+          style={
+            isThermalPreview
+              ? { filter: "grayscale(100%) contrast(1.35)" }
+              : undefined
+          }
+        />
+      );
+    }
+    return (
+      <div
+        className={`${boxClass} rounded-full border-2 flex items-center justify-center bg-white mx-auto`}
+        style={{ borderColor: accent }}
+        dangerouslySetInnerHTML={{
+          __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" style="color:${accent};display:block;">${symbolMeta.svgInner}</svg>`,
+        }}
+      />
+    );
+  };
+
+  const renderPreviewPhoto = (wClass: string, round = false) => {
+    if (layout.candidatePhotoUrl) {
+      return (
+        <img
+          src={layout.candidatePhotoUrl}
+          alt={candName}
+          className={`${wClass} object-cover object-top border-2 ${
+            round ? "rounded-full" : "rounded-lg"
+          }`}
+          style={{
+            borderColor: accent,
+            ...(isThermalPreview
+              ? { filter: "grayscale(100%) contrast(1.35)" }
+              : {}),
+          }}
+        />
+      );
+    }
+    return (
+      <div
+        className={`${wClass} border-2 border-dashed bg-slate-50 flex items-center justify-center text-[9px] font-bold text-center p-1 ${
+          round ? "rounded-full" : "rounded-lg"
+        }`}
+        style={{ borderColor: accent, color: accent }}
+      >
+        প্রার্থীর ছবি
+      </div>
+    );
+  };
+
+  return (
+    <div className="grid lg:grid-cols-12 gap-4 items-start">
+      {/* Left 7 Cols: 10 Template Gallery + Candidate & Symbol Controls */}
+      <div className="lg:col-span-7 space-y-4">
+        {/* 10 Templates Picker */}
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                ১০টি রেডিমেড নির্বাচনী স্লিপ টেমপ্লেট
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                ৫টি প্রার্থীর ছবি + প্রতীকসহ এবং ৫টি ছবি ছাড়া শুধু প্রতীকসহ। যেকোনোটিতে ক্লিক করুন।
+              </p>
+            </div>
+            <div className="inline-flex p-1 rounded-xl bg-blue-50 border border-blue-100 text-[11px] font-bold">
+              {(
+                [
+                  { k: "all", label: "সব (১০)" },
+                  { k: "photo", label: "ছবি + প্রতীক (৫)" },
+                  { k: "symbol", label: "শুধু প্রতীক (৫)" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.k}
+                  type="button"
+                  onClick={() => setFilterKind(f.k)}
+                  className={`px-2.5 py-1 rounded-lg cursor-pointer transition ${
+                    filterKind === f.k
+                      ? "bg-blue-600 text-white"
+                      : "text-blue-800 hover:bg-blue-100/70"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-2.5">
+            {visibleTemplates.map((t) => {
+              const active = tplId === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() =>
+                    setLayout((p) => ({
+                      ...p,
+                      designerMode: "template",
+                      templateId: t.id,
+                    }))
+                  }
+                  className={`text-left rounded-xl p-3 border transition cursor-pointer flex items-start gap-2.5 ${
+                    active
+                      ? "bg-blue-50 border-blue-600 ring-2 ring-blue-500/20"
+                      : "bg-slate-50/70 hover:bg-blue-50/40 border-slate-200"
+                  }`}
+                >
+                  {/* Mini schematic thumbnail */}
+                  <div className="w-11 h-14 rounded-lg bg-white border border-slate-300 p-1 shrink-0 flex flex-col justify-between">
+                    {t.hasCandidatePhoto ? (
+                      <div className="flex items-center justify-center gap-0.5">
+                        <span className="w-3.5 h-4 rounded-xs bg-slate-700" />
+                        <span className="w-3 h-3 rounded-full border border-slate-700" />
+                      </div>
+                    ) : (
+                      <div className="flex justify-center pt-0.5">
+                        <span className="w-4 h-4 rounded-full border-2 border-slate-800" />
+                      </div>
+                    )}
+                    <div className="h-1.5 w-full rounded-xs bg-slate-800" />
+                    <div className="space-y-0.5">
+                      <div className="h-0.5 w-full bg-slate-300" />
+                      <div className="h-0.5 w-4/5 bg-slate-300" />
+                      <div className="h-0.5 w-full bg-slate-300" />
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span
+                        className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                          t.hasCandidatePhoto
+                            ? "bg-blue-100 text-blue-800"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {t.badge}
+                      </span>
+                      {active && (
+                        <span className="text-[10px] font-extrabold text-blue-700">
+                          নির্বাচিত ✓
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-extrabold text-slate-900 mt-1 truncate">
+                      {t.name}
+                    </p>
+                    <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                      {t.subtitle}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Candidate Photo & Symbol Studio */}
+        <div className="bg-white border border-blue-100 rounded-2xl p-4 shadow-xs space-y-4">
+          <h3 className="text-sm font-extrabold text-slate-900">
+            প্রার্থীর ছবি ও নির্বাচনী প্রতীক সেটআপ
+          </h3>
+
+          {/* Candidate Photo */}
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold text-slate-800">
+                  প্রার্থীর ছবি (থার্মাল অটো সাদা-কালো)
+                </p>
+                {layout.candidatePhotoUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLayout((p) => ({ ...p, candidatePhotoUrl: "" }))
+                    }
+                    className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    সরান
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                {renderPreviewPhoto("w-12 h-14")}
+                <div className="flex-1 space-y-1.5 min-w-0">
+                  <label className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer">
+                    {uploading === "candidate"
+                      ? "আপলোড হচ্ছে..."
+                      : "ছবি আপলোড করুন"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAssetUpload(e, "candidate")}
+                    />
+                  </label>
+                  <input
+                    value={layout.candidatePhotoUrl || ""}
+                    onChange={(e) =>
+                      setLayout((p) => ({
+                        ...p,
+                        candidatePhotoUrl: e.target.value,
+                      }))
+                    }
+                    placeholder="অথবা ছবির লিংক দিন..."
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] select-text"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Symbol Upload */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-extrabold text-slate-800">
+                  প্রতীক (বিল্ট-ইন বা কাস্টম ছবি)
+                </p>
+                {layout.symbolImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLayout((p) => ({ ...p, symbolImageUrl: "" }))
+                    }
+                    className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    আইকনে ফিরুন
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-2.5">
+                {renderPreviewSymbol("w-12 h-12", 26)}
+                <div className="flex-1 space-y-1.5 min-w-0">
+                  <label className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold cursor-pointer">
+                    {uploading === "symbol"
+                      ? "আপলোড হচ্ছে..."
+                      : "কাস্টম প্রতীক আপলোড"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleAssetUpload(e, "symbol")}
+                    />
+                  </label>
+                  <input
+                    value={layout.symbolName || ""}
+                    onChange={(e) =>
+                      setLayout((p) => ({ ...p, symbolName: e.target.value }))
+                    }
+                    placeholder="প্রতীকের নাম (যেমন: বিমান)"
+                    className="w-full bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-[11px] font-bold select-text"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 12 Built-in Symbols Grid */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold text-slate-600">
+              রেডিমেড নির্বাচনী প্রতীক (ক্লিক করলেই সেট হবে):
+            </p>
+            <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+              {BUILTIN_ELECTION_SYMBOLS.map((sym) => {
+                const active =
+                  !layout.symbolImageUrl &&
+                  (layout.symbolId || "biman") === sym.id;
+                return (
+                  <button
+                    key={sym.id}
+                    type="button"
+                    onClick={() =>
+                      setLayout((p) => ({
+                        ...p,
+                        symbolId: sym.id,
+                        symbolName: sym.name,
+                        symbolImageUrl: "",
+                      }))
+                    }
+                    className={`rounded-xl p-2 border flex flex-col items-center gap-1 transition cursor-pointer ${
+                      active
+                        ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                        : "bg-slate-50 hover:bg-blue-50 text-slate-800 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      dangerouslySetInnerHTML={{
+                        __html: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" style="color:${
+                          active ? "#ffffff" : "#0f172a"
+                        };display:block;">${sym.svgInner}</svg>`,
+                      }}
+                    />
+                    <span className="text-[10px] font-bold truncate w-full text-center">
+                      {sym.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Editable Text Fields */}
+          <div className="grid sm:grid-cols-2 gap-2.5 text-xs pt-1">
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                প্রার্থীর নাম
+              </label>
+              <input
+                value={layout.candidateName ?? "মোঃ আব্দুর রউফ (বিমান)"}
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, candidateName: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 font-bold select-text"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                পদবি ও এলাকা
+              </label>
+              <input
+                value={
+                  layout.candidateRole ??
+                  "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন"
+                }
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, candidateRole: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 select-text"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                বাম পাশের ছোট স্লোগান
+              </label>
+              <input
+                value={
+                  layout.leftSlogan ??
+                  "সৎ নেতৃত্ব • উন্নত ওয়ার্ড • সবার জন্য সমৃদ্ধি"
+                }
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, leftSlogan: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 select-text"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                ডান পাশের ব্যাজ লেখা
+              </label>
+              <input
+                value={
+                  layout.rightBadge ??
+                  "আসন্ন ইউনিয়ন পরিষদ নির্বাচনে মেম্বার পদপ্রার্থী"
+                }
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, rightBadge: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 select-text"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                মূল স্লোগান (ডার্ক ব্যানার)
+              </label>
+              <input
+                value={layout.slogan}
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, slogan: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 select-text"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600">
+                নিচের কাটিং লাইন / সময়
+              </label>
+              <input
+                value={layout.electionDateText}
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, electionDateText: e.target.value }))
+                }
+                className="w-full mt-1 bg-slate-50 border border-blue-100 rounded-xl px-3 py-2 select-text"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={showIcons}
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, showFieldIcons: e.target.checked }))
+                }
+                className="w-4 h-4 accent-blue-600"
+              />
+              <span>প্রতিটি তথ্যের পাশে আইকন দেখান</span>
+            </label>
+
+            <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={layout.showFooter}
+                onChange={(e) =>
+                  setLayout((p) => ({ ...p, showFooter: e.target.checked }))
+                }
+                className="w-4 h-4 accent-blue-600"
+              />
+              <span>নিচের ফুটার লাইন দেখান</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      {/* Right 5 Cols: Live Paper Preview */}
+      <div className="lg:col-span-5 bg-blue-50/50 border border-blue-200 rounded-2xl p-4 flex flex-col items-center space-y-3 lg:sticky lg:top-20">
+        <div className="w-full flex items-center justify-between gap-2">
+          <p className="text-xs font-extrabold text-slate-800">
+            লাইভ স্লিপ প্রিভিউ ({previewSize})
+          </p>
+          <button
+            type="button"
+            onClick={() => printVoterSlip(sampleVoter, previewSize, layout)}
+            className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer shadow-xs"
+          >
+            টেস্ট প্রিন্ট ({previewSize})
+          </button>
+        </div>
+
+        <div
+          className="bg-white text-slate-900 rounded-xl shadow-lg border border-slate-300 p-3.5 w-full transition-all"
+          style={{
+            maxWidth:
+              previewSize === "58mm"
+                ? "260px"
+                : previewSize === "80mm"
+                ? "330px"
+                : "380px",
+            fontFamily: fontMeta.cssFamily,
+          }}
+        >
+          {/* Preview Header matching selected template */}
+          {tplId === "photo_thermal_classic" && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-3 gap-1.5 items-center">
+                <p className="text-[10px] font-bold leading-snug text-slate-900">
+                  {leftSlogan}
+                </p>
+                <div className="flex justify-center">
+                  {renderPreviewPhoto("w-16 h-20")}
+                </div>
+                <div className="flex flex-col items-center gap-1 text-center">
+                  <span
+                    className="text-white text-[8px] font-bold px-1.5 py-0.5 rounded leading-tight"
+                    style={{ background: accent }}
+                  >
+                    {rightBadge}
+                  </span>
+                  {renderPreviewSymbol("w-10 h-10", 22)}
+                  <span
+                    className="text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full"
+                    style={{ background: accent }}
+                  >
+                    {symbolName} মার্কায় ভোট দিন
+                  </span>
+                </div>
+              </div>
+              <div
+                className="text-white text-center font-black text-sm py-1 px-2 rounded-lg"
+                style={{ background: accent }}
+              >
+                {candName}
+              </div>
+              <p className="text-center text-[10px] font-extrabold text-slate-900">
+                {candRole}
+              </p>
+              <div
+                className="text-white text-center text-[9px] font-bold py-0.5 px-2 rounded"
+                style={{ background: accent }}
+              >
+                {sloganLine}
+              </div>
+            </div>
+          )}
+
+          {(tplId === "photo_modern_split" ||
+            tplId === "photo_top_ribbon" ||
+            tplId === "photo_compact_receipt") && (
+            <div className="space-y-1.5">
+              {tplId === "photo_top_ribbon" && (
+                <div
+                  className="text-white text-center py-1 px-2 rounded-md text-[10px] font-extrabold"
+                  style={{ background: accent }}
+                >
+                  {layout.headerTitle}
+                </div>
+              )}
+              <div className="flex items-center gap-2.5">
+                {renderPreviewPhoto(
+                  tplId === "photo_compact_receipt" ? "w-11 h-14" : "w-14 h-16"
+                )}
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs font-black text-slate-900 leading-tight">
+                    {candName}
+                  </p>
+                  <p className="text-[10px] font-semibold text-slate-600 mt-0.5">
+                    {candRole}
+                  </p>
+                  <span
+                    className="inline-block mt-1 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-full"
+                    style={{ background: accent }}
+                  >
+                    প্রতীক: {symbolName}
+                  </span>
+                </div>
+                {renderPreviewSymbol("w-10 h-10 shrink-0", 20)}
+              </div>
+            </div>
+          )}
+
+          {tplId === "photo_double_frame" && (
+            <div
+              className="border-2 rounded-xl p-2 text-center space-y-1.5"
+              style={{ borderColor: accent }}
+            >
+              <p className="text-[10px] font-extrabold" style={{ color: accent }}>
+                {layout.headerTitle}
+              </p>
+              <div className="flex items-center justify-center gap-3">
+                {renderPreviewPhoto("w-14 h-14", true)}
+                <div>
+                  {renderPreviewSymbol("w-12 h-12", 24)}
+                  <p className="text-[9px] font-extrabold mt-0.5">{symbolName}</p>
+                </div>
+              </div>
+              <div
+                className="text-white font-black text-xs py-1 rounded-md"
+                style={{ background: accent }}
+              >
+                {candName}
+              </div>
+            </div>
+          )}
+
+          {tplId === "symbol_center_royal" && (
+            <div className="text-center space-y-1.5">
+              <p className="text-[9px] font-bold text-slate-500">
+                {layout.headerTitle}
+              </p>
+              {renderPreviewSymbol("w-14 h-14", 30)}
+              <span
+                className="inline-block text-white text-[9px] font-extrabold px-2.5 py-0.5 rounded-full"
+                style={{ background: accent }}
+              >
+                {symbolName} মার্কায় ভোট দিন
+              </span>
+              <div
+                className="text-white font-black text-sm py-1 px-2 rounded-lg"
+                style={{ background: accent }}
+              >
+                {candName}
+              </div>
+              <p className="text-[10px] font-bold text-slate-700">{candRole}</p>
+            </div>
+          )}
+
+          {tplId === "symbol_dual_corner" && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                {renderPreviewSymbol("w-9 h-9", 18)}
+                <div className="text-center flex-1">
+                  <p className="text-[9px] font-bold text-slate-500">
+                    {layout.headerTitle}
+                  </p>
+                  <p className="text-xs font-black text-slate-900">{candName}</p>
+                  <p className="text-[9px] font-bold" style={{ color: accent }}>
+                    {symbolName} মার্কা
+                  </p>
+                </div>
+                {renderPreviewSymbol("w-9 h-9", 18)}
+              </div>
+              <div
+                className="text-white text-center text-[9px] font-bold py-0.5 rounded"
+                style={{ background: accent }}
+              >
+                {sloganLine}
+              </div>
+            </div>
+          )}
+
+          {(tplId === "symbol_receipt_clean" ||
+            tplId === "symbol_official_box" ||
+            tplId === "symbol_ultra_fast") && (
+            <div className="flex items-center gap-2.5 pb-1.5 border-b border-dashed border-slate-400">
+              <div className="text-center shrink-0">
+                {renderPreviewSymbol("w-11 h-11", 22)}
+                <p className="text-[9px] font-extrabold mt-0.5">{symbolName}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-slate-900">{candName}</p>
+                <p className="text-[10px] font-semibold text-slate-600">
+                  {candRole}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Slip Pill Divider */}
+          {tplId !== "symbol_ultra_fast" && (
+            <div className="flex items-center justify-center gap-2 my-2 pt-1.5 border-t border-dashed border-slate-400">
+              {renderPreviewSymbol("w-7 h-7 shrink-0", 14)}
+              <div className="text-center">
+                <span
+                  className="inline-block text-white text-[10px] font-extrabold px-3 py-0.5 rounded-full"
+                  style={{ background: accent }}
+                >
+                  ভোটার তথ্য স্লিপ
+                </span>
+                <p className="text-[8px] text-slate-500 font-semibold mt-0.5">
+                  নির্বাচন কমিশনের তথ্য অনুযায়ী যাচাই করুন
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Voter Fields with Crisp Icons */}
+          <div className="divide-y divide-dotted divide-slate-200 text-[11px] mt-1">
+            {orderedKeys.map((k) => (
+              <div key={k} className="flex items-start gap-1.5 py-1">
+                {showIcons && (
+                  <span
+                    className="mt-0.5 shrink-0"
+                    dangerouslySetInnerHTML={{
+                      __html: getSlipFieldIconSvg(k, accent, 12),
+                    }}
+                  />
+                )}
+                <span className="w-[36%] shrink-0 text-slate-600 font-semibold">
+                  {layout.fieldLabels[k] || k}
+                </span>
+                <span className="font-bold">:</span>
+                <span className="flex-1 font-extrabold text-slate-900 break-words">
+                  {(sampleVoter as any)[k] || "-"}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {layout.showFooter && (
+            <p className="mt-2 pt-1.5 border-t border-dashed border-slate-400 text-center text-[9px] font-bold text-slate-700">
+              — {footerText} —
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
