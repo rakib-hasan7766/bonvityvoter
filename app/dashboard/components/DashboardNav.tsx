@@ -125,6 +125,13 @@ function TabIcon({ tab, className = "w-4 h-4" }: { tab: DashboardTabKey; classNa
           <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case "profile":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="8" r="4" />
+          <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+        </svg>
+      );
   }
 }
 
@@ -139,9 +146,9 @@ export function DashboardSidebar({
   onSelectTab: (tab: DashboardTabKey) => void;
   activeAreaName: string;
 }) {
-  const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "my_info", "my_opinions", "stats"];
+  const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "my_info", "my_opinions", "stats", "profile"];
   const serviceKeys: DashboardTabKey[] = ["opinions", "requests", "volunteers", "notice", "public_info"];
-  const systemKeys: DashboardTabKey[] = ["ai_settings", "upload", "print", "users", "settings", "recycle", "activity_log"];
+  const systemKeys: DashboardTabKey[] = ["ai_settings", "upload", "print", "users", "recycle", "activity_log"];
 
   const groups: { title: string; items: NavTabItem[] }[] = [
     { title: "মূল কার্যক্রম", items: visibleTabs.filter((t) => coreKeys.includes(t.k)) },
