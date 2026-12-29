@@ -15,8 +15,10 @@ import {
   parseStoredAiVaultConfig,
 } from "@/lib/ai-crypto-server";
 import {
+  VOTER_PRIVACY_REFUSAL_TEXT,
   answerFromPortalKnowledge,
   buildPortalSystemPrompt,
+  isVoterDataExtractionAttempt,
 } from "@/lib/portal-ai-knowledge";
 
 export const dynamic = "force-dynamic";
@@ -86,12 +88,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "প্রশ্ন লিখুন।" }, { status: 400 });
     }
 
+    // Hard server-side privacy guard: never reveal or look up voter personal data
+    if (isVoterDataExtractionAttempt(lastUserMessage)) {
+      return NextResponse.json({
+        reply: VOTER_PRIVACY_REFUSAL_TEXT,
+        provider: "privacy-guard",
+        model: "voter-privacy-shield",
+      });
+    }
+
     const assistantName =
       cfg.assistantName || DEFAULT_PUBLIC_AI_META.assistantName;
-    const systemPrompt = `${buildPortalSystemPrompt(
-      assistantName,
-      cfg.customTrainingNotes
-    )}\n\n[ইউজার বর্তমানে ওয়েবসাইটের "${currentPath}" পেজে আছেন।]`;
+    const systemPrompt = `${buildPortalSystemPrompt(assistantName, {
+      useBuiltInTraining: cfg.useBuiltInTraining,
+      customTrainingNotes: cfg.customTrainingNotes,
+      trainingPairs: cfg.trainingPairs,
+    })}\n\n[ইউজার বর্তমানে ওয়েবসাইটের "${currentPath}" পেজে আছেন।]`;
 
     // Build provider execution order: activeProvider first, then other configured providers if autoFallback is ON
     const candidateOrder: FreeAiProviderId[] = [cfg.activeProvider];
@@ -134,7 +146,8 @@ export async function POST(req: NextRequest) {
     const fallbackReply = answerFromPortalKnowledge(
       lastUserMessage,
       currentPath,
-      assistantName
+      assistantName,
+      cfg.trainingPairs
     );
     return NextResponse.json({
       reply: fallbackReply,

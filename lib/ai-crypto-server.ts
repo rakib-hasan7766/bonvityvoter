@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import {
   AI_CONFIG_SITE_CONTENT_KEY,
+  AiTrainingPair,
   DEFAULT_PUBLIC_AI_META,
   FREE_AI_PROVIDERS,
   FreeAiProviderId,
@@ -23,8 +24,33 @@ export interface StoredAiVaultConfig {
   welcomeMessage: string;
   activeProvider: FreeAiProviderId;
   autoFallback: boolean;
+  useBuiltInTraining: boolean;
   customTrainingNotes: string;
+  trainingPairs: AiTrainingPair[];
   providers: Partial<Record<FreeAiProviderId, StoredProviderVaultSlot>>;
+}
+
+export function sanitizeTrainingPairs(raw: unknown): AiTrainingPair[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AiTrainingPair[] = [];
+  for (let i = 0; i < raw.length && out.length < 60; i++) {
+    const item = raw[i] as any;
+    const question =
+      typeof item?.question === "string" ? item.question.trim().slice(0, 400) : "";
+    const answer =
+      typeof item?.answer === "string" ? item.answer.trim().slice(0, 1500) : "";
+    if (!question || !answer) continue;
+    out.push({
+      id:
+        typeof item?.id === "string" && item.id.trim()
+          ? item.id.trim().slice(0, 64)
+          : `qa-${i + 1}`,
+      question,
+      answer,
+      enabled: typeof item?.enabled === "boolean" ? item.enabled : true,
+    });
+  }
+  return out;
 }
 
 function getVaultKey(): Buffer {
@@ -83,7 +109,9 @@ export function parseStoredAiVaultConfig(raw?: string | null): StoredAiVaultConf
     welcomeMessage: DEFAULT_PUBLIC_AI_META.welcomeMessage,
     activeProvider: "gemini",
     autoFallback: true,
+    useBuiltInTraining: true,
     customTrainingNotes: "",
+    trainingPairs: [],
     providers: {},
   };
   if (!raw) return base;
@@ -110,10 +138,15 @@ export function parseStoredAiVaultConfig(raw?: string | null): StoredAiVaultConf
       activeProvider,
       autoFallback:
         typeof parsed?.autoFallback === "boolean" ? parsed.autoFallback : true,
+      useBuiltInTraining:
+        typeof parsed?.useBuiltInTraining === "boolean"
+          ? parsed.useBuiltInTraining
+          : true,
       customTrainingNotes:
         typeof parsed?.customTrainingNotes === "string"
           ? parsed.customTrainingNotes
           : "",
+      trainingPairs: sanitizeTrainingPairs(parsed?.trainingPairs),
       providers:
         parsed?.providers && typeof parsed.providers === "object"
           ? parsed.providers
@@ -146,7 +179,9 @@ export function toSuperAdminAiView(
     welcomeMessage: cfg.welcomeMessage,
     activeProvider: cfg.activeProvider,
     autoFallback: cfg.autoFallback,
+    useBuiltInTraining: cfg.useBuiltInTraining,
     customTrainingNotes: cfg.customTrainingNotes,
+    trainingPairs: cfg.trainingPairs || [],
     providers,
   };
 }
