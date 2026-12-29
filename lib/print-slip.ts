@@ -403,6 +403,254 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
   freeformLayers: createDefaultFreeformLayers({ accentColor: "#2563eb" }),
 };
 
+export function convertTemplateToFreeformLayers(
+  cfg: PrintLayoutConfig
+): FreeformLayer[] {
+  const accent = cfg.accentColor || "#0f172a";
+  const candName = cfg.candidateName || "মোঃ আব্দুর রউফ (বিমান)";
+  const candRole =
+    cfg.candidateRole || "৩ নং ওয়ার্ড মেম্বার প্রার্থী • ৫ নং খরনা ইউনিয়ন";
+  const leftSlogan =
+    cfg.leftSlogan || "সৎ নেতৃত্ব • উন্নত ওয়ার্ড • সবার জন্য সমৃদ্ধি";
+  const rightBadge =
+    cfg.rightBadge || "আসন্ন ইউনিয়ন পরিষদ নির্বাচনে মেম্বার পদপ্রার্থী";
+  const sloganLine =
+    cfg.slogan || "আপনার ভোটে, আমাদের আগামী • ভোট দিন";
+  const footerText =
+    cfg.electionDateText || "ভোট দিন, আপনার অধিকার নিশ্চিত করুন";
+  const symbolName = cfg.symbolName || "বিমান";
+  const tplId = cfg.templateId || "photo_thermal_classic";
+  const hasPhoto = tplId.startsWith("photo_");
+
+  const symbolSvgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+    getElectionSymbolSvg(cfg.symbolId, accent, 96)
+  )}`;
+  const symbolSrc = cfg.symbolImageUrl || symbolSvgUrl;
+
+  const baseLayer = (
+    partial: Partial<FreeformLayer> & Pick<FreeformLayer, "id" | "type" | "label" | "x" | "y" | "width">
+  ): FreeformLayer => ({
+    fontSize: 11,
+    fontWeight: "bold",
+    align: "center",
+    color: "#0f172a",
+    bgColor: "transparent",
+    borderColor: "transparent",
+    borderWidth: 0,
+    borderRadius: 6,
+    padding: 2,
+    opacity: 1,
+    rotation: 0,
+    visible: true,
+    ...partial,
+  });
+
+  const layers: FreeformLayer[] = [];
+
+  if (hasPhoto) {
+    layers.push(
+      baseLayer({
+        id: "tpl-left-slogan",
+        type: "custom_text",
+        label: "বামের স্লোগান",
+        text: leftSlogan,
+        x: 3,
+        y: 3,
+        width: 30,
+        fontSize: 9,
+        align: "left",
+      }),
+      baseLayer({
+        id: "tpl-cand-photo",
+        type: "image",
+        label: "প্রার্থীর ছবি",
+        imageUrl: cfg.candidatePhotoUrl || "",
+        x: 35,
+        y: 2,
+        width: 28,
+        borderColor: accent,
+        borderWidth: 1,
+        borderRadius: tplId === "photo_double_frame" ? 999 : 6,
+      }),
+      baseLayer({
+        id: "tpl-right-badge",
+        type: "badge",
+        label: "ডানের ব্যাজ",
+        text: rightBadge,
+        x: 66,
+        y: 2,
+        width: 31,
+        fontSize: 8,
+        color: "#ffffff",
+        bgColor: accent,
+        borderRadius: 6,
+        padding: 3,
+      }),
+      baseLayer({
+        id: "tpl-symbol-img",
+        type: "image",
+        label: "নির্বাচনী প্রতীক",
+        imageUrl: symbolSrc,
+        x: 72,
+        y: 12,
+        width: 18,
+        borderColor: accent,
+        borderWidth: 1,
+        borderRadius: 999,
+      }),
+      baseLayer({
+        id: "tpl-symbol-pill",
+        type: "badge",
+        label: "প্রতীক ব্যাজ",
+        text: `${symbolName} মার্কায় ভোট দিন`,
+        x: 65,
+        y: 22,
+        width: 32,
+        fontSize: 8.5,
+        color: "#ffffff",
+        bgColor: accent,
+        borderRadius: 999,
+        padding: 3,
+      })
+    );
+  } else {
+    layers.push(
+      baseLayer({
+        id: "tpl-header",
+        type: "header",
+        label: "হেডার শিরোনাম",
+        text: cfg.headerTitle,
+        x: 5,
+        y: 2,
+        width: 90,
+        fontSize: 10,
+        color: "#475569",
+      }),
+      baseLayer({
+        id: "tpl-symbol-img",
+        type: "image",
+        label: "নির্বাচনী প্রতীক",
+        imageUrl: symbolSrc,
+        x: tplId === "symbol_center_royal" ? 39 : 6,
+        y: 7,
+        width: 22,
+        borderColor: accent,
+        borderWidth: 1,
+        borderRadius: 999,
+      }),
+      baseLayer({
+        id: "tpl-symbol-pill",
+        type: "badge",
+        label: "প্রতীক ব্যাজ",
+        text: `${symbolName} মার্কায় ভোট দিন`,
+        x: tplId === "symbol_center_royal" ? 25 : 32,
+        y: 19,
+        width: 50,
+        fontSize: 9,
+        color: "#ffffff",
+        bgColor: accent,
+        borderRadius: 999,
+        padding: 3,
+      })
+    );
+  }
+
+  layers.push(
+    baseLayer({
+      id: "tpl-cand-name",
+      type: "candidate",
+      label: "প্রার্থীর নাম ব্যানার",
+      text: candName,
+      x: 4,
+      y: 27,
+      width: 92,
+      fontSize: 14,
+      fontWeight: "extrabold",
+      color: "#ffffff",
+      bgColor: accent,
+      borderRadius: 8,
+      padding: 4,
+    }),
+    baseLayer({
+      id: "tpl-cand-role",
+      type: "custom_text",
+      label: "পদবি ও এলাকা",
+      text: candRole,
+      x: 4,
+      y: 35,
+      width: 92,
+      fontSize: 9.5,
+      color: "#0f172a",
+    }),
+    baseLayer({
+      id: "tpl-slogan",
+      type: "slogan",
+      label: "মূল স্লোগান",
+      text: sloganLine,
+      x: 4,
+      y: 39,
+      width: 92,
+      fontSize: 9,
+      color: "#ffffff",
+      bgColor: accent,
+      borderRadius: 5,
+      padding: 3,
+    }),
+    baseLayer({
+      id: "tpl-div",
+      type: "divider",
+      label: "কাটিং রেখা",
+      x: 4,
+      y: 45,
+      width: 92,
+      borderColor: "#64748b",
+      borderWidth: 1,
+      padding: 0,
+    }),
+    baseLayer({
+      id: "tpl-slip-pill",
+      type: "badge",
+      label: "ভোটার তথ্য স্লিপ হেডার",
+      text: "ভোটার তথ্য স্লিপ",
+      x: 20,
+      y: 47,
+      width: 60,
+      fontSize: 11,
+      fontWeight: "extrabold",
+      color: "#ffffff",
+      bgColor: accent,
+      borderRadius: 999,
+      padding: 4,
+    }),
+    baseLayer({
+      id: "tpl-table",
+      type: "fields_table",
+      label: "ভোটার তথ্য তালিকা",
+      x: 4,
+      y: 54,
+      width: 92,
+      fontSize: 10.5,
+      fontWeight: "normal",
+      align: "left",
+      color: "#0f172a",
+    }),
+    baseLayer({
+      id: "tpl-footer",
+      type: "footer",
+      label: "নিচের ফুটার লাইন",
+      text: `— ${footerText} —`,
+      x: 4,
+      y: 92,
+      width: 92,
+      fontSize: 8.5,
+      color: "#334155",
+      visible: cfg.showFooter ?? true,
+    })
+  );
+
+  return layers;
+}
+
 export const PRINT_LAYOUT_STORAGE_KEY = "bonbheti_print_layout_v2";
 
 function replaceLegacyCandidateText(str?: string): string {
@@ -649,8 +897,8 @@ function renderTemplateSlipHtml(
       const val = voter?.[k] ?? "-";
       const iconHtml = showIcons
         ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:${px(
-            14
-          )}px;flex-shrink:0;">${getSlipFieldIconSvg(
+            13
+          )}px;height:${px(13)}px;flex-shrink:0;">${getSlipFieldIconSvg(
             k,
             darkInk,
             px(11)
@@ -658,13 +906,14 @@ function renderTemplateSlipHtml(
         : "";
       return `<div style="display:flex;align-items:flex-start;gap:${px(
         5
-      )}px;padding:${px(2.5)}px 0;border-bottom:1px dotted #cbd5e1;font-size:${px(
+      )}px;padding:${px(3)}px 0;border-bottom:1px dotted #cbd5e1;font-size:${px(
         9.5
-      )}px;line-height:1.3;">
-        ${iconHtml}
-        <span style="width:36%;flex-shrink:0;color:#334155;font-weight:600;">${esc(
+      )}px;line-height:1.35;">
+        <span style="display:inline-flex;align-items:center;gap:${px(
+          4
+        )}px;width:39%;flex-shrink:0;color:#334155;font-weight:600;">${iconHtml}<span>${esc(
           lbl
-        )}</span>
+        )}</span></span>
         <span style="font-weight:700;color:#0f172a;">:</span>
         <span style="flex:1;font-weight:800;color:#0f172a;word-break:break-word;">${esc(
           val || "-"

@@ -1148,18 +1148,68 @@ export default function DashboardPage() {
     }
   }
 
+  async function compressImageToDataUrl(
+    file: File,
+    maxDim = 420,
+    asPng = false
+  ): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("ছবি পড়া যায়নি"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("অবৈধ ছবি ফাইল"));
+        img.onload = () => {
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const w = Math.max(1, Math.round(img.width * ratio));
+          const h = Math.max(1, Math.round(img.height * ratio));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            resolve(String(reader.result || ""));
+            return;
+          }
+          if (!asPng) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, w, h);
+          }
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(
+            asPng
+              ? canvas.toDataURL("image/png")
+              : canvas.toDataURL("image/jpeg", 0.84)
+          );
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   async function uploadPrintAsset(
     file: File,
     kind: "logo" | "watermark" | "candidate" | "symbol"
   ): Promise<string> {
-    const ext = (file.name.split(".").pop() || "png").toLowerCase();
-    const path = `print/${kind}-${Date.now()}.${ext}`;
-    const { error } = await supabase.storage
-      .from("site-assets")
-      .upload(path, file, { upsert: true });
-    if (error) throw error;
-    return supabase.storage.from("site-assets").getPublicUrl(path).data
-      .publicUrl;
+    try {
+      const ext = (file.name.split(".").pop() || "png").toLowerCase();
+      const path = `print/${kind}-${Date.now()}.${ext}`;
+      const { error } = await supabase.storage
+        .from("site-assets")
+        .upload(path, file, { upsert: true });
+      if (!error) {
+        return supabase.storage.from("site-assets").getPublicUrl(path).data
+          .publicUrl;
+      }
+    } catch {
+      // Fallback below when storage bucket RLS blocks direct upload
+    }
+    return compressImageToDataUrl(
+      file,
+      kind === "symbol" ? 320 : 420,
+      kind === "symbol" || kind === "logo"
+    );
   }
 
   async function markOpinionRead(id: string) {

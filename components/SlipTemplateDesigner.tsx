@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { PrintLayoutConfig, getFontStyleMeta, printVoterSlip } from "@/lib/print-slip";
+import {
+  PrintLayoutConfig,
+  SlipFieldKey,
+  convertTemplateToFreeformLayers,
+  getFontStyleMeta,
+  printVoterSlip,
+} from "@/lib/print-slip";
 import {
   BUILTIN_ELECTION_SYMBOLS,
   SLIP_TEMPLATES,
@@ -33,6 +39,46 @@ export function SlipTemplateDesigner({
 }) {
   const [filterKind, setFilterKind] = useState<"all" | "photo" | "symbol">("all");
   const [uploading, setUploading] = useState<"candidate" | "symbol" | null>(null);
+  const [dragKey, setDragKey] = useState<SlipFieldKey | null>(null);
+
+  function moveField(key: SlipFieldKey, dir: -1 | 1) {
+    setLayout((p) => {
+      const order = [...(p.fieldOrder || [])];
+      const idx = order.indexOf(key);
+      if (idx < 0) return p;
+      const target = idx + dir;
+      if (target < 0 || target >= order.length) return p;
+      [order[idx], order[target]] = [order[target], order[idx]];
+      return { ...p, fieldOrder: order };
+    });
+  }
+
+  function handleDropField(targetKey: SlipFieldKey) {
+    if (!dragKey || dragKey === targetKey) {
+      setDragKey(null);
+      return;
+    }
+    setLayout((p) => {
+      const order = [...(p.fieldOrder || [])];
+      const from = order.indexOf(dragKey);
+      const to = order.indexOf(targetKey);
+      if (from < 0 || to < 0) return p;
+      const [item] = order.splice(from, 1);
+      order.splice(to, 0, item);
+      return { ...p, fieldOrder: order };
+    });
+    setDragKey(null);
+  }
+
+  function handleConvertToFreeform() {
+    const layers = convertTemplateToFreeformLayers(layout);
+    setLayout((p) => ({
+      ...p,
+      designerMode: "freeform",
+      freeformLayers: layers,
+    }));
+    onToast("রেডি টেমপ্লেট ড্র্যাগ অ্যান্ড ড্রপ এডিটরে খোলা হয়েছে ✓");
+  }
 
   const tplId: SlipTemplateId = layout.templateId || "photo_thermal_classic";
   const fontMeta = getFontStyleMeta(layout.fontStyle);
@@ -513,6 +559,109 @@ export function SlipTemplateDesigner({
             </label>
           </div>
         </div>
+
+        {/* Step 4: Choose Fields & Reorder (Drag & Drop) */}
+        <div className="bg-white border border-blue-200 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">
+                ৪. কোন তথ্য থাকবে ও ক্রম সাজান (Drag &amp; Drop)
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                টিক দিয়ে তথ্য চালু/বন্ধ করুন, নাম বদলান এবং টেনে (Drag) বা ▲/▼ বাটনে ক্রম সাজান।
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleConvertToFreeform}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold cursor-pointer shadow-xs transition"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20" />
+              </svg>
+              <span>ফ্রিফর্ম ড্র্যাগ অ্যান্ড ড্রপ এডিটরে নিন</span>
+            </button>
+          </div>
+
+          <div className="space-y-1.5">
+            {(layout.fieldOrder || []).map((k, idx, arr) => {
+              const isSerial = k === "serial_no";
+              const checked = isSerial
+                ? !!(layout.visibleFields.serial_no || layout.showSerialBadge)
+                : !!layout.visibleFields[k];
+              return (
+                <div
+                  key={k}
+                  draggable
+                  onDragStart={() => setDragKey(k)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => handleDropField(k)}
+                  onDragEnd={() => setDragKey(null)}
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-1.5 transition ${
+                    dragKey === k
+                      ? "border-blue-500 bg-blue-50 opacity-75"
+                      : "border-slate-200 bg-slate-50/70 hover:border-blue-300"
+                  }`}
+                >
+                  <span
+                    title="টেনে ক্রম পরিবর্তন করুন"
+                    className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-blue-600 shrink-0 select-none"
+                  >
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="9" cy="6" r="1" /><circle cx="15" cy="6" r="1" />
+                      <circle cx="9" cy="12" r="1" /><circle cx="15" cy="12" r="1" />
+                      <circle cx="9" cy="18" r="1" /><circle cx="15" cy="18" r="1" />
+                    </svg>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={(e) => {
+                      const val = e.target.checked;
+                      setLayout((p) => ({
+                        ...p,
+                        ...(isSerial ? { showSerialBadge: val } : {}),
+                        visibleFields: { ...p.visibleFields, [k]: val },
+                      }));
+                    }}
+                    className="w-4 h-4 accent-blue-600 shrink-0 cursor-pointer"
+                  />
+                  <input
+                    type="text"
+                    value={layout.fieldLabels[k] || ""}
+                    onChange={(e) =>
+                      setLayout((p) => ({
+                        ...p,
+                        fieldLabels: { ...p.fieldLabels, [k]: e.target.value },
+                      }))
+                    }
+                    className="flex-1 min-w-0 bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500"
+                  />
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      onClick={() => moveField(k, -1)}
+                      className="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 disabled:opacity-35 text-[10px] font-bold text-slate-700 cursor-pointer"
+                      title="উপরে নিন"
+                    >
+                      ▲
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === arr.length - 1}
+                      onClick={() => moveField(k, 1)}
+                      className="w-6 h-6 rounded-lg border border-slate-200 bg-white hover:bg-blue-50 disabled:opacity-35 text-[10px] font-bold text-slate-700 cursor-pointer"
+                      title="নিচে নিন"
+                    >
+                      ▼
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Right 5 Cols: Live Paper Preview */}
@@ -730,19 +879,19 @@ export function SlipTemplateDesigner({
           <div className="divide-y divide-dotted divide-slate-200 text-[11px] mt-1">
             {orderedKeys.map((k) => (
               <div key={k} className="flex items-start gap-1.5 py-1">
-                {showIcons && (
-                  <span
-                    className="mt-0.5 shrink-0"
-                    dangerouslySetInnerHTML={{
-                      __html: getSlipFieldIconSvg(k, accent, 12),
-                    }}
-                  />
-                )}
-                <span className="w-[36%] shrink-0 text-slate-600 font-semibold">
-                  {layout.fieldLabels[k] || k}
+                <span className="inline-flex items-center gap-1.5 w-[39%] shrink-0 text-slate-600 font-semibold leading-tight">
+                  {showIcons && (
+                    <span
+                      className="inline-flex items-center justify-center shrink-0"
+                      dangerouslySetInnerHTML={{
+                        __html: getSlipFieldIconSvg(k, accent, 12),
+                      }}
+                    />
+                  )}
+                  <span>{layout.fieldLabels[k] || k}</span>
                 </span>
-                <span className="font-bold">:</span>
-                <span className="flex-1 font-extrabold text-slate-900 break-words">
+                <span className="font-bold leading-tight">:</span>
+                <span className="flex-1 font-extrabold text-slate-900 break-words leading-tight">
                   {(sampleVoter as any)[k] || "-"}
                 </span>
               </div>
