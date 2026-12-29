@@ -32,6 +32,7 @@ import {
   canDeleteOpinions,
   canExportBackup,
   canManageAreas,
+  canManageAiSettings,
   canManageNotice,
   canManagePrintLayout,
   canManagePublicInfo,
@@ -116,6 +117,7 @@ import { VolunteersTab } from "./tabs/VolunteersTab";
 import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
 import { UploadTab } from "./tabs/UploadTab";
 import { SettingsTab } from "./tabs/SettingsTab";
+import { AiSettingsTab } from "./tabs/AiSettingsTab";
 import { UsersTab } from "./tabs/UsersTab";
 import { RecycleBinTab } from "./tabs/RecycleBinTab";
 import { VoterCardModal } from "./components/VoterCardModal";
@@ -2631,6 +2633,12 @@ export default function DashboardPage() {
       show: canManageSettings(role),
     },
     {
+      k: "ai_settings",
+      label: "AI ও API",
+      badge: 0,
+      show: canManageAiSettings(role),
+    },
+    {
       k: "users",
       label: "ইউজার ও এলাকা",
       badge: 0,
@@ -3035,7 +3043,14 @@ export default function DashboardPage() {
             setWipeConfirmText={setWipeConfirmText}
             wipingData={wipingData}
             onWipeAllData={handleWipeAllData}
+            onOpenAiSettings={
+              canManageAiSettings(role) ? () => setTab("ai_settings") : undefined
+            }
           />
+        )}
+
+        {tab === "ai_settings" && canManageAiSettings(role) && (
+          <AiSettingsTab onShowToast={showToast} />
         )}
 
         {tab === "recycle" && canViewRecycleBin(role) && (
