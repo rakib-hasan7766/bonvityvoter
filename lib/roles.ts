@@ -10,6 +10,7 @@ export type DashboardTabKey =
   | "upload"
   | "print"
   | "settings"
+  | "ai_settings"
   | "users"
   | "recycle"
   | "my_opinions"
@@ -108,6 +109,10 @@ export function canManageSettings(role?: string | null): boolean {
   return isAdminRole(role);
 }
 
+export function canManageAiSettings(role?: string | null): boolean {
+  return isSuperAdminRole(role);
+}
+
 export function canManageUsers(role?: string | null): boolean {
   return isAdminRole(role);
 }
@@ -186,7 +191,7 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
   if (r === "user") return ["search", "my_info", "my_opinions"];
   if (r === "volunteer") return ["volunteer_hub", "search", "my_info", "my_opinions"];
   if (r === "manager") return ["search", "stats", "opinions"];
-  return [
+  const adminTabs: DashboardTabKey[] = [
     "search",
     "stats",
     "opinions",
@@ -201,4 +206,8 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
     "recycle",
     "activity_log",
   ];
+  if (r === "super_admin") {
+    adminTabs.push("ai_settings");
+  }
+  return adminTabs;
 }

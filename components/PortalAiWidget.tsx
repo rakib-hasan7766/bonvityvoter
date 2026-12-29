@@ -2,19 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { DEFAULT_PUBLIC_AI_META, PublicAiMeta } from "@/lib/ai-providers";
 
 interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
 }
-
-const INITIAL_GREETING: ChatMessage = {
-  id: "welcome",
-  role: "assistant",
-  content:
-    "আসসালামু আলাইকুম! আমি **Muse AI সহায়ক**। **মোঃ আব্দুর রউফ (বিমান)**-এর ৩ নং ওয়ার্ড বনভেটি পোর্টালের যেকোনো ফিচার, ভোটার সার্চ, স্লিপ প্রিন্ট বা ড্যাশবোর্ডের নিয়ম জানতে আমাকে প্রশ্ন করুন।",
-};
 
 const HOME_SUGGESTIONS = [
   "ওয়েবসাইটে কী কী সুবিধা আছে?",
@@ -68,15 +62,56 @@ function FormattedReply({ text }: { text: string }) {
   );
 }
 
-export function MuseAssistantWidget() {
+export function PortalAiWidget() {
   const pathname = usePathname() || "/";
   const isDashboard = pathname.startsWith("/dashboard");
+  const [meta, setMeta] = useState<PublicAiMeta>(DEFAULT_PUBLIC_AI_META);
   const [open, setOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_GREETING]);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: "welcome",
+      role: "assistant",
+      content: DEFAULT_PUBLIC_AI_META.welcomeMessage,
+    },
+  ]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/ai/chat")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active || !data) return;
+        const nextMeta: PublicAiMeta = {
+          enabled:
+            typeof data.enabled === "boolean"
+              ? data.enabled
+              : DEFAULT_PUBLIC_AI_META.enabled,
+          assistantName:
+            typeof data.assistantName === "string" && data.assistantName.trim()
+              ? data.assistantName.trim()
+              : DEFAULT_PUBLIC_AI_META.assistantName,
+          welcomeMessage:
+            typeof data.welcomeMessage === "string" &&
+            data.welcomeMessage.trim()
+              ? data.welcomeMessage.trim()
+              : DEFAULT_PUBLIC_AI_META.welcomeMessage,
+        };
+        setMeta(nextMeta);
+        setMessages((prev) =>
+          prev.length === 1 && prev[0].id === "welcome"
+            ? [{ id: "welcome", role: "assistant", content: nextMeta.welcomeMessage }]
+            : prev
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (open && scrollRef.current) {
@@ -90,6 +125,8 @@ export function MuseAssistantWidget() {
       return () => clearTimeout(t);
     }
   }, [open]);
+
+  if (!meta.enabled) return null;
 
   async function sendQuestion(questionText: string) {
     const trimmed = questionText.trim();
@@ -120,6 +157,8 @@ export function MuseAssistantWidget() {
       const replyText =
         typeof data?.reply === "string" && data.reply.trim()
           ? data.reply.trim()
+          : typeof data?.error === "string"
+          ? data.error
           : "দুঃখিত, এই মুহূর্তে উত্তর দেওয়া সম্ভব হয়নি। আবার চেষ্টা করুন।";
 
       setMessages((prev) => [
@@ -146,7 +185,9 @@ export function MuseAssistantWidget() {
   }
 
   function handleReset() {
-    setMessages([INITIAL_GREETING]);
+    setMessages([
+      { id: "welcome", role: "assistant", content: meta.welcomeMessage },
+    ]);
     setInput("");
   }
 
@@ -157,7 +198,7 @@ export function MuseAssistantWidget() {
       {open && (
         <div
           role="dialog"
-          aria-label="Muse AI পোর্টাল সহায়ক"
+          aria-label={meta.assistantName}
           className={`fixed z-[95] right-3 left-3 sm:left-auto sm:right-5 sm:w-[395px] bg-white border border-blue-200 rounded-3xl shadow-[0_24px_64px_-12px_rgba(30,64,175,0.28)] flex flex-col overflow-hidden ${
             isDashboard
               ? "bottom-36 lg:bottom-20 max-h-[68vh] lg:max-h-[76vh]"
@@ -184,7 +225,7 @@ export function MuseAssistantWidget() {
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <h3 className="text-sm font-extrabold tracking-tight truncate">
-                    Muse AI সহায়ক
+                    {meta.assistantName}
                   </h3>
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-white/20 text-[9px] font-bold uppercase tracking-wider">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
@@ -340,7 +381,7 @@ export function MuseAssistantWidget() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Muse AI সহায়ক খুলুন"
+        aria-label={`${meta.assistantName} খুলুন`}
         className={`fixed z-[94] right-4 sm:right-5 ${
           isDashboard ? "bottom-20 lg:bottom-5" : "bottom-5"
         } group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 transition-all active:scale-95 cursor-pointer`}
@@ -373,7 +414,7 @@ export function MuseAssistantWidget() {
           )}
         </span>
         <span className="text-xs font-extrabold tracking-tight">
-          Muse AI গাইড
+          AI সহায়ক
         </span>
       </button>
     </div>

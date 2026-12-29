@@ -1,52 +1,68 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import {
-  MUSE_PORTAL_SYSTEM_PROMPT,
+  DEFAULT_PUBLIC_AI_META,
+  FREE_AI_PROVIDERS,
+  FreeAiProviderId,
+  getProviderMeta,
+} from "@/lib/ai-providers";
+import {
+  AI_CONFIG_SITE_CONTENT_KEY,
+  ChatTurnInput,
+  StoredAiVaultConfig,
+  callFreeAiProvider,
+  decryptApiKey,
+  parseStoredAiVaultConfig,
+} from "@/lib/ai-crypto-server";
+import {
   answerFromPortalKnowledge,
+  buildPortalSystemPrompt,
 } from "@/lib/portal-ai-knowledge";
 
-interface ChatTurn {
-  role: "user" | "assistant";
-  content: string;
+export const dynamic = "force-dynamic";
+
+async function loadStoredConfig(): Promise<StoredAiVaultConfig> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
+  if (!url || !anonKey) {
+    return parseStoredAiVaultConfig(null);
+  }
+  try {
+    const sb = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data } = await sb
+      .from("site_content")
+      .select("value")
+      .eq("key", AI_CONFIG_SITE_CONTENT_KEY)
+      .maybeSingle();
+    return parseStoredAiVaultConfig(data?.value);
+  } catch {
+    return parseStoredAiVaultConfig(null);
+  }
 }
 
-function extractMuseReply(payload: any): string {
-  if (!payload) return "";
-  if (typeof payload.output_text === "string" && payload.output_text.trim()) {
-    return payload.output_text.trim();
-  }
-  const choiceMsg = payload?.choices?.[0]?.message?.content;
-  if (typeof choiceMsg === "string" && choiceMsg.trim()) {
-    return choiceMsg.trim();
-  }
-  if (Array.isArray(choiceMsg)) {
-    const joined = choiceMsg
-      .map((part: any) =>
-        typeof part === "string" ? part : part?.text || part?.content || ""
-      )
-      .join("")
-      .trim();
-    if (joined) return joined;
-  }
-  if (Array.isArray(payload.output)) {
-    const texts: string[] = [];
-    for (const item of payload.output) {
-      if (typeof item?.text === "string") texts.push(item.text);
-      if (Array.isArray(item?.content)) {
-        for (const c of item.content) {
-          if (typeof c?.text === "string") texts.push(c.text);
-        }
-      }
-    }
-    const combined = texts.join("\n").trim();
-    if (combined) return combined;
-  }
-  return "";
+export async function GET() {
+  const cfg = await loadStoredConfig();
+  return NextResponse.json({
+    enabled: cfg.enabled,
+    assistantName: cfg.assistantName || DEFAULT_PUBLIC_AI_META.assistantName,
+    welcomeMessage: cfg.welcomeMessage || DEFAULT_PUBLIC_AI_META.welcomeMessage,
+  });
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const cfg = await loadStoredConfig();
+    if (!cfg.enabled) {
+      return NextResponse.json(
+        { error: "AI সহায়ক বর্তমানে বন্ধ রাখা হয়েছে।" },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
-    const rawMessages: ChatTurn[] = Array.isArray(body?.messages)
+    const rawMessages: ChatTurnInput[] = Array.isArray(body?.messages)
       ? body.messages
           .filter(
             (m: any) =>
@@ -67,108 +83,63 @@ export async function POST(req: NextRequest) {
       [...rawMessages].reverse().find((m) => m.role === "user")?.content || "";
 
     if (!lastUserMessage) {
-      return NextResponse.json(
-        { error: "প্রশ্ন লিখুন।" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "প্রশ্ন লিখুন।" }, { status: 400 });
     }
 
-    const apiKey = (
-      process.env.MUSE_API_KEY ||
-      process.env.META_MODEL_API_KEY ||
-      process.env.MODEL_API_KEY ||
-      ""
-    ).trim();
+    const assistantName =
+      cfg.assistantName || DEFAULT_PUBLIC_AI_META.assistantName;
+    const systemPrompt = `${buildPortalSystemPrompt(
+      assistantName,
+      cfg.customTrainingNotes
+    )}\n\n[ইউজার বর্তমানে ওয়েবসাইটের "${currentPath}" পেজে আছেন।]`;
 
-    if (apiKey) {
-      const baseUrl = (
-        process.env.MUSE_API_BASE_URL || "https://api.meta.ai/v1"
-      ).replace(/\/+$/, "");
-      const primaryModel = (
-        process.env.MUSE_MODEL || "muse-spark-1.3"
-      ).trim();
+    // Build provider execution order: activeProvider first, then other configured providers if autoFallback is ON
+    const candidateOrder: FreeAiProviderId[] = [cfg.activeProvider];
+    if (cfg.autoFallback) {
+      for (const p of FREE_AI_PROVIDERS) {
+        if (!candidateOrder.includes(p.id)) {
+          candidateOrder.push(p.id);
+        }
+      }
+    }
 
-      const systemWithContext = `${MUSE_PORTAL_SYSTEM_PROMPT}\n\n[ইউজার বর্তমানে ওয়েবসাইটের "${currentPath}" পেজে আছেন।]`;
+    for (const providerId of candidateOrder) {
+      const slot = cfg.providers?.[providerId];
+      const apiKey = decryptApiKey(slot?.encryptedKey);
+      if (!apiKey) continue;
 
-      // 1. Try Meta Model API OpenAI-compatible /chat/completions endpoint
-      try {
-        const chatRes = await fetch(`${baseUrl}/chat/completions`, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: primaryModel,
-            messages: [
-              { role: "system", content: systemWithContext },
-              ...rawMessages,
-            ],
-            temperature: 0.35,
-            max_tokens: 900,
-          }),
+      const meta = getProviderMeta(providerId);
+      const model = slot?.model || meta.defaultModel;
+      const customBaseUrl = slot?.customBaseUrl || meta.defaultBaseUrl;
+
+      const result = await callFreeAiProvider({
+        provider: providerId,
+        model,
+        apiKey,
+        customBaseUrl,
+        systemPrompt,
+        messages: rawMessages,
+      });
+
+      if (result.ok && result.reply) {
+        return NextResponse.json({
+          reply: result.reply,
+          provider: providerId,
+          model,
         });
-
-        if (chatRes.ok) {
-          const data = await chatRes.json();
-          const reply = extractMuseReply(data);
-          if (reply) {
-            return NextResponse.json({
-              reply,
-              provider: "muse",
-              model: primaryModel,
-            });
-          }
-        }
-      } catch {
-        // Fall through to /responses endpoint
-      }
-
-      // 2. Fallback to Meta Model API /responses endpoint (muse-spark-1.3 or muse-ember-1.1)
-      for (const candidateModel of [primaryModel, "muse-ember-1.1"]) {
-        try {
-          const respRes = await fetch(`${baseUrl}/responses`, {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${apiKey}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              model: candidateModel,
-              instructions: systemWithContext,
-              input: rawMessages.map((m) => ({
-                role: m.role,
-                content: m.content,
-              })),
-            }),
-          });
-
-          if (respRes.ok) {
-            const data = await respRes.json();
-            const reply = extractMuseReply(data);
-            if (reply) {
-              return NextResponse.json({
-                reply,
-                provider: "muse",
-                model: candidateModel,
-              });
-            }
-          }
-        } catch {
-          // Continue to next fallback
-        }
       }
     }
 
-    // Built-in instant portal knowledge fallback so the assistant always works 24/7
+    // Built-in instant portal knowledge fallback when no API key is configured yet or free rate limits are exhausted
     const fallbackReply = answerFromPortalKnowledge(
       lastUserMessage,
-      currentPath
+      currentPath,
+      assistantName
     );
     return NextResponse.json({
       reply: fallbackReply,
       provider: "portal-knowledge",
-      model: "muse-portal-guide",
+      model: "built-in",
     });
   } catch {
     return NextResponse.json(

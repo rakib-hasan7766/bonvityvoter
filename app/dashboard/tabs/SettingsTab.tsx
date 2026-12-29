@@ -20,6 +20,7 @@ export function SettingsTab({
   setWipeConfirmText,
   wipingData,
   onWipeAllData,
+  onOpenAiSettings,
 }: {
   siteSettings: SiteSettingsData;
   setSiteSettings: React.Dispatch<React.SetStateAction<SiteSettingsData>>;
@@ -34,14 +35,39 @@ export function SettingsTab({
   setWipeConfirmText: (v: string) => void;
   wipingData: boolean;
   onWipeAllData: () => void;
+  onOpenAiSettings?: () => void;
 }) {
   const [backupAreaId, setBackupAreaId] = useState("all");
 
   return (
     <div className="space-y-5">
-      <h1 className="text-base font-bold text-slate-900">
-        সাইট সেটিংস ও মেইনটেন্যান্স
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-base font-bold text-slate-900">
+          সাইট সেটিংস ও মেইনটেন্যান্স
+        </h1>
+        {onOpenAiSettings && (
+          <button
+            type="button"
+            onClick={onOpenAiSettings}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold cursor-pointer shadow-xs transition"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path
+                d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>ফ্রি AI ও API সেটআপ প্যানেল →</span>
+          </button>
+        )}
+      </div>
       <form
         onSubmit={onSaveSettings}
         className="bg-white border border-blue-100 rounded-2xl p-4 shadow-sm space-y-3"

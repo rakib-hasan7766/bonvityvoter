@@ -294,7 +294,10 @@ export default function Home() {
   useEffect(() => {
     (async () => {
       const [{ data }, { data: arData }] = await Promise.all([
-        supabase.from("site_content").select("key,value"),
+        supabase
+          .from("site_content")
+          .select("key,value")
+          .neq("key", "ai_assistant_config_v1"),
         supabase
           .from("areas")
           .select("id,name")

@@ -118,6 +118,13 @@ function TabIcon({ tab, className = "w-4 h-4" }: { tab: DashboardTabKey; classNa
           <circle cx="12" cy="12" r="9" />
         </svg>
       );
+    case "ai_settings":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
+          <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
   }
 }
 
@@ -134,7 +141,7 @@ export function DashboardSidebar({
 }) {
   const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "my_info", "my_opinions", "stats"];
   const serviceKeys: DashboardTabKey[] = ["opinions", "requests", "volunteers", "notice", "public_info"];
-  const systemKeys: DashboardTabKey[] = ["upload", "print", "users", "settings", "recycle", "activity_log"];
+  const systemKeys: DashboardTabKey[] = ["ai_settings", "upload", "print", "users", "settings", "recycle", "activity_log"];
 
   const groups: { title: string; items: NavTabItem[] }[] = [
     { title: "মূল কার্যক্রম", items: visibleTabs.filter((t) => coreKeys.includes(t.k)) },

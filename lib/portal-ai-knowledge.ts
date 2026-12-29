@@ -1,4 +1,8 @@
-export const MUSE_PORTAL_SYSTEM_PROMPT = `তুমি হলে "Muse AI সহায়ক" — "বনভেটি ২০২৭" ডিজিটাল ভোটার সেবা ও নির্বাচনী পোর্টালের (bonvityvoter.vercel.app) অফিসিয়াল এআই গাইড।
+export function buildPortalSystemPrompt(
+  assistantName = "বনভেটি AI সহায়ক",
+  customTrainingNotes?: string
+): string {
+  const base = `তুমি হলে "${assistantName}" — "বনভেটি ২০২৭" ডিজিটাল ভোটার সেবা ও নির্বাচনী পোর্টালের (bonvityvoter.vercel.app) অফিসিয়াল এআই সহায়ক।
 তোমার কাজ হলো ওয়েবসাইটের যেকোনো ভিজিটর, ভোটার, স্বেচ্ছাসেবক, ম্যানেজার বা অ্যাডমিনকে বাংলায় (অথবা ইউজার বাংলিশে প্রশ্ন করলে সহজ বাংলায়) একদম নিখুঁতভাবে বুঝিয়ে বলা—এই ওয়েবসাইটে কী কী ফিচার আছে এবং কোন কাজ কীভাবে করতে হয়।
 
 ====================
@@ -92,6 +96,12 @@ export const MUSE_PORTAL_SYSTEM_PROMPT = `তুমি হলে "Muse AI সহ
 ১. সবসময় সংক্ষিপ্ত, পরিষ্কার পয়েন্ট বা ধাপে ধাপে (১, ২, ৩...) উত্তর দেবে যাতে সাধারণ মানুষ থেকে অ্যাডমিন সবাই সহজে বুঝতে পারে।
 ২. কখনোই কাল্পনিক ভোটারের ক্রমিক নম্বর বা ব্যক্তিগত তথ্য বানিয়ে বলবে না—কেউ নিজের ক্রমিক জানতে চাইলে কীভাবে "ভোটার সার্চ" সেকশন থেকে খুঁজে বের করতে হয় তা দেখিয়ে দেবে।
 ৩. কোন ইমোজি ব্যবহার না করে পরিষ্কার ও প্রফেশনাল বাংলায় উত্তর দেবে।`;
+
+  if (customTrainingNotes && customTrainingNotes.trim()) {
+    return `${base}\n\n====================\n৫. সুপার অ্যাডমিনের অতিরিক্ত ট্রেনিং ও নির্দেশনা\n====================\n${customTrainingNotes.trim()}`;
+  }
+  return base;
+}
 
 interface KnowledgeTopic {
   id: string;
@@ -433,7 +443,8 @@ const KNOWLEDGE_TOPICS: KnowledgeTopic[] = [
 
 export function answerFromPortalKnowledge(
   userMessage: string,
-  currentPath?: string
+  currentPath?: string,
+  assistantName = "বনভেটি AI সহায়ক"
 ): string {
   const q = (userMessage || "").toLowerCase().trim();
   if (!q) {
@@ -444,7 +455,7 @@ export function answerFromPortalKnowledge(
     /^(hi|hello|hlw|salam|assalamu|হ্যালো|হাই|সালাম|আসসালামু)/.test(q) &&
     q.length < 28
   ) {
-    return `আসসালামু আলাইকুম! আমি **Muse AI সহায়ক**। **মোঃ আব্দুর রউফ (বিমান)**-এর ৩ নং ওয়ার্ড বনভেটি (৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া) ডিজিটাল পোর্টালের যেকোনো কাজ বা নিয়ম জানতে আমাকে জিজ্ঞেস করুন—যেমন:
+    return `আসসালামু আলাইকুম! আমি **${assistantName}**। **মোঃ আব্দুর রউফ (বিমান)**-এর ৩ নং ওয়ার্ড বনভেটি (৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া) ডিজিটাল পোর্টালের যেকোনো কাজ বা নিয়ম জানতে আমাকে জিজ্ঞেস করুন—যেমন:
 - ভোটার ক্রমিক ও কেন্দ্র কীভাবে খুঁজব?
 - কোন রোলের (Admin, Manager, Volunteer) কী কী কাজ?
 - ব্লুটুথ থার্মাল প্রিন্টারে স্লিপ প্রিন্ট কীভাবে করব?
