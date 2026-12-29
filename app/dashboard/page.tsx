@@ -17,6 +17,7 @@ import {
   DEFAULT_PRINT_LAYOUT,
   PRINT_LAYOUT_STORAGE_KEY,
   loadPrintLayoutFromStorage,
+  sanitizePrintLayoutConfig,
 } from "@/lib/print-slip";
 import {
   DEFAULT_SITE_SETTINGS,
@@ -467,7 +468,7 @@ export default function DashboardPage() {
       } else if (row.key === "print_layout_config" && row.value) {
         try {
           const parsed = JSON.parse(row.value);
-          const merged: PrintLayoutConfig = {
+          const merged: PrintLayoutConfig = sanitizePrintLayoutConfig({
             ...DEFAULT_PRINT_LAYOUT,
             ...parsed,
             visibleFields: {
@@ -482,7 +483,7 @@ export default function DashboardPage() {
               Array.isArray(parsed?.fieldOrder) && parsed.fieldOrder.length
                 ? parsed.fieldOrder
                 : DEFAULT_PRINT_LAYOUT.fieldOrder,
-          };
+          });
           setPrintLayout(merged);
           try {
             window.localStorage.setItem(
@@ -2139,9 +2140,11 @@ export default function DashboardPage() {
     e.preventDefault();
     if (!isAdmin || !newAreaName.trim()) return;
     setAddingArea(true);
-    await supabase
-      .from("areas")
-      .insert({ name: newAreaName.trim(), union_name: "খরনা", district: "বগুড়া" });
+    await supabase.from("areas").insert({
+      name: newAreaName.trim(),
+      union_name: "৫ নং খরনা ইউনিয়ন",
+      district: "শাজাহানপুর, বগুড়া",
+    });
     setNewAreaName("");
     setAddingArea(false);
     await loadAdminData();
@@ -2549,7 +2552,7 @@ export default function DashboardPage() {
     mother_name: "মোছাঃ এলেখা বিবি",
     occupation: "ছাত্র/ছাত্রী",
     birth_date: "০৬/০২/১৯৯৯",
-    address_full: "বনভেটি মধ্য পাড়া, খরনা ইউনিয়ন",
+    address_full: "৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া",
     ward_name: "মধ্য",
   };
 

@@ -36,7 +36,7 @@ export default function MaintenancePage() {
 
         <div className="space-y-2">
           <p className="text-[11px] font-bold uppercase tracking-widest text-blue-700">
-            বনভেটি • খরনা ইউনিয়ন পোর্টাল
+            ৩ নং ওয়ার্ড বনভেটি • ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
           </p>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">
             {settings.maintenanceTitle}

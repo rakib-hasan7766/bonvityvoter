@@ -195,7 +195,7 @@ export default function AdminLoginModal({
             {tab === "login" ? "পোর্টাল লগইন" : "নতুন রেজিস্ট্রেশন"}
           </h3>
           <p className="text-xs text-blue-100/90 mt-0.5">
-            বনভেটি • খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
+            ৩ নং ওয়ার্ড বনভেটি • ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
           </p>
         </div>
 

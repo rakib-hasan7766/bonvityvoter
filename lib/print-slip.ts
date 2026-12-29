@@ -181,7 +181,7 @@ export function createDefaultFreeformLayers(
       id: "layer-header",
       type: "header",
       label: "হেডার শিরোনাম",
-      text: cfg.headerTitle || "খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
+      text: cfg.headerTitle || "৫ নং খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
       x: 5,
       y: 12,
       width: 90,
@@ -202,7 +202,9 @@ export function createDefaultFreeformLayers(
       id: "layer-candidate",
       type: "candidate",
       label: "প্রার্থীর নাম",
-      text: cfg.candidateLine || "প্রার্থী: মোঃ আব্দুল করিম • বনভেটি",
+      text:
+        cfg.candidateLine ||
+        "প্রার্থী: মোঃ আব্দুর রউফ (বিমান) • ৩ নং ওয়ার্ড বনভেটি",
       x: 5,
       y: 19,
       width: 90,
@@ -325,8 +327,8 @@ export function createDefaultFreeformLayers(
 }
 
 export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
-  headerTitle: "খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
-  candidateLine: "প্রার্থী: মোঃ আব্দুল করিম • বনভেটি",
+  headerTitle: "৫ নং খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
+  candidateLine: "প্রার্থী: মোঃ আব্দুর রউফ (বিমান) • ৩ নং ওয়ার্ড বনভেটি",
   slogan: "আপনার মূল্যবান ভোট দিন • উন্নয়নের পক্ষে থাকুন",
   electionDateText: "ভোটের দিন: সকাল ৮টা - বিকাল ৪টা",
   logoUrl: "",
@@ -378,6 +380,33 @@ export const DEFAULT_PRINT_LAYOUT: PrintLayoutConfig = {
 
 export const PRINT_LAYOUT_STORAGE_KEY = "bonbheti_print_layout_v2";
 
+function replaceLegacyCandidateText(str?: string): string {
+  if (!str) return "";
+  return str
+    .replace(/প্রার্থী:\s*মোঃ\s*আব্দুল\s*করিম\s*•\s*বনভেটি/g, "প্রার্থী: মোঃ আব্দুর রউফ (বিমান) • ৩ নং ওয়ার্ড বনভেটি")
+    .replace(/মোঃ\s*আব্দুল\s*করিম/g, "মোঃ আব্দুর রউফ (বিমান)")
+    .replace(/আব্দুল\s*করিম/g, "মোঃ আব্দুর রউফ (বিমান)")
+    .replace(/^খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭$/g, "৫ নং খরনা ইউনিয়ন পরিষদ নির্বাচন ২০২৭");
+}
+
+export function sanitizePrintLayoutConfig(
+  cfg: PrintLayoutConfig
+): PrintLayoutConfig {
+  return {
+    ...cfg,
+    headerTitle: replaceLegacyCandidateText(cfg.headerTitle) || DEFAULT_PRINT_LAYOUT.headerTitle,
+    candidateLine:
+      replaceLegacyCandidateText(cfg.candidateLine) ||
+      DEFAULT_PRINT_LAYOUT.candidateLine,
+    freeformLayers: Array.isArray(cfg.freeformLayers)
+      ? cfg.freeformLayers.map((layer) => ({
+          ...layer,
+          text: layer.text ? replaceLegacyCandidateText(layer.text) : layer.text,
+        }))
+      : cfg.freeformLayers,
+  };
+}
+
 export function getFontStyleMeta(id?: string) {
   return FONT_STYLE_OPTIONS.find((f) => f.id === id) || FONT_STYLE_OPTIONS[0];
 }
@@ -409,7 +438,7 @@ export function loadPrintLayoutFromStorage(): PrintLayoutConfig {
     if (!Array.isArray(merged.freeformLayers) || merged.freeformLayers.length === 0) {
       merged.freeformLayers = createDefaultFreeformLayers(merged);
     }
-    return merged;
+    return sanitizePrintLayoutConfig(merged);
   } catch {
     return DEFAULT_PRINT_LAYOUT;
   }

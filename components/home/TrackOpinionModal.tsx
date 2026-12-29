@@ -40,7 +40,7 @@ export function TrackOpinionModal({
               আপনার অভিযোগের অবস্থা দেখুন
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              আপনার নাম ও ২ সংখ্যার ট্র্যাকিং কোড দিন (যেমন: করিম-42)
+              আপনার নাম ও ২ সংখ্যার ট্র্যাকিং কোড দিন (যেমন: রউফ-42)
             </p>
           </div>
           <button
@@ -89,7 +89,7 @@ export function TrackOpinionModal({
             required
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            placeholder="ট্র্যাকিং কোড (যেমন: করিম-42)"
+            placeholder="ট্র্যাকিং কোড (যেমন: রউফ-42)"
             className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-600"
           />
           <input

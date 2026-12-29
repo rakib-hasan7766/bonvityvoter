@@ -81,7 +81,7 @@ export const DEFAULT_SERVICE_GUIDES: ServiceGuideItem[] = [
   {
     id: "birth-reg",
     title: "জন্মনিবন্ধন (নতুন / সংশোধন)",
-    office: "খরনা ইউনিয়ন পরিষদ কার্যালয়",
+    office: "৫ নং খরনা ইউনিয়ন পরিষদ কার্যালয়, শাজাহানপুর, বগুড়া",
     documents:
       "হাসপাতাল/টিকা কার্ড, পিতা-মাতার NID কপি, হোল্ডিং ট্যাক্স রসিদ ও পাসপোর্ট সাইজ ছবি।",
     steps:
@@ -90,7 +90,7 @@ export const DEFAULT_SERVICE_GUIDES: ServiceGuideItem[] = [
   {
     id: "nid-fix",
     title: "জাতীয় পরিচয়পত্র (NID) সংশোধন",
-    office: "উপজেলা নির্বাচন অফিস, শাজাহানপুর",
+    office: "উপজেলা নির্বাচন অফিস, শাজাহানপুর, বগুড়া",
     documents:
       "মূল NID কপি, এসএসসি/জন্মনিবন্ধন সনদ, কাবিননামা বা প্রযোজ্য প্রমাণপত্র।",
     steps:
