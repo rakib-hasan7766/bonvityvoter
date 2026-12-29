@@ -4,8 +4,9 @@ import { PushNotificationGate } from "@/components/PushNotificationGate";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "বনভেটি ২০২৭ — মোঃ আব্দুল করিম",
-  description: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
+  title: "বনভেটি ২০২৭ — মোঃ আব্দুর রউফ (বিমান)",
+  description:
+    "৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া — ইউনিয়ন পরিষদ নির্বাচন ২০২৭",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/icon.svg",

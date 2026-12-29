@@ -28,10 +28,11 @@ import {
 } from "@/components/ui/Icons";
 
 const DEFAULT: Record<string, string> = {
-  hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
+  hero_badge:
+    "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন",
   hero_title: "বনভেটির মানুষের পাশে, সদা সর্বদা",
   hero_subtitle:
-    "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ বনভেটি ও খরনা ইউনিয়নের জন্য।",
+    "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ ৩ নং ওয়ার্ড বনভেটি ও ৫ নং খরনা ইউনিয়নের জন্য।",
   hero_cta: "পরিকল্পনা দেখুন",
   hero_image:
     "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&q=80",
@@ -304,8 +305,24 @@ export default function Home() {
       if (data) {
         const map: Record<string, string> = { ...DEFAULT };
         data.forEach((x: any) => {
-          if (x.value) map[x.key] = x.value;
+          if (x.value) {
+            map[x.key] = String(x.value)
+              .replace(/মোঃ\s*আব্দুল\s*করিম/g, "মোঃ আব্দুর রউফ (বিমান)")
+              .replace(/আব্দুল\s*করিম/g, "মোঃ আব্দুর রউফ (বিমান)");
+          }
         });
+        if (
+          map.hero_badge ===
+          "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন"
+        ) {
+          map.hero_badge = DEFAULT.hero_badge;
+        }
+        if (
+          map.hero_subtitle ===
+          "স্বচ্ছতা, জবাবদিহিতা ও উন্নয়নের প্রতিশ্রুতি নিয়ে আপনার সেবায়। চলুন একসাথে এগিয়ে যাই — একটি সমৃদ্ধ বনভেটি ও খরনা ইউনিয়নের জন্য।"
+        ) {
+          map.hero_subtitle = DEFAULT.hero_subtitle;
+        }
         setC(map);
 
         if (map.notice_data) {
@@ -470,10 +487,10 @@ export default function Home() {
             </div>
             <div className="leading-tight">
               <p className="font-bold text-[13px] sm:text-sm tracking-tight text-slate-900">
-                মোঃ আব্দুল করিম
+                মোঃ আব্দুর রউফ (বিমান)
               </p>
               <p className="text-[9px] sm:text-[10px] text-blue-700/90 font-medium">
-                বনভেটি, খরনা ইউনিয়ন • ২০২৭
+                ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন
               </p>
             </div>
           </a>
@@ -756,7 +773,7 @@ export default function Home() {
                 <div className="relative aspect-[4/5] rounded-[22px] overflow-hidden bg-blue-50 border border-blue-100">
                   <img
                     src={c.hero_image}
-                    alt="প্রার্থী"
+                    alt="মোঃ আব্দুর রউফ (বিমান)"
                     className="w-full h-full object-cover"
                   />
                   <div className="float-badge absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
@@ -764,8 +781,8 @@ export default function Home() {
                     জনগণের প্রার্থী
                   </div>
                 </div>
-                <div className="float-badge absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-5 py-2 rounded-2xl font-extrabold text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
-                  মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
+                <div className="float-badge absolute -bottom-4 left-1/2 -translate-x-1/2 bg-gradient-to-r from-blue-600 to-sky-600 text-white px-4 sm:px-5 py-2 rounded-2xl font-extrabold text-[11px] sm:text-xs shadow-lg shadow-blue-600/30 border-2 border-white whitespace-nowrap">
+                  মেম্বার প্রার্থী • ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউপি
                 </div>
               </div>
             </div>
@@ -794,10 +811,10 @@ export default function Home() {
           </div>
           <div className="p-3.5 sm:p-5 text-center">
             <p className="text-xl sm:text-3xl font-black grad-gold">
-              <Counter target={9} />
+              <Counter target={3} /> নং
             </p>
             <p className="text-[11px] text-slate-700 mt-0.5 font-semibold">
-              খরনা ইউনিয়ন ওয়ার্ড
+              ওয়ার্ড বনভেটি • ৫ নং খরনা ইউপি
             </p>
           </div>
           <div className="p-3.5 sm:p-5 text-center">
@@ -812,7 +829,7 @@ export default function Home() {
       </section>
       <section className="max-w-5xl mx-auto px-4 pt-8">
         <p className="rounded-2xl border border-sky-400/40 bg-sky-50 p-4 text-sm text-sky-900 font-medium leading-relaxed">
-          খরনা ইউনিয়ন পরিষদের ২১ জানুয়ারি ২০২৭-এর নির্বাচন স্থগিত করা হয়েছে। নতুন তারিখ জানতে উপজেলা নির্বাচন অফিসে যোগাযোগ করুন।
+          ৫ নং খরনা ইউনিয়ন পরিষদের ২১ জানুয়ারি ২০২৭-এর নির্বাচন স্থগিত করা হয়েছে। নতুন তারিখ জানতে শাজাহানপুর উপজেলা নির্বাচন অফিসে যোগাযোগ করুন।
         </p>
       </section>
 
@@ -855,7 +872,7 @@ export default function Home() {
             <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-slate-200 shrink-0 lg:mb-3">
               <img
                 src={c.about_image}
-                alt="মোঃ আব্দুল করিম"
+                alt="মোঃ আব্দুর রউফ (বিমান)"
                 className="w-full h-full object-cover"
               />
             </div>
@@ -863,11 +880,11 @@ export default function Home() {
               <span className="inline-block text-sky-700 font-bold text-[10px] tracking-widest uppercase bg-sky-500/10 border border-sky-400/20 px-2.5 py-0.5 rounded-full">
                 আমার গল্প
               </span>
-              <h2 className="font-black text-base sm:text-lg text-white mt-1.5">
-                মোঃ আব্দুল করিম
+              <h2 className="font-black text-base sm:text-lg text-slate-900 mt-1.5">
+                মোঃ আব্দুর রউফ (বিমান)
               </h2>
               <p className="text-[11px] text-blue-700 font-semibold mt-0.5">
-                মেম্বার প্রার্থী • বনভেটি, খরনা ইউনিয়ন
+                মেম্বার প্রার্থী • ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
                 স্নাতক (সম্মান) — সমাজবিজ্ঞান
@@ -1261,26 +1278,26 @@ export default function Home() {
                 required
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
-                placeholder="যেমন: করিম-42"
-                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
+                placeholder="যেমন: রউফ-42"
+                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
               <input
                 value={lookupPhone}
                 onChange={(e) => setLookupPhone(e.target.value)}
                 placeholder="মোবাইল নম্বর (যদি দিয়ে থাকেন)"
-                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
+                className="bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
               />
               <button
                 type="submit"
                 disabled={lookupLoading}
-                className="bg-slate-100 hover:bg-slate-200 border border-slate-200 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50"
+                className="bg-blue-600 hover:bg-blue-700 border border-blue-600 text-white py-2.5 px-4 rounded-xl font-bold text-xs sm:text-sm cursor-pointer disabled:opacity-50 transition"
               >
                 {lookupLoading ? "খুঁজছে..." : "অবস্থা দেখুন"}
               </button>
             </form>
 
             {lookupError && (
-              <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl px-3.5 py-2.5">
+              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5">
                 {lookupError}
               </p>
             )}
@@ -1344,10 +1361,10 @@ export default function Home() {
                 {opinionPopup.type === "success" ? "✓" : "✕"}
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wider text-white/75 font-bold">
-                  বনভেটি • খরনা ইউনিয়ন
+                <p className="text-xs uppercase tracking-wider text-white/80 font-bold">
+                  ৩ নং ওয়ার্ড বনভেটি • ৫ নং খরনা ইউনিয়ন
                 </p>
-                <h3 className="text-base font-extrabold text-slate-900">
+                <h3 className="text-base font-extrabold text-white">
                   {opinionPopup.title}
                 </h3>
               </div>
@@ -1363,7 +1380,7 @@ export default function Home() {
                     <p className="text-[10px] text-blue-700 font-bold uppercase">
                       ট্র্যাকিং নম্বর
                     </p>
-                    <p className="text-base font-black text-white tracking-wider">
+                    <p className="text-base font-black text-blue-900 tracking-wider">
                       {opinionPopup.trackingCode}
                     </p>
                   </div>
@@ -1458,13 +1475,13 @@ export default function Home() {
         <div className="max-w-6xl mx-auto px-5 grid md:grid-cols-4 gap-8">
           <div>
             <p className="font-bold text-slate-900 text-sm tracking-wide">
-              মোঃ আব্দুল করিম
+              মোঃ আব্দুর রউফ (বিমান)
             </p>
             <p className="text-[11px] text-blue-700/90 mt-0.5">
-              বনভেটি, খরনা ইউনিয়ন • ২০২৭
+              ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন • ২০২৭
             </p>
             <p className="text-xs mt-3 leading-relaxed">
-              বনভেটি ও খরনা ইউনিয়নের মানুষের পাশে, সদা সর্বদা। স্বচ্ছতা ও উন্নয়নের প্রতিশ্রুতি।
+              ৩ নং ওয়ার্ড বনভেটি ও ৫ নং খরনা ইউনিয়নের মানুষের পাশে, সদা সর্বদা। স্বচ্ছতা ও উন্নয়নের প্রতিশ্রুতি।
             </p>
           </div>
           <div>
@@ -1496,7 +1513,7 @@ export default function Home() {
               </li>
               <li className="flex items-center gap-2">
                 <MapPinIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span>বনভেটি, খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
+                <span>৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
               </li>
             </ul>
           </div>
@@ -1535,7 +1552,9 @@ export default function Home() {
           </div>
         </div>
         <div className="border-t border-slate-200 mt-8 pt-5 text-center text-[11px] space-y-1">
-          <p>© ২০২৭ মোঃ আব্দুল করিম — বনভেটি, খরনা ইউনিয়ন • সর্বস্বত্ব সংরক্ষিত</p>
+          <p>
+            © ২০২৭ মোঃ আব্দুর রউফ (বিমান) — ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া • সর্বস্বত্ব সংরক্ষিত
+          </p>
           <p className="text-slate-500 tracking-wider font-medium">
             Developer:{" "}
             <span className="grad-text font-extrabold text-xs tracking-wide">

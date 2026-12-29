@@ -223,8 +223,12 @@ export async function generateVoterCardBlob(
   }
   ctx.textAlign = "center";
   ctx.fillStyle = "#fbbf24";
-  ctx.font = "bold 21px 'Hind Siliguri', sans-serif";
-  ctx.fillText("প্রার্থী: মোঃ আব্দুল করিম • বনভেটি, খরনা ইউনিয়ন", W / 2, H - 44);
+  ctx.font = "bold 20px 'Hind Siliguri', sans-serif";
+  ctx.fillText(
+    "প্রার্থী: মোঃ আব্দুর রউফ (বিমান) • ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন",
+    W / 2,
+    H - 44
+  );
   return new Promise((resolve) => {
     canvas.toBlob(
       (blob) => {

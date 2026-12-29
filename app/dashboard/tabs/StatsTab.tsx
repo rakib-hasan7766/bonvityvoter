@@ -182,8 +182,8 @@ table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px}
 th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left}
 th{background:#f1f5f9}
 </style></head><body>
-<h1>বনভেটি ভোটার পোর্টাল — অগ্রগতি রিপোর্ট</h1>
-<p class="sub">তারিখ: ${new Date().toLocaleString("bn-BD")} • মোট: ${toBn(
+<h1>৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন — অগ্রগতি রিপোর্ট</h1>
+<p class="sub">প্রার্থী: মোঃ আব্দুর রউফ (বিমান) • শাজাহানপুর, বগুড়া • তারিখ: ${new Date().toLocaleString("bn-BD")} • মোট: ${toBn(
       stats.total
     )} • দেওয়া: ${toBn(stats.given)} • বাকি: ${toBn(stats.remaining)}</p>
 <h2>এলাকা ভিত্তিক অগ্রগতি</h2>

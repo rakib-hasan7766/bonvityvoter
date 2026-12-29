@@ -35,7 +35,8 @@ export default function PublicInfoPage() {
     if ((navigator as any).share) {
       try {
         await (navigator as any).share({
-          title: "বনভেটি • ভোটকেন্দ্র, জরুরি নম্বর ও সরকারি সেবা",
+          title:
+            "৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন • ভোটকেন্দ্র, জরুরি নম্বর ও সরকারি সেবা",
           url,
         });
         return;
@@ -60,7 +61,7 @@ export default function PublicInfoPage() {
               ← হোম
             </Link>
             <p className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-              বনভেটি • তথ্য, জরুরি নম্বর ও সেবা গাইড
+              ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন • তথ্য ও সেবা গাইড
             </p>
           </div>
           <button
