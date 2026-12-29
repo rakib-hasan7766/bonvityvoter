@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
@@ -87,7 +88,6 @@ import {
   VolunteerTaskType,
   Voter,
 } from "@/lib/dashboard-types";
-import PrintLayoutSection from "@/components/PrintLayoutSection";
 import { DialogModal, DialogState } from "@/components/ui/DialogModal";
 import {
   AREA_ORDER_KEY,
@@ -103,27 +103,40 @@ import {
   must,
 } from "./utils";
 import { SearchTab, WardStat } from "./tabs/SearchTab";
-import { StatsTab } from "./tabs/StatsTab";
-import { OpinionsTab } from "./tabs/OpinionsTab";
 import { MyOpinionsTab } from "./tabs/MyOpinionsTab";
 import { MyInfoTab } from "./tabs/MyInfoTab";
-import { ActivityLogTab } from "./tabs/ActivityLogTab";
-import { RequestsTab } from "./tabs/RequestsTab";
-import { NoticeTab } from "./tabs/NoticeTab";
-import { PublicInfoTab } from "./tabs/PublicInfoTab";
-import { VolunteersTab } from "./tabs/VolunteersTab";
 import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
-import { UploadTab } from "./tabs/UploadTab";
-import { SettingsTab } from "./tabs/SettingsTab";
-import { UsersTab } from "./tabs/UsersTab";
-import { RecycleBinTab } from "./tabs/RecycleBinTab";
 import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
 import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
 import { ThermalPrinterButton } from "./components/ThermalPrinterButton";
 import { BellIcon } from "@/components/ui/Icons";
+
 import { triggerWebPush } from "@/lib/push-client";
+
+// Tabs that most people never open are fetched when first shown, which keeps
+// the first screen small for managers and volunteers on slow phones.
+function TabLoading() {
+  return (
+    <div className="py-16 text-center text-sm text-slate-500" role="status">
+      লোড হচ্ছে...
+    </div>
+  );
+}
+
+const StatsTab = dynamic(() => import("./tabs/StatsTab").then((m) => m.StatsTab), { loading: TabLoading });
+const OpinionsTab = dynamic(() => import("./tabs/OpinionsTab").then((m) => m.OpinionsTab), { loading: TabLoading });
+const ActivityLogTab = dynamic(() => import("./tabs/ActivityLogTab").then((m) => m.ActivityLogTab), { loading: TabLoading });
+const RequestsTab = dynamic(() => import("./tabs/RequestsTab").then((m) => m.RequestsTab), { loading: TabLoading });
+const NoticeTab = dynamic(() => import("./tabs/NoticeTab").then((m) => m.NoticeTab), { loading: TabLoading });
+const PublicInfoTab = dynamic(() => import("./tabs/PublicInfoTab").then((m) => m.PublicInfoTab), { loading: TabLoading });
+const VolunteersTab = dynamic(() => import("./tabs/VolunteersTab").then((m) => m.VolunteersTab), { loading: TabLoading });
+const UploadTab = dynamic(() => import("./tabs/UploadTab").then((m) => m.UploadTab), { loading: TabLoading });
+const SettingsTab = dynamic(() => import("./tabs/SettingsTab").then((m) => m.SettingsTab), { loading: TabLoading });
+const UsersTab = dynamic(() => import("./tabs/UsersTab").then((m) => m.UsersTab), { loading: TabLoading });
+const RecycleBinTab = dynamic(() => import("./tabs/RecycleBinTab").then((m) => m.RecycleBinTab), { loading: TabLoading });
+const PrintLayoutSection = dynamic(() => import("@/components/PrintLayoutSection").then((m) => m.default), { loading: TabLoading });
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);

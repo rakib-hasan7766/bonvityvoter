@@ -758,6 +758,8 @@ export default function Home() {
                     src={c.hero_image}
                     alt="প্রার্থী"
                     className="w-full h-full object-cover"
+                    fetchPriority="high"
+                    decoding="async"
                   />
                   <div className="float-badge absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
@@ -857,6 +859,8 @@ export default function Home() {
                 src={c.about_image}
                 alt="মোঃ আব্দুল করিম"
                 className="w-full h-full object-cover"
+                loading="lazy"
+                decoding="async"
               />
             </div>
             <div>
@@ -1446,6 +1450,7 @@ export default function Home() {
                   alt={`gallery ${i + 1}`}
                   className="w-full h-full object-cover"
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
             ))}

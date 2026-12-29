@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import {
   ParsedVoter,
   bnToEnDigits,
@@ -487,7 +486,7 @@ export async function parseVoterPdf(
   };
 }
 
-export function exportParsedPdfToExcel(
+export async function exportParsedPdfToExcel(
   voters: ParsedPdfVoter[],
   sourceFilename: string
 ) {
@@ -507,6 +506,7 @@ export function exportParsedPdfToExcel(
         : "সব ঠিক আছে",
   }));
 
+  const XLSX = await import("xlsx");
   const ws = XLSX.utils.json_to_sheet(rows);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Voters");

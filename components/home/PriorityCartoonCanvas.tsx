@@ -932,11 +932,39 @@ export function PriorityCartoonCanvas({
         timeRef.current += dt;
       }
       renderFrame(timeRef.current);
-      rafId = requestAnimationFrame(tick);
+      if (running) rafId = requestAnimationFrame(tick);
     };
 
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    // Draw only while the canvas is on screen and the tab is visible.
+    let running = false;
+    let onScreen = true;
+    const sync = () => {
+      const shouldRun = onScreen && !document.hidden;
+      if (shouldRun && !running) {
+        running = true;
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(tick);
+      } else if (!shouldRun && running) {
+        running = false;
+        cancelAnimationFrame(rafId);
+      }
+    };
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(([entry]) => {
+            onScreen = entry.isIntersecting;
+            sync();
+          }, { threshold: 0.05 })
+        : null;
+    observer?.observe(canvas);
+    document.addEventListener("visibilitychange", sync);
+    sync();
+    return () => {
+      running = false;
+      cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [sceneIndex, playing]);
 
   return (

@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { supabase } from "./supabase";
 
 interface BackupVoterRow {
@@ -113,6 +112,7 @@ export async function downloadVoterExcelBackup(options: {
     })
   );
 
+  const XLSX = await import("xlsx");
   const wb = XLSX.utils.book_new();
   const maleSheet = XLSX.utils.json_to_sheet(
     males.length > 0 ? males : [{ "তথ্য": "কোনো পুরুষ ভোটার নেই" }]
