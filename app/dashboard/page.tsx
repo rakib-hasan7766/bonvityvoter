@@ -15,6 +15,10 @@ import {
   DEFAULT_SITE_SETTINGS, SiteSettingsData, fetchSiteSettings, parseSiteSettings, saveSiteSettings,
 } from "@/lib/site-settings";
 import PrintLayoutSection from "@/components/PrintLayoutSection";
+import ActivityLog from "@/components/dashboard/ActivityLog";
+import OpinionFollowUp from "@/components/dashboard/OpinionFollowUp";
+import { downloadVoterBackup } from "@/lib/backup";
+import type { Progress } from "@/lib/progress";
 
 interface Voter {
   id: string; serial_no: string; name: string; gender: "male" | "female";
@@ -39,6 +43,7 @@ interface DeleteRequestRow {
 interface OpinionRow {
   id: string; name: string; phone?: string | null; message: string;
   status: "unread" | "read" | string; created_at: string;
+  tracking_code?: string; progress?: Progress; reply?: string | null;
 }
 
 interface DialogState {
@@ -218,7 +223,7 @@ export default function DashboardPage() {
     if (typeof window === "undefined") return "all";
     try { return window.localStorage.getItem(AREA_STORAGE_KEY) || "all"; } catch { return "all"; }
   });
-  const [tab, setTab] = useState<"search" | "stats" | "opinions" | "requests" | "notice" | "upload" | "print" | "settings" | "users">(() => {
+  const [tab, setTab] = useState<"search" | "stats" | "opinions" | "requests" | "notice" | "upload" | "print" | "settings" | "users" | "log">(() => {
     if (typeof window === "undefined") return "search";
     try {
       const saved = window.localStorage.getItem(TAB_STORAGE_KEY);
@@ -237,7 +242,10 @@ export default function DashboardPage() {
   const [query, setQuery] = useState("");
   const [searchField, setSearchField] = useState<"all" | "name" | "father" | "mother" | "address" | "serial">("name");
   const [genderFilter, setGenderFilter] = useState<"all" | "male" | "female">("all");
-  const [slipFilter, setSlipFilter] = useState<"all" | "given">("all");
+  const [slipFilter, setSlipFilter] = useState<"all" | "given" | "pending">("all");
+  const [wardFilter, setWardFilter] = useState("all");
+  const [hasBackup, setHasBackup] = useState(false);
+  const [backingUp, setBackingUp] = useState(false);
   const [searched, setSearched] = useState(false);
   const [results, setResults] = useState<{ voter: Voter; score: number }[]>([]);
   const [todayCount, setTodayCount] = useState(0);
@@ -318,6 +326,8 @@ export default function DashboardPage() {
   const visibleAreas = useMemo(() => { if (isManager) return areas.filter(a => myAreaIds.includes(a.id)); return areas; }, [areas, isManager, myAreaIds]);
   const voters = useMemo(() => { if (activeAreaId === "all") return allVoters; return allVoters.filter(v => v.area_id === activeAreaId); }, [allVoters, activeAreaId]);
 
+  const wards = useMemo(() => Array.from(new Set(voters.map(v => v.ward_name).filter(Boolean))).sort(), [voters]);
+
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
     return allUsers.filter(u => {
@@ -341,9 +351,7 @@ export default function DashboardPage() {
         ? ["search"]
         : r === "manager"
         ? ["search", "stats", "opinions"]
-        : r === "super_admin"
-        ? ["search", "stats", "opinions", "requests", "notice", "upload", "print", "users"]
-        : ["search", "stats", "opinions", "requests", "notice", "upload", "print", "settings", "users"];
+        : ["search", "stats", "opinions", "requests", "notice", "upload", "print", "settings", "users", "log"];
 
     if (!allowedTabs.includes(tab)) {
       setTab("search");
@@ -553,21 +561,33 @@ export default function DashboardPage() {
   }
 
   async function handleSaveSiteSettings(e: React.FormEvent) {
-    e.preventDefault(); if (!isAdmin || isSuperAdmin) return; setSavingSettings(true);
+    e.preventDefault(); if (!isAdmin) return; setSavingSettings(true);
     try { await saveSiteSettings(siteSettings); showToast(siteSettings.maintenanceMode ? "মেইনটেন্যান্স মোড চালু হয়েছে ✓" : "সেটিংস সেভ হয়েছে ✓"); }
     catch (err: any) { showAlert("সেটিংস সেভ ব্যর্থ: " + (err?.message || ""), "error"); } finally { setSavingSettings(false); }
   }
 
+  async function handleBackup() {
+    if (!isAdmin) return;
+    setBackingUp(true);
+    try {
+      const count = await downloadVoterBackup(areaMap);
+      setHasBackup(true);
+      showToast(count ? `${toBn(count)} জনের ব্যাকআপ ডাউনলোড হয়েছে` : "ব্যাকআপ নেওয়ার মতো ভোটার নেই");
+    } catch (err: any) {
+      showAlert("ব্যাকআপ ব্যর্থ: " + err.message, "error");
+    } finally {
+      setBackingUp(false);
+    }
+  }
+
   async function handleWipeAllData() {
-    if (!isAdmin || wipeConfirmText.trim() !== "DELETE ALL") return;
+    if (!isSuperAdmin || !hasBackup || wipeConfirmText.trim() !== "DELETE ALL") return;
     setWipingData(true);
     try {
-      await must(supabase.from("delete_requests").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
-      await must(supabase.from("opinions").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
-      await must(supabase.from("voters").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
-      await must(supabase.from("uploads").delete().neq("id", "00000000-0000-0000-0000-000000000000"));
-      setWipeConfirmText("");
-      await Promise.all([loadVoters(true), loadUploads(), loadAdminData()]);
+      // Runs as one database transaction, so it cannot stop halfway.
+      await must(supabase.rpc("wipe_all_data"));
+      setAllVoters([]); setResults([]); setWipeConfirmText(""); setHasBackup(false);
+      await Promise.all([loadUploads(), loadAdminData()]);
       showToast("সব ভোটার, আপলোড, রিকোয়েস্ট ও অভিযোগ ডিলিট হয়েছে");
     } catch (err: any) { showAlert("All Data Delete ব্যর্থ: " + (err?.message || ""), "error"); } finally { setWipingData(false); }
   }
@@ -623,16 +643,20 @@ export default function DashboardPage() {
     await supabase.from("user_daily_activity").upsert({ user_id: profile.id, activity_date: today, [field]: currentVal }, { onConflict: "user_id,activity_date" });
   }
 
-  const performSearch = useCallback(async (explicitQ?: string, explicitSlip?: "all" | "given") => {
+  const performSearch = useCallback(async (explicitQ?: string, explicitSlip?: "all" | "given" | "pending") => {
     const q = (explicitQ ?? query).trim(); const slipMode = explicitSlip ?? slipFilter;
-    if (q.length < 1 && slipMode !== "given") { setSearched(false); setResults([]); return; }
+    const ward = isUser ? "all" : wardFilter;
+    const browsing = q.length < 1 && (slipMode !== "all" || ward !== "all");
+    if (q.length < 1 && !browsing) { setSearched(false); setResults([]); return; }
     if (isUser && !siteSettings.allowUserSearch) { showAlert("বর্তমানে ইউজার সার্চ সাময়িকভাবে বন্ধ আছে।", "warning"); return; }
     if (isUser && todayCountRef.current >= dailySearchLimit && q.length >= 1) { showAlert(`আজকের ${dailySearchLimit}টি সার্চের লিমিট শেষ!`, "warning"); return; }
     let pool = voters;
     if (genderFilter !== "all") pool = pool.filter(v => v.gender === genderFilter);
     if (slipMode === "given") pool = pool.filter(v => v.slip_given);
+    if (slipMode === "pending") pool = pool.filter(v => !v.slip_given);
+    if (ward !== "all") pool = pool.filter(v => v.ward_name === ward);
     let finalList: { voter: Voter; score: number }[] = [];
-    if (q.length < 1 && slipMode === "given") finalList = pool.slice(0, isUser ? 20 : 300).map(voter => ({ voter, score: 100 }));
+    if (browsing) finalList = pool.slice(0, isUser ? 20 : 300).map(voter => ({ voter, score: 0 }));
     else {
       finalList = pool.map(v => {
         let score = 0;
@@ -643,16 +667,18 @@ export default function DashboardPage() {
     }
     setResults(finalList); setSearched(true);
     if (isUser && profile?.id && q.length >= 1) { todayCountRef.current += 1; setTodayCount(todayCountRef.current); await recordActivity("search_count"); }
-  }, [query, searchField, genderFilter, slipFilter, voters, isUser, dailySearchLimit, profile, siteSettings.allowUserSearch]);
+  }, [query, searchField, genderFilter, slipFilter, wardFilter, voters, isUser, dailySearchLimit, profile, siteSettings.allowUserSearch]);
 
   useEffect(() => {
     if (isUser) return;
-    if (slipFilter === "given" && query.trim().length === 0) { performSearch("", "given"); return; }
+    if ((slipFilter !== "all" || wardFilter !== "all") && query.trim().length === 0) { performSearch("", slipFilter); return; }
     const q = query.trim();
     if (q.length < 2) { setSearched(false); setResults([]); return; }
     const timer = setTimeout(() => { performSearch(q); }, 600);
     return () => clearTimeout(timer);
-  }, [isUser, query, searchField, genderFilter, slipFilter, activeAreaId, voters.length]);
+  }, [isUser, query, searchField, genderFilter, slipFilter, wardFilter, activeAreaId, voters.length]);
+
+  useEffect(() => { setWardFilter("all"); }, [activeAreaId]);
 
   function pushModal(m: ModalState) { setModalStack(prev => [...prev, m]); }
   function closeModal() { setModalStack(prev => prev.slice(0, -1)); }
@@ -682,6 +708,24 @@ export default function DashboardPage() {
     setModalStack(prev => prev.map(m => (m.voter.id === v.id ? { ...m, voter: updater(m.voter) } : m)));
     const { error } = await supabase.from("voters").update({ slip_given: newVal, slip_given_at: newVal ? now : null, slip_given_by: newVal ? profile?.id : null }).eq("id", v.id);
     if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); loadVoters(true); } else showToast(newVal ? "✓ স্লিপ দেওয়া হয়েছে" : "স্লিপ মার্ক সরানো হয়েছে");
+  }
+
+  function markFamilySlips(members: Voter[]) {
+    if (isUser) return;
+    const pending = members.filter(v => !v.slip_given);
+    if (pending.length === 0) { showToast("সবার স্লিপ দেওয়া হয়ে গেছে"); return; }
+    // Family links are inferred from names, so the list is shown before saving.
+    showConfirm(`এই ${toBn(pending.length)} জনের স্লিপ দেওয়া হয়েছে মার্ক করবেন?\n\n${pending.map(v => v.name).join("\n")}`, async () => {
+      const patch = { slip_given: true, slip_given_at: new Date().toISOString(), slip_given_by: profile?.id as string };
+      const { data, error } = await supabase.from("voters").update(patch).in("id", pending.map(v => v.id)).select("id");
+      if (error) { showAlert("আপডেট ব্যর্থ: " + error.message, "error"); return; }
+      const saved = new Set((data || []).map((r: any) => r.id));
+      const apply = (v: Voter): Voter => (saved.has(v.id) ? { ...v, ...patch } : v);
+      setAllVoters(prev => prev.map(apply));
+      setResults(prev => prev.map(r => ({ ...r, voter: apply(r.voter) })));
+      setModalStack(prev => prev.map(m => ({ ...m, voter: apply(m.voter) })));
+      showToast(`${toBn(saved.size)} জনের স্লিপ মার্ক হয়েছে`);
+    }, "info", "পরিবারের স্লিপ");
   }
 
   async function toggleStar(v: Voter) {
@@ -772,6 +816,7 @@ export default function DashboardPage() {
 
   async function updateUserRole(userId: string, newRole: string) {
     if (!isAdmin) return;
+    if (userId === profile?.id) { showAlert("নিজের রোল নিজে বদলানো যাবে না।", "warning"); return; }
     const { data, error } = await supabase
       .from("users")
       .update({ role: newRole })
@@ -819,7 +864,7 @@ export default function DashboardPage() {
   }, [voters, allVoters, visibleAreas]);
 
   const slipLogVoters = useMemo(() => slipLogUserId ? allVoters.filter(v => v.slip_given && v.slip_given_by === slipLogUserId).sort((a, b) => (b.slip_given_at || "").localeCompare(a.slip_given_at || "")) : [], [allVoters, slipLogUserId]);
-  const familyRelations: FamilyRelation<Voter>[] = useMemo(() => familyModalVoter ? computeFamilyForTarget(familyModalVoter, voters) : [], [familyModalVoter, voters]);
+  const familyRelations: FamilyRelation<Voter>[] = useMemo(() => familyModalVoter ? computeFamilyForTarget(voterMap[familyModalVoter.id] || familyModalVoter, voters) : [], [familyModalVoter, voters, voterMap]);
   const familyGen1 = useMemo(() => familyRelations.filter(r => r.relation === "বাবা" || r.relation === "মা"), [familyRelations]);
   const familyGen2 = useMemo(() => familyRelations.filter(r => ["নির্বাচিত ভোটার", "সম্ভাব্য আপন ভাই / বোন", "সম্ভাব্য ভাই / বোন", "সম্ভাব্য বোন / ভাই", "স্বামী / স্ত্রী"].includes(r.relation)), [familyRelations]);
   const familyGen3 = useMemo(() => familyRelations.filter(r => r.relation === "সন্তান"), [familyRelations]);
@@ -840,8 +885,9 @@ export default function DashboardPage() {
     { k: "notice", label: "নোটিশ ও ছবি", badge: 0, show: isAdmin },
     { k: "upload", label: "এক্সেল আপলোড", badge: 0, show: isAdmin },
     { k: "print", label: "প্রিন্ট লেআউট", badge: 0, show: isAdmin },
-    { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0, show: isAdmin && !isSuperAdmin },
-    { k: "users", label: isSuperAdmin ? "এলাকা" : "ইউজার ও এলাকা", badge: 0, show: isAdmin },
+    { k: "settings", label: "সেটিংস", badge: siteSettings.maintenanceMode ? 1 : 0, show: isAdmin },
+    { k: "users", label: "ইউজার ও এলাকা", badge: 0, show: isAdmin },
+    { k: "log", label: "কার্যকলাপ লগ", badge: 0, show: isAdmin },
   ].filter(t => t.show);
 
   const renderFamilyCard = (v: Voter, relation: RelationType) => (
@@ -926,8 +972,9 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <CustomSelect title="কোথায় খুঁজবেন?" value={searchField} onChange={v => setSearchField(v as any)} options={[{ value: "all", label: "সব তথ্য" }, { value: "name", label: "নাম" }, { value: "father", label: "পিতা/স্বামী" }, { value: "mother", label: "মাতা" }, { value: "address", label: "ঠিকানা" }, { value: "serial", label: "ক্রমিক" }]} />
                 <CustomSelect title="লিঙ্গ" value={genderFilter} onChange={v => setGenderFilter(v as any)} options={[{ value: "all", label: "সব লিঙ্গ" }, { value: "male", label: "পুরুষ" }, { value: "female", label: "মহিলা" }]} />
-                <CustomSelect title="স্লিপ স্ট্যাটাস" value={slipFilter} onChange={v => setSlipFilter(v as any)} options={[{ value: "all", label: "সব ভোটার" }, { value: "given", label: "স্লিপ দেওয়া হয়েছে" }]} />
-                <button type="button" onClick={() => { setQuery(""); setSlipFilter("all"); setSearched(false); setResults([]); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold cursor-pointer">রিসেট</button>
+                <CustomSelect title="স্লিপ স্ট্যাটাস" value={slipFilter} onChange={v => setSlipFilter(v as any)} options={[{ value: "all", label: "সব ভোটার" }, { value: "given", label: "স্লিপ দেওয়া হয়েছে" }, { value: "pending", label: "স্লিপ বাকি" }]} />
+                {!isUser && <CustomSelect title="পাড়া" value={wardFilter} onChange={setWardFilter} options={[{ value: "all", label: "সব পাড়া" }, ...wards.map(w => ({ value: w, label: w }))]} />}
+                <button type="button" onClick={() => { setQuery(""); setSlipFilter("all"); setWardFilter("all"); setSearched(false); setResults([]); }} className="bg-slate-100 border border-slate-300 rounded-lg px-2 py-2 text-xs font-semibold cursor-pointer">রিসেট</button>
               </div>
             </div>
             {searched && (
@@ -937,7 +984,7 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5">
                         {!isUser && <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">#{toBn(v.serial_no)}</span>}
-                        <span className="text-[10px] px-1.5 py-0.5 rounded border font-semibold bg-slate-100 text-slate-700">{score}% মিল</span>
+                        {score > 0 && <span className="text-[10px] px-1.5 py-0.5 rounded border font-semibold bg-slate-100 text-slate-700">{score}% মিল</span>}
                       </div>
                       <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                         {!isUser && <button onClick={() => toggleStar(v)} className={`p-1.5 rounded-md border ${v.is_starred ? "bg-amber-50 text-amber-500" : "text-slate-400"}`}>★</button>}
@@ -1024,6 +1071,11 @@ export default function DashboardPage() {
                       <div className="flex items-center gap-2 flex-wrap"><p className="text-sm font-bold">{op.name}</p>{op.phone && <span className="text-[11px] text-slate-500">📞 {op.phone}</span>}<span className={`text-[10px] px-2 py-0.5 rounded font-bold ${op.status !== "read" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{op.status !== "read" ? "নতুন" : "পঠিত"}</span></div>
                       <p className="text-xs text-slate-700 mt-1.5 whitespace-pre-line select-text">{op.message}</p>
                       <p className="text-[10px] text-slate-400 mt-1.5">{formatDateTimeBn(op.created_at)}</p>
+                      <OpinionFollowUp
+                        id={op.id} trackingCode={op.tracking_code} progress={op.progress} reply={op.reply} canEdit={isAdmin}
+                        onSaved={(progress, reply) => { setOpinions(prev => prev.map(o => (o.id === op.id ? { ...o, progress, reply } : o))); showToast("সেভ হয়েছে"); }}
+                        onError={message => showAlert(message, "error")}
+                      />
                     </div>
                     <div className="flex gap-1.5 shrink-0">
                       {op.status !== "read" && <button type="button" onClick={() => markOpinionRead(op.id)} className="text-[11px] bg-emerald-600 text-white px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">পঠিত</button>}
@@ -1146,7 +1198,7 @@ export default function DashboardPage() {
           <PrintLayoutSection layout={printLayout} setLayout={setPrintLayout} onSave={savePrintLayout} saving={savingPrintLayout} sampleVoter={sampleVoter} onUploadAsset={uploadPrintAsset} onToast={showToast} onError={msg => showAlert(msg, "error")} />
         )}
 
-        {tab === "settings" && isAdmin && !isSuperAdmin && (
+        {tab === "settings" && isAdmin && (
           <div className="space-y-5">
             <h1 className="text-base font-bold text-slate-900">সাইট সেটিংস ও মেইনটেন্যান্স</h1>
             <form onSubmit={handleSaveSiteSettings} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
@@ -1167,39 +1219,44 @@ export default function DashboardPage() {
               </div>
             </form>
 
-            <div className="bg-rose-50/70 border border-rose-300 rounded-2xl p-4 space-y-3">
-              <div><h2 className="text-sm font-extrabold text-rose-900">Danger Zone — All Data Delete</h2><p className="text-xs text-rose-700 mt-0.5">সব ভোটার, আপলোড হিস্ট্রি, রিকোয়েস্ট ও অভিযোগ স্থায়ীভাবে মুছে যাবে। নিশ্চিত করতে <strong>DELETE ALL</strong> লিখুন।</p></div>
-              <div className="flex gap-2">
-                <input value={wipeConfirmText} onChange={e => setWipeConfirmText(e.target.value)} placeholder="DELETE ALL লিখুন" className="flex-1 bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-semibold select-text" />
-                <button type="button" disabled={wipingData || wipeConfirmText.trim() !== "DELETE ALL"} onClick={handleWipeAllData} className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer">{wipingData ? "মুছছে..." : "All Data Delete"}</button>
-              </div>
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="text-sm font-bold text-slate-900">ভোটার ব্যাকআপ</h2><p className="text-xs text-slate-500">সব ভোটারের Excel ফাইল। ফাইলটি ব্যক্তিগত তথ্য, নিরাপদে রাখুন।</p></div>
+              <button type="button" onClick={handleBackup} disabled={backingUp} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">{backingUp ? "তৈরি হচ্ছে..." : "ব্যাকআপ ডাউনলোড"}</button>
             </div>
+
+            {isSuperAdmin && (
+              <div className="bg-rose-50/70 border border-rose-300 rounded-2xl p-4 space-y-3">
+                <div><h2 className="text-sm font-bold text-rose-900">সব ডাটা মুছুন</h2><p className="text-xs text-rose-700 mt-0.5">ভোটার, আপলোড, রিকোয়েস্ট ও অভিযোগ স্থায়ীভাবে মুছে যাবে। আগে ব্যাকআপ ডাউনলোড করুন, তারপর <strong>DELETE ALL</strong> লিখুন। ব্যাকআপে শুধু ভোটার থাকে।</p></div>
+                <div className="flex gap-2">
+                  <input value={wipeConfirmText} onChange={e => setWipeConfirmText(e.target.value)} placeholder="DELETE ALL" className="min-w-0 flex-1 bg-white border border-rose-300 rounded-lg px-3 py-2 text-xs font-semibold select-text" />
+                  <button type="button" disabled={wipingData || !hasBackup || wipeConfirmText.trim() !== "DELETE ALL"} onClick={handleWipeAllData} className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer">{wipingData ? "মুছছে..." : "মুছুন"}</button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {tab === "users" && isAdmin && (
           <div className="space-y-4">
             <h1 className="text-base font-bold text-slate-900">
-              {isSuperAdmin ? `এলাকা — ${activeAreaName}` : "ইউজার ও এলাকা"}
+              ইউজার ও এলাকা
             </h1>
-            {!isSuperAdmin && (
               <form onSubmit={handleAddArea} className="bg-white border rounded-xl p-3 flex gap-2">
                 <input value={newAreaName} onChange={e => setNewAreaName(e.target.value)} placeholder="নতুন এলাকার নাম..." className="flex-1 bg-slate-50 border rounded-lg px-3 py-2 text-sm select-text" />
                 <button type="submit" disabled={addingArea} className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer">+ যোগ করুন</button>
               </form>
-            )}
             <div className="bg-white border rounded-xl p-3 space-y-1.5">
               <p className="text-[11px] font-bold text-slate-500 mb-1">
-                {isSuperAdmin ? "এলাকার তালিকা" : "এলাকার তালিকা (Drag & Drop করে সাজান)"}
+                এলাকার তালিকা (Drag & Drop করে সাজান)
               </p>
               {areas.map((a, idx) => (
                 <div
                   key={a.id}
-                  draggable={!isSuperAdmin}
-                  onDragStart={() => !isSuperAdmin && setDraggedAreaId(a.id)}
-                  onDragOver={e => !isSuperAdmin && e.preventDefault()}
+                  draggable
+                  onDragStart={() => setDraggedAreaId(a.id)}
+                  onDragOver={e => e.preventDefault()}
                   onDrop={() => {
-                    if (isSuperAdmin || !draggedAreaId || draggedAreaId === a.id) return;
+                    if (!draggedAreaId || draggedAreaId === a.id) return;
                     const fromIdx = areas.findIndex(x => x.id === draggedAreaId);
                     moveAreaByIndex(fromIdx, idx);
                     setDraggedAreaId(null);
@@ -1208,21 +1265,18 @@ export default function DashboardPage() {
                   className={`flex items-center justify-between bg-slate-50 border rounded-lg px-3 py-2 transition ${draggedAreaId === a.id ? "opacity-60 border-emerald-500 bg-emerald-50" : "border-slate-200"}`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    {!isSuperAdmin && <span className="text-slate-400 cursor-grab active:cursor-grabbing text-sm" title="Drag & Drop">⋮⋮</span>}
+                    <span className="text-slate-400 cursor-grab active:cursor-grabbing text-sm" title="Drag & Drop">⋮⋮</span>
                     <span className="text-xs font-semibold truncate">{a.name}</span>
                   </div>
-                  {!isSuperAdmin && (
                     <div className="flex gap-1 shrink-0">
                       <button type="button" disabled={idx === 0} onClick={() => moveAreaByIndex(idx, idx - 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▲</button>
                       <button type="button" disabled={idx === areas.length - 1} onClick={() => moveAreaByIndex(idx, idx + 1)} className="text-[10px] bg-white border px-1.5 py-1 rounded disabled:opacity-30 cursor-pointer">▼</button>
                       <button onClick={() => renameArea(a)} className="text-[10px] bg-amber-50 text-amber-700 border px-2 py-1 rounded cursor-pointer">এডিট</button>
                       <button onClick={() => deleteArea(a)} className="text-[10px] bg-rose-50 text-rose-600 border px-2 py-1 rounded cursor-pointer">ডিলিট</button>
                     </div>
-                  )}
                 </div>
               ))}
             </div>
-            {!isSuperAdmin && (
               <>
                 <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5 shadow-sm">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1277,17 +1331,18 @@ export default function DashboardPage() {
                           <div className="flex items-center justify-between gap-2">
                             <div className="min-w-0"><p className="text-sm font-semibold truncate">{u.name || "নামহীন"}</p><p className="text-[11px] text-slate-500 truncate">{u.email}</p></div>
                             <div className="w-36 shrink-0">
-                              <CustomSelect
+                              {!isSuperAdmin && (u.role === "admin" || u.role === "super_admin") ? (
+                                <p className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600">{u.role === "admin" ? "অ্যাডমিন" : "সুপার অ্যাডমিন"}</p>
+                              ) : <CustomSelect
                                 title="রোল"
                                 value={u.role}
                                 onChange={nr => updateUserRole(u.id, nr)}
                                 options={[
                                   { value: "user", label: "ইউজার" },
                                   { value: "manager", label: "ম্যানেজার" },
-                                  { value: "admin", label: "অ্যাডমিন" },
-                                  { value: "super_admin", label: "সুপার অ্যাডমিন" },
+                                  ...(isSuperAdmin ? [{ value: "admin", label: "অ্যাডমিন" }, { value: "super_admin", label: "সুপার অ্যাডমিন" }] : []),
                                 ]}
-                              />
+                              />}
                             </div>
                           </div>
                           {u.dob_request_pending && <div className="flex gap-2"><button onClick={() => approveDob(u.id)} className="flex-1 bg-emerald-600 text-white py-1.5 rounded-lg text-xs">DOB অনুমোদন</button><button onClick={() => rejectDob(u.id)} className="flex-1 bg-slate-200 py-1.5 rounded-lg text-xs">প্রত্যাখ্যান</button></div>}
@@ -1311,9 +1366,10 @@ export default function DashboardPage() {
                   </div>
                 )}
               </>
-            )}
           </div>
         )}
+
+        {tab === "log" && isAdmin && <ActivityLog userNames={Object.fromEntries(allUsers.map(u => [u.id, u.name || u.email]))} />}
       </main>
 
       {slipLogUserId && (
@@ -1352,6 +1408,7 @@ export default function DashboardPage() {
           <div className="w-full max-w-2xl bg-slate-100 rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="sticky top-0 bg-emerald-900 text-white p-5 flex justify-between items-start z-10"><div><h3 className="text-base font-bold">{familyModalVoter.name} এর পরিবার</h3><p className="text-xs text-emerald-200 mt-1">{familyModalVoter.address_full || areaMap[familyModalVoter.area_id] || "-"}</p></div><button onClick={closeModal} className="p-2 bg-white/15 rounded-lg text-white">✕</button></div>
             <div className="p-3 sm:p-4 space-y-6">
+              {!isUser && <button type="button" onClick={() => markFamilySlips(familyRelations.map(r => r.voter))} className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-semibold text-white">পরিবারের সবার স্লিপ মার্ক করুন</button>}
               {familyGen1.length > 0 && <section><p className="text-xs font-bold text-emerald-800 mb-2">প্রজন্ম ১ • পিতা ও মাতা ({toBn(familyGen1.length)})</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{familyGen1.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}</div></section>}
               {familyGen2.length > 0 && <section><p className="text-xs font-bold text-emerald-800 mb-2">প্রজন্ম ২ • মূল ভোটার, ভাই/বোন ও স্বামী/স্ত্রী ({toBn(familyGen2.length)})</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{familyGen2.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}</div></section>}
               {familyGen3.length > 0 && <section><p className="text-xs font-bold text-emerald-800 mb-2">প্রজন্ম ৩ • সন্তান ({toBn(familyGen3.length)})</p><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{familyGen3.map(({ voter: v, relation }) => renderFamilyCard(v, relation))}</div></section>}

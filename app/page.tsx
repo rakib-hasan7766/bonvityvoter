@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
 import AdminLoginModal from "@/components/AdminLoginModal";
+import OpinionTracker from "@/components/OpinionTracker";
 
 const DEFAULT: Record<string, string> = {
   hero_badge: "ইউনিয়ন পরিষদ নির্বাচন ২০২৭ • বনভেটি, খরনা ইউনিয়ন",
@@ -1034,7 +1035,7 @@ export default function Home() {
             এলাকার <span className="grad-text">সমস্যা</span> আমাদের জানান
           </h2>
           <p className="text-slate-400 text-xs sm:text-sm mt-2">
-            আপনার পরামর্শ ও অভিযোগ সরাসরি পৌঁছাবে প্রার্থীর কাছে — সম্পূর্ণ গোপনীয়।
+            আপনার পরামর্শ ও অভিযোগ পৌঁছাবে প্রার্থী ও তাঁর টিমের কাছে।
           </p>
 
           <form
@@ -1043,11 +1044,10 @@ export default function Home() {
               if (!opinionName.trim() || !opinionMessage.trim()) return;
               setOpinionSending(true);
               try {
-                const { error } = await supabase.from("opinions").insert({
-                  name: opinionName.trim(),
-                  phone: opinionPhone.trim() || null,
-                  message: opinionMessage.trim(),
-                  status: "unread",
+                const { data: code, error } = await supabase.rpc("submit_opinion", {
+                  p_name: opinionName,
+                  p_phone: opinionPhone,
+                  p_message: opinionMessage,
                 });
                 if (error) throw error;
                 setOpinionName("");
@@ -1057,7 +1057,7 @@ export default function Home() {
                   type: "success",
                   title: "মতামত গ্রহণ করা হয়েছে",
                   message:
-                    "ধন্যবাদ! আপনার মতামত ও অভিযোগ সরাসরি প্রার্থীর কাছে পৌঁছে গেছে।",
+                    `ধন্যবাদ। আপনার ট্র্যাকিং নম্বর: ${code}। অবস্থা জানতে নম্বরটি লিখে রাখুন।`,
                 });
               } catch (err: any) {
                 setOpinionPopup({
@@ -1102,6 +1102,7 @@ export default function Home() {
               {opinionSending ? "পাঠানো হচ্ছে..." : "পাঠান"}
             </button>
           </form>
+          <OpinionTracker />
         </div>
       </section>
 
