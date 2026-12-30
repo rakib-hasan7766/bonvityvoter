@@ -35,6 +35,7 @@ function maskVoterRow(v: Record<string, unknown>) {
 }
 
 export async function GET() {
+  let debugError = "";
   try {
     let admin = getSupabaseAdmin() || getSupabaseAdminFallback();
 
@@ -79,6 +80,7 @@ export async function GET() {
             continue;
           }
           voterQueryOk = false;
+          debugError = res.error.message || "voter_query_error";
           break;
         }
         const data = (res.data || []) as unknown as Record<string, unknown>[];
@@ -95,9 +97,12 @@ export async function GET() {
           source: "live_masked",
         });
       }
+      if (areasRes.error) {
+        debugError = areasRes.error.message || debugError;
+      }
     }
 
-    // Fallback to anon client + SECURITY DEFINER RPC
+    // Fallback to anon client + SECURITY DEFINER RPCs
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
     if (url && anonKey) {
@@ -105,7 +110,8 @@ export async function GET() {
         auth: { persistSession: false, autoRefreshToken: false },
       });
 
-      const [{ data: areasData, error: areasErr }, rpcRes] = await Promise.all([
+      const [areasRpcRes, areasTableRes, votersRpcRes] = await Promise.all([
+        anonClient.rpc("get_demo_preview_areas"),
         anonClient
           .from("areas")
           .select("id,name,gender")
@@ -115,19 +121,31 @@ export async function GET() {
       ]);
 
       const realAreas =
-        !areasErr && Array.isArray(areasData) && areasData.length > 0
-          ? areasData
+        !areasRpcRes.error &&
+        Array.isArray(areasRpcRes.data) &&
+        areasRpcRes.data.length > 0
+          ? areasRpcRes.data
+          : !areasTableRes.error &&
+            Array.isArray(areasTableRes.data) &&
+            areasTableRes.data.length > 0
+          ? areasTableRes.data
           : null;
+
       const realVoters =
-        !rpcRes.error && Array.isArray(rpcRes.data)
-          ? rpcRes.data.map(maskVoterRow)
+        !votersRpcRes.error && Array.isArray(votersRpcRes.data)
+          ? votersRpcRes.data.map(maskVoterRow)
           : null;
+
+      if (votersRpcRes.error) {
+        debugError = votersRpcRes.error.message || debugError;
+      }
 
       if (realAreas || realVoters) {
         return NextResponse.json({
           areas: realAreas || DEMO_AREAS,
           voters: realVoters || [],
           source: realVoters ? "live_rpc_masked" : "live_areas_only",
+          debugError,
         });
       }
     }
@@ -136,12 +154,14 @@ export async function GET() {
       areas: DEMO_AREAS,
       voters: DEMO_VOTERS,
       source: "fallback",
+      debugError: debugError || "missing_service_role_or_rpc",
     });
-  } catch {
+  } catch (err: any) {
     return NextResponse.json({
       areas: DEMO_AREAS,
       voters: DEMO_VOTERS,
       source: "fallback",
+      debugError: err?.message || "unknown_error",
     });
   }
 }

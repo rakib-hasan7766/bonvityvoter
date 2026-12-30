@@ -930,7 +930,9 @@ export default function DashboardPage() {
         let rawAreas: Record<string, unknown>[] = DEMO_AREAS;
         let rawVoters: Record<string, unknown>[] = DEMO_VOTERS;
         try {
-          const res = await fetch("/api/demo/preview-voters");
+          const res = await fetch("/api/demo/preview-voters", {
+            cache: "no-store",
+          });
           if (res.ok) {
             const json = await res.json();
             if (Array.isArray(json?.areas) && json.areas.length > 0) {

@@ -1,6 +1,28 @@
--- Public read-only masked preview RPC for Demo Mode ("live website view" without serial_no or birth_date)
-DROP FUNCTION IF EXISTS public.get_demo_preview_voters();
+-- Public read-only masked preview RPCs for Demo Mode ("live website view" without serial_no or birth_date)
+DROP FUNCTION IF EXISTS public.get_demo_preview_areas();
+CREATE OR REPLACE FUNCTION public.get_demo_preview_areas()
+RETURNS TABLE (
+  id uuid,
+  name text,
+  gender text
+)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT
+    a.id,
+    a.name,
+    a.gender
+  FROM public.areas a
+  WHERE a.deleted_at IS NULL
+  ORDER BY a.name ASC;
+$$;
 
+REVOKE ALL ON FUNCTION public.get_demo_preview_areas() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_demo_preview_areas() TO anon, authenticated;
+
+DROP FUNCTION IF EXISTS public.get_demo_preview_voters();
 CREATE OR REPLACE FUNCTION public.get_demo_preview_voters()
 RETURNS TABLE (
   id uuid,
