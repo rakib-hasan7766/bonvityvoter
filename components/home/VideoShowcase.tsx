@@ -143,14 +143,23 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
                 </span>
               </div>
 
-              <div className="relative aspect-video bg-slate-100 overflow-hidden group">
+              <div className="relative aspect-video bg-slate-900 overflow-hidden group">
+                <SafeImage
+                  src={posterImage}
+                  fallbackSrc={DEFAULT_POSTER_IMAGE}
+                  alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 w-full h-full object-cover object-top scale-110 blur-xl opacity-50"
+                />
                 <SafeImage
                   src={posterImage}
                   fallbackSrc={DEFAULT_POSTER_IMAGE}
                   alt="ক্যাম্পেইন প্রিভিউ"
                   loading="lazy"
                   decoding="async"
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                  className="relative w-full h-full object-contain transition-transform duration-700 group-hover:scale-[1.03]"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/20 to-transparent" />
                 <button
@@ -203,12 +212,19 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
               </button>
             </div>
             <div className="p-5 sm:p-6 space-y-4 bg-slate-50">
-              <div className="aspect-video rounded-2xl overflow-hidden border border-slate-200 bg-white relative">
+              <div className="aspect-video rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 relative">
+                <SafeImage
+                  src={posterImage}
+                  fallbackSrc={DEFAULT_POSTER_IMAGE}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover object-top scale-110 blur-xl opacity-50"
+                />
                 <SafeImage
                   src={posterImage}
                   fallbackSrc={DEFAULT_POSTER_IMAGE}
                   alt={active.title}
-                  className="w-full h-full object-cover"
+                  className="relative w-full h-full object-contain"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-slate-900/25 to-transparent flex flex-col justify-end p-5 text-white">
                   <span className="inline-block w-fit text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-sky-400 text-slate-950 mb-2">
