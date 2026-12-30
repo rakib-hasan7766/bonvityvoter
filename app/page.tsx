@@ -482,7 +482,7 @@ export default function Home() {
                 src={c.hero_image}
                 fallbackSrc={DEFAULT.hero_image}
                 alt="প্রার্থী"
-                className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-400/80 shadow-md"
+                className="w-8 h-8 rounded-full object-cover object-top ring-2 ring-blue-400/80 shadow-md"
               />
               <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-blue-400 rounded-full border-2 border-white" />
             </div>
@@ -779,7 +779,7 @@ export default function Home() {
                     src={c.hero_image}
                     fallbackSrc={DEFAULT.hero_image}
                     alt="মোঃ আব্দুর রউফ (বিমান)"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain bg-white"
                   />
                   <div className="float-badge absolute top-3 left-3 inline-flex items-center gap-1.5 bg-white/95 backdrop-blur-sm border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full text-[10px] font-extrabold shadow-sm">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse" />
@@ -879,7 +879,7 @@ export default function Home() {
                 src={c.about_image}
                 fallbackSrc={DEFAULT.about_image}
                 alt="মোঃ আব্দুর রউফ (বিমান)"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-contain bg-slate-50"
               />
             </div>
             <div>
@@ -1356,7 +1356,7 @@ export default function Home() {
                   src={url}
                   fallbackSrc={DEFAULT[`gallery_${i + 1}`]}
                   alt={`gallery ${i + 1}`}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain bg-slate-50"
                   loading="lazy"
                 />
               </div>
