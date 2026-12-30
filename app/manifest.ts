@@ -2,13 +2,13 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "বনভেটি ২০২৭ — মোঃ আব্দুর রউফ (বিমান)",
-    short_name: "বনভেটি ২০২৭",
+    name: "Voter Finder — বনভেটি ২০২৭",
+    short_name: "Voter Finder",
     description: "৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া — ভোটার তালিকা, ভোটকেন্দ্র ও নাগরিক সেবা",
     start_url: "/",
     display: "standalone",
-    background_color: "#020617",
-    theme_color: "#064e3b",
+    background_color: "#ffffff",
+    theme_color: "#2563eb",
     lang: "bn",
     icons: [
       {

@@ -1,4 +1,4 @@
-const CACHE_NAME = "bonvity-pwa-v3";
+const CACHE_NAME = "bonvity-pwa-v4";
 const APP_SHELL = [
   "/",
   "/dashboard",

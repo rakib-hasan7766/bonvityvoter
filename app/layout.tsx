@@ -20,15 +20,15 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: "বনভেটি ২০২৭",
-    statusBarStyle: "black-translucent",
+    title: "Voter Finder",
+    statusBarStyle: "default",
   },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#064e3b",
+  themeColor: "#2563eb",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
