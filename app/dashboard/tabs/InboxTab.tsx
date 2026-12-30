@@ -164,6 +164,15 @@ export function InboxTab({
       nowMs - new Date(m.created_at).getTime() <= 60_000;
     const isEditing = editingId === m.id;
     const isBusy = busyMsgId === m.id;
+    const senderUser =
+      m.sender_id === currentUser.id
+        ? currentUser
+        : allUsers.find((u) => u.id === m.sender_id);
+    const senderDisplayName =
+      m.sender_name?.trim() ||
+      senderUser?.name?.trim() ||
+      senderUser?.email?.trim() ||
+      ROLE_LABELS[normalizeRole(m.sender_role)];
 
     return (
       <div
@@ -183,7 +192,7 @@ export function InboxTab({
                 isMineSide ? "text-blue-100" : "text-blue-700"
               }`}
             >
-              {ROLE_LABELS[normalizeRole(m.sender_role)]}
+              {senderDisplayName}
             </p>
           )}
 

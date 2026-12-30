@@ -176,6 +176,7 @@ export interface InboxMessageRow {
   user_id: string;
   sender_id: string;
   sender_role: string;
+  sender_name?: string | null;
   message: string;
   is_read_by_admin: boolean;
   is_read_by_user: boolean;
