@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InboxMessageRow, UserProfile } from "@/lib/dashboard-types";
-import { ROLE_LABELS, isAdminRole, normalizeRole } from "@/lib/roles";
+import { ROLE_LABELS, isAdminRole, isSuperAdminRole, normalizeRole } from "@/lib/roles";
 import { toBn } from "@/lib/voter-utils";
 import { formatDateTimeBn } from "../utils";
 
@@ -47,16 +47,26 @@ export function InboxTab({
 
   const chatTargets = useMemo(() => {
     if (!isAdmin) return [];
-    const list = allUsers.filter(
-      (u) => u.id !== currentUser.id && !isAdminRole(u.role)
-    );
+    const list = allUsers.filter((u) => {
+      if (u.id === currentUser.id) return false;
+      if (!isAdminRole(u.role)) return true;
+      return isSuperAdmin ? true : isSuperAdminRole(u.role);
+    });
     const q = search.trim().toLowerCase();
 
     const enriched = list.map((u) => {
-      const threadMsgs = messages.filter((m) => m.user_id === u.id);
+      const targetIsAdmin = isAdminRole(u.role);
+      const threadMsgs = messages.filter((m) =>
+        targetIsAdmin
+          ? (m.user_id === u.id && m.sender_id === currentUser.id) ||
+            (m.user_id === currentUser.id && m.sender_id === u.id)
+          : m.user_id === u.id
+      );
       const lastMsg = threadMsgs[threadMsgs.length - 1];
-      const unread = threadMsgs.filter(
-        (m) => !m.is_read_by_admin && !isAdminRole(m.sender_role)
+      const unread = threadMsgs.filter((m) =>
+        targetIsAdmin
+          ? !m.is_read_by_admin && m.sender_id === u.id
+          : !m.is_read_by_admin && !isAdminRole(m.sender_role)
       ).length;
       return {
         user: u,
@@ -82,7 +92,7 @@ export function InboxTab({
         b.user.name || b.user.email || ""
       );
     });
-  }, [isAdmin, allUsers, currentUser.id, messages, search]);
+  }, [isAdmin, isSuperAdmin, allUsers, currentUser.id, messages, search]);
 
   const activeUserId = isAdmin ? selectedUserId : currentUser.id;
 
@@ -93,23 +103,32 @@ export function InboxTab({
 
   const activeThread = useMemo(() => {
     if (!activeUserId) return [];
+    const targetIsAdmin = activeUser ? isAdminRole(activeUser.role) : false;
     return messages
-      .filter((m) => m.user_id === activeUserId)
+      .filter((m) =>
+        targetIsAdmin
+          ? (m.user_id === activeUserId && m.sender_id === currentUser.id) ||
+            (m.user_id === currentUser.id && m.sender_id === activeUserId)
+          : m.user_id === activeUserId
+      )
       .sort(
         (a, b) =>
           new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       );
-  }, [messages, activeUserId]);
+  }, [messages, activeUserId, activeUser, currentUser.id]);
 
   useEffect(() => {
     if (!activeUserId) return;
+    const targetIsAdmin = activeUser ? isAdminRole(activeUser.role) : false;
     const hasUnread = isAdmin
-      ? activeThread.some((m) => !m.is_read_by_admin && !isAdminRole(m.sender_role))
+      ? targetIsAdmin
+        ? activeThread.some((m) => !m.is_read_by_admin && m.sender_id === activeUserId)
+        : activeThread.some((m) => !m.is_read_by_admin && !isAdminRole(m.sender_role))
       : activeThread.some((m) => !m.is_read_by_user && isAdminRole(m.sender_role));
     if (hasUnread) {
       void onMarkThreadRead(activeUserId);
     }
-  }, [activeUserId, activeThread, isAdmin, onMarkThreadRead]);
+  }, [activeUserId, activeUser, activeThread, isAdmin, onMarkThreadRead]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -390,7 +409,13 @@ export function InboxTab({
                     <p className="text-[11px] text-slate-500 truncate mt-0.5">
                       {lastMsg
                         ? `${
-                            isAdminRole(lastMsg.sender_role) ? "আপনি: " : ""
+                            (
+                              isAdminRole(user.role)
+                                ? lastMsg.sender_id === currentUser.id
+                                : isAdminRole(lastMsg.sender_role)
+                            )
+                              ? "আপনি: "
+                              : ""
                           }${lastMsg.message}`
                         : user.phone || user.email || "কথা শুরু করুন"}
                     </p>
@@ -480,7 +505,12 @@ export function InboxTab({
                 </div>
               ) : (
                 activeThread.map((m) =>
-                  renderMessageBubble(m, isAdminRole(m.sender_role))
+                  renderMessageBubble(
+                    m,
+                    isAdminRole(activeUser.role)
+                      ? m.sender_id === currentUser.id
+                      : isAdminRole(m.sender_role)
+                  )
                 )
               )}
               <div ref={bottomRef} />
