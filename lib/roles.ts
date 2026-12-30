@@ -189,7 +189,7 @@ export function canManagePublicInfo(role?: string | null): boolean {
 }
 
 export function canViewVolunteers(role?: string | null): boolean {
-  return isAdminRole(role) || isManagerRole(role);
+  return isAdminRole(role);
 }
 
 export function canManageVolunteers(role?: string | null): boolean {
@@ -200,7 +200,7 @@ export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[]
   const r = normalizeRole(role);
   if (r === "user") return ["search", "inbox", "my_info", "my_opinions", "profile"];
   if (r === "volunteer") return ["volunteer_hub", "search", "inbox", "my_info", "my_opinions", "profile"];
-  if (r === "manager") return ["search", "stats", "inbox", "volunteers", "profile"];
+  if (r === "manager") return ["search", "stats", "inbox", "profile"];
   const adminTabs: DashboardTabKey[] = [
     "search",
     "stats",

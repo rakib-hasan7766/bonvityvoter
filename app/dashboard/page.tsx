@@ -697,11 +697,7 @@ export default function DashboardPage() {
             .from("volunteer_applications")
             .select("*")
             .order("created_at", { ascending: false })
-        : supabase
-            .from("volunteer_applications")
-            .select("*")
-            .eq("assigned_to", profileRef.current?.id || "")
-            .order("created_at", { ascending: false }),
+        : Promise.resolve({ data: [] }),
       supabase
         .from("volunteer_tasks")
         .select("*")
