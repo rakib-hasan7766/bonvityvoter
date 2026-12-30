@@ -26,6 +26,7 @@ import {
   MegaphoneIcon,
   SearchIcon,
 } from "@/components/ui/Icons";
+import { SafeImage } from "@/components/ui/SafeImage";
 
 const DEFAULT: Record<string, string> = {
   hero_badge:
@@ -481,8 +482,9 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 h-14 flex items-center justify-between">
           <a href="#" className="flex items-center gap-2.5 group">
             <div className="relative">
-              <img
+              <SafeImage
                 src={c.hero_image}
+                fallbackSrc={DEFAULT.hero_image}
                 alt="প্রার্থী"
                 className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-400/80 shadow-md"
               />
@@ -774,8 +776,9 @@ export default function Home() {
               />
               <div className="relative bg-white rounded-[30px] p-3 border border-blue-200 shadow-[0_22px_50px_-16px_rgba(37,99,235,0.24)] ring-4 ring-blue-50/90 transition-transform duration-300 hover:-translate-y-1">
                 <div className="relative aspect-[4/5] rounded-[22px] overflow-hidden bg-blue-50 border border-blue-100">
-                  <img
+                  <SafeImage
                     src={c.hero_image}
+                    fallbackSrc={DEFAULT.hero_image}
                     alt="মোঃ আব্দুর রউফ (বিমান)"
                     className="w-full h-full object-cover"
                   />
@@ -873,8 +876,9 @@ export default function Home() {
         <div className="glass-card rounded-3xl p-5 sm:p-7 reveal grid lg:grid-cols-3 gap-5 items-center">
           <div className="flex items-center gap-4 lg:block">
             <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-slate-200 shrink-0 lg:mb-3">
-              <img
+              <SafeImage
                 src={c.about_image}
+                fallbackSrc={DEFAULT.about_image}
                 alt="মোঃ আব্দুর রউফ (বিমান)"
                 className="w-full h-full object-cover"
               />
@@ -1461,8 +1465,9 @@ export default function Home() {
                 key={i}
                 className="reveal aspect-square rounded-2xl overflow-hidden border border-slate-200 hover:border-blue-400/50 transition-all duration-300 shadow-lg group relative"
               >
-                <img
+                <SafeImage
                   src={url}
+                  fallbackSrc={DEFAULT[`gallery_${i + 1}`]}
                   alt={`gallery ${i + 1}`}
                   className="w-full h-full object-cover"
                   loading="lazy"
