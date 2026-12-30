@@ -174,6 +174,12 @@ export function InboxTab({
       senderUser?.email?.trim() ||
       ROLE_LABELS[normalizeRole(m.sender_role)];
 
+    const isSeenByRecipient = isAdmin
+      ? activeUser && isAdminRole(activeUser.role)
+        ? Boolean(m.is_read_by_admin)
+        : Boolean(m.is_read_by_user)
+      : Boolean(m.is_read_by_admin);
+
     return (
       <div
         key={m.id}
@@ -244,14 +250,52 @@ export function InboxTab({
             </p>
           )}
 
-          <p
-            className={`text-[9px] mt-1 ${
-              isMineSide ? "text-blue-100 text-right" : "text-slate-400"
+          <div
+            className={`text-[9px] mt-1 flex items-center gap-1 ${
+              isMineSide ? "text-blue-100 justify-end" : "text-slate-400"
             }`}
           >
-            {formatDateTimeBn(m.created_at)}
-            {m.edited_at ? " • (সম্পাদিত)" : ""}
-          </p>
+            <span>
+              {formatDateTimeBn(m.created_at)}
+              {m.edited_at ? " • (সম্পাদিত)" : ""}
+            </span>
+            {isMineSide && (
+              <span
+                title={isSeenByRecipient ? "দেখা হয়েছে" : "পাঠানো হয়েছে"}
+                aria-label={isSeenByRecipient ? "দেখা হয়েছে" : "পাঠানো হয়েছে"}
+                className={`inline-flex items-center ${
+                  isSeenByRecipient ? "text-cyan-200" : "text-blue-100/80"
+                }`}
+              >
+                {isSeenByRecipient ? (
+                  <svg
+                    viewBox="0 0 20 14"
+                    className="w-3.5 h-3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M1.5 7.5 5 11l6.5-8" />
+                    <path d="M7.5 7.5 11 11l7-8.5" />
+                  </svg>
+                ) : (
+                  <svg
+                    viewBox="0 0 14 14"
+                    className="w-3 h-3"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M2 7.5 5.5 11 12 3.5" />
+                  </svg>
+                )}
+              </span>
+            )}
+          </div>
         </div>
 
         {canModify && !isEditing && (
