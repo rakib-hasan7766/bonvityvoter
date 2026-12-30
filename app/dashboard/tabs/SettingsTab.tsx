@@ -20,6 +20,11 @@ export function SettingsTab({
   setWipeConfirmText,
   wipingData,
   onWipeAllData,
+  canClearCardMarks,
+  clearMarksConfirmText = "",
+  setClearMarksConfirmText,
+  clearingCardMarks = false,
+  onClearCardMarks,
   onOpenAiSettings,
 }: {
   siteSettings: SiteSettingsData;
@@ -35,6 +40,11 @@ export function SettingsTab({
   setWipeConfirmText: (v: string) => void;
   wipingData: boolean;
   onWipeAllData: () => void;
+  canClearCardMarks?: boolean;
+  clearMarksConfirmText?: string;
+  setClearMarksConfirmText?: (v: string) => void;
+  clearingCardMarks?: boolean;
+  onClearCardMarks?: () => void;
   onOpenAiSettings?: () => void;
 }) {
   const [backupAreaId, setBackupAreaId] = useState("all");
@@ -217,6 +227,40 @@ export function SettingsTab({
               className="bg-blue-700 hover:bg-slate-800 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold cursor-pointer"
             >
               {exportingBackup ? "তৈরি হচ্ছে..." : "Excel ডাউনলোড"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {canClearCardMarks && onClearCardMarks && setClearMarksConfirmText && (
+        <div className="bg-amber-50/70 border border-amber-300 rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-amber-950">
+              কার্ডের স্লিপ, ট্যাগ ও নোট ক্লিয়ার (Reset Card Marks)
+            </h2>
+            <p className="text-xs text-amber-800 mt-0.5 leading-relaxed">
+              ভোটার তালিকা বা এলাকা ডিলিট হবে না — শুধু সব ভোটার কার্ডের{" "}
+              <strong>স্লিপ দেওয়া, স্টার, ক্যাম্পেইন ট্যাগ, ফলো-আপ নোট এবং ভোটার স্ট্যাটাস</strong>{" "}
+              রিসেট হয়ে যাবে। নিশ্চিত করতে <strong>CLEAR TAGS</strong> লিখুন।
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={clearMarksConfirmText}
+              onChange={(e) => setClearMarksConfirmText(e.target.value)}
+              placeholder="CLEAR TAGS লিখুন"
+              className="flex-1 min-w-[160px] bg-white border border-amber-300 rounded-lg px-3 py-2 text-xs font-semibold select-text"
+            />
+            <button
+              type="button"
+              disabled={
+                clearingCardMarks ||
+                clearMarksConfirmText.trim() !== "CLEAR TAGS"
+              }
+              onClick={onClearCardMarks}
+              className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer transition"
+            >
+              {clearingCardMarks ? "ক্লিয়ার হচ্ছে..." : "ট্যাগ ও স্লিপ ক্লিয়ার করুন"}
             </button>
           </div>
         </div>
