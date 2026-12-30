@@ -78,9 +78,10 @@ export function PortalAiWidget() {
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const btnRef = useRef<HTMLDivElement | null>(null);
   const [btnPos, setBtnPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const dragStateRef = useRef<{
     startX: number;
     startY: number;
@@ -102,6 +103,9 @@ export function PortalAiWidget() {
 
   useEffect(() => {
     try {
+      if (window.sessionStorage.getItem("bonvity_ai_dismissed") === "1") {
+        setDismissed(true);
+      }
       const saved = window.localStorage.getItem("bonvity_ai_btn_pos");
       if (saved) {
         const parsed = JSON.parse(saved);
@@ -164,7 +168,7 @@ export function PortalAiWidget() {
     }
   }, [open]);
 
-  if (!meta.enabled) return null;
+  if (!meta.enabled || dismissed) return null;
 
   async function sendQuestion(questionText: string) {
     const trimmed = questionText.trim();
@@ -416,9 +420,8 @@ export function PortalAiWidget() {
       )}
 
       {/* Floating Launcher Button */}
-      <button
+      <div
         ref={btnRef}
-        type="button"
         onPointerDown={(e) => {
           if (e.button !== 0 && e.pointerType === "mouse") return;
           const rect = e.currentTarget.getBoundingClientRect();
@@ -477,61 +480,84 @@ export function PortalAiWidget() {
           setDragging(false);
           dragStateRef.current = null;
         }}
-        onClick={(e) => {
-          if (dragStateRef.current?.moved) {
-            e.preventDefault();
-            dragStateRef.current = null;
-            return;
-          }
-          setOpen((v) => !v);
-        }}
         style={
           btnPos
             ? { left: btnPos.x, top: btnPos.y, right: "auto", bottom: "auto" }
             : undefined
         }
-        aria-label={`${meta.assistantName} খুলুন`}
         className={`fixed z-[94] touch-none select-none ${
           btnPos
             ? ""
             : `right-4 sm:right-5 ${
                 isDashboard ? "bottom-20 lg:bottom-5" : "bottom-5"
               }`
-        } group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 ${
-          dragging ? "scale-105 cursor-grabbing" : "transition-all active:scale-95 cursor-grab"
         }`}
       >
-        <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
-          {open ? (
-            <svg
-              viewBox="0 0 24 24"
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.3"
-              strokeLinecap="round"
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          ) : (
-            <svg
-              viewBox="0 0 24 24"
-              className="w-4 h-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
-              <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
-            </svg>
-          )}
-        </span>
-        <span className="text-xs font-extrabold tracking-tight">
-          AI সহায়ক
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            if (dragStateRef.current?.moved) {
+              e.preventDefault();
+              dragStateRef.current = null;
+              return;
+            }
+            setOpen((v) => !v);
+          }}
+          aria-label={`${meta.assistantName} খুলুন`}
+          className={`group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 ${
+            dragging ? "scale-105 cursor-grabbing" : "transition-all active:scale-95 cursor-grab"
+          }`}
+        >
+          <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
+            {open ? (
+              <svg
+                viewBox="0 0 24 24"
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                className="w-4 h-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3z" />
+                <path d="M19 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9.9-2.1z" />
+              </svg>
+            )}
+          </span>
+          <span className="text-xs font-extrabold tracking-tight">
+            AI সহায়ক
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setOpen(false);
+            setDismissed(true);
+            try {
+              window.sessionStorage.setItem("bonvity_ai_dismissed", "1");
+            } catch {}
+          }}
+          title="AI সহায়ক বন্ধ করুন"
+          aria-label="AI সহায়ক বন্ধ করুন"
+          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-slate-800 hover:bg-rose-600 text-white border border-white shadow flex items-center justify-center text-[10px] font-bold cursor-pointer transition"
+        >
+          ✕
+        </button>
+      </div>
     </div>
   );
 }

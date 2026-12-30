@@ -641,11 +641,18 @@ export default function DashboardPage() {
             .select("*")
             .eq("activity_date", today)
         : Promise.resolve({ data: [] }),
-      supabase
-        .from("opinions")
-        .select("*")
-        .is("deleted_at", null)
-        .order("created_at", { ascending: false }),
+      isAdminNow
+        ? supabase
+            .from("opinions")
+            .select("*")
+            .is("deleted_at", null)
+            .order("created_at", { ascending: false })
+        : supabase
+            .from("opinions")
+            .select("*")
+            .is("deleted_at", null)
+            .eq("assigned_to", profileRef.current?.id || "")
+            .order("created_at", { ascending: false }),
       // RLS limits this to the signed-in user's own rows.
       supabase.from("opinion_reads").select("opinion_id"),
       isAdminNow
@@ -2724,9 +2731,13 @@ export default function DashboardPage() {
   const unreadOpinionCount = opinions.filter(
     (o) => !o.is_read && (isAdmin || o.assigned_to === profile.id)
   ).length;
-  const staffUsers = allUsers.filter((u) =>
-    ["manager", "admin", "super_admin"].includes(u.role)
-  );
+  const staffUsers = allUsers
+    .filter((u) => ["manager", "admin", "super_admin"].includes(u.role))
+    .sort((a, b) => {
+      const order = (r: string) =>
+        r === "manager" ? 0 : r === "admin" ? 1 : 2;
+      return order(a.role) - order(b.role);
+    });
   const totalAdminBadge = pendingReqCount + unreadOpinionCount;
   const activeAreaName =
     activeAreaId === "all" ? "সব এলাকা" : areaMap[activeAreaId] || "এলাকা";
