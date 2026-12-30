@@ -241,6 +241,8 @@ export default function DashboardPage() {
   const [opinions, setOpinions] = useState<OpinionRow[]>([]);
   const [myOpinions, setMyOpinions] = useState<OpinionRow[]>([]);
   const [inboxMessages, setInboxMessages] = useState<InboxMessageRow[]>([]);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [isAnyAdminOnline, setIsAnyAdminOnline] = useState(false);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
@@ -2551,6 +2553,36 @@ export default function DashboardPage() {
         }
       )
       .subscribe();
+
+    const presenceCh = supabase.channel("bonvity-online-presence", {
+      config: { presence: { key: profile.id } },
+    });
+    presenceCh
+      .on("presence", { event: "sync" }, () => {
+        const state = presenceCh.presenceState();
+        const ids: string[] = [];
+        let adminPresent = false;
+        Object.entries(state).forEach(([key, metas]) => {
+          ids.push(key);
+          if (Array.isArray(metas)) {
+            metas.forEach((m: any) => {
+              if (m?.user_id) ids.push(String(m.user_id));
+              if (isAdminRole(m?.role)) adminPresent = true;
+            });
+          }
+        });
+        setOnlineUserIds(Array.from(new Set(ids)));
+        setIsAnyAdminOnline(adminPresent);
+      })
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await presenceCh.track({
+            user_id: profile.id,
+            role: normalizeRole(profile.role),
+          });
+        }
+      });
+
     const timer = window.setInterval(() => {
       if (typeof navigator !== "undefined" && navigator.onLine) {
         void loadInboxMessages();
@@ -2559,8 +2591,9 @@ export default function DashboardPage() {
     return () => {
       window.clearInterval(timer);
       supabase.removeChannel(ch);
+      supabase.removeChannel(presenceCh);
     };
-  }, [profile?.id, loadInboxMessages]);
+  }, [profile?.id, profile?.role, loadInboxMessages]);
 
   async function sendInboxMessage(targetUserId: string, text: string) {
     if (!profile?.id) return false;
@@ -2588,6 +2621,26 @@ export default function DashboardPage() {
           ? prev
           : [...prev, data as InboxMessageRow]
       );
+    }
+
+    const preview = text.length > 100 ? text.slice(0, 97) + "..." : text;
+    if (isAdminSender) {
+      void triggerWebPush({
+        eventType: "inbox_reply",
+        targetUserId,
+        title: `নতুন মেসেজ — ${profile.name || "অ্যাডমিন"}`,
+        body: preview,
+        url: "/dashboard",
+        tag: "bonvity-inbox",
+      });
+    } else {
+      void triggerWebPush({
+        eventType: "inbox_message",
+        title: `নতুন ইনবক্স মেসেজ — ${profile.name || profile.email || "ইউজার"}`,
+        body: preview,
+        url: "/dashboard",
+        tag: "bonvity-inbox",
+      });
     }
     return true;
   }
@@ -3271,6 +3324,8 @@ export default function DashboardPage() {
             isAdmin={isAdmin}
             currentUser={profile}
             allUsers={allUsers}
+            onlineUserIds={onlineUserIds}
+            isAnyAdminOnline={isAnyAdminOnline}
             onSendMessage={sendInboxMessage}
             onMarkThreadRead={markInboxThreadRead}
           />

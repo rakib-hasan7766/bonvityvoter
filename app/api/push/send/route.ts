@@ -13,6 +13,8 @@ export type PushEventType =
   | "request"
   | "volunteer_application"
   | "volunteer_task"
+  | "inbox_message"
+  | "inbox_reply"
   | "test";
 
 interface PushRequestBody {
@@ -51,7 +53,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (eventType === "volunteer_task" && !targetUserId) {
+    if (
+      (eventType === "volunteer_task" || eventType === "inbox_reply") &&
+      !targetUserId
+    ) {
       return NextResponse.json(
         { ok: false, error: "targetUserId required" },
         { status: 400 }
@@ -111,7 +116,9 @@ export async function POST(req: NextRequest) {
 
       if (!roleErrMsg) {
         if (
-          (eventType === "notice" || eventType === "volunteer_task") &&
+          (eventType === "notice" ||
+            eventType === "volunteer_task" ||
+            eventType === "inbox_reply") &&
           (!callerRole || !["admin", "super_admin"].includes(callerRole))
         ) {
           return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
@@ -124,14 +131,17 @@ export async function POST(req: NextRequest) {
           let q = client
             .from("push_subscriptions")
             .select("id, endpoint, p256dh, auth");
-          if (eventType === "opinion") {
-            q = q.in("role", ["admin", "super_admin", "manager"]);
-          } else if (
+          if (
+            eventType === "opinion" ||
             eventType === "request" ||
-            eventType === "volunteer_application"
+            eventType === "volunteer_application" ||
+            eventType === "inbox_message"
           ) {
             q = q.in("role", ["admin", "super_admin"]);
-          } else if (eventType === "volunteer_task") {
+          } else if (
+            eventType === "volunteer_task" ||
+            eventType === "inbox_reply"
+          ) {
             q = q.eq("user_id", targetUserId!);
           } else if (eventType === "test") {
             q = q.eq("user_id", callerId!);
@@ -161,10 +171,16 @@ export async function POST(req: NextRequest) {
 
     // Fallback to SECURITY DEFINER RPC using NEXT_PUBLIC_SUPABASE_URL + NEXT_PUBLIC_SUPABASE_KEY
     if (subs === null && rpcClient) {
+      const rpcEventType =
+        eventType === "inbox_reply"
+          ? "volunteer_task"
+          : eventType === "inbox_message"
+          ? "request"
+          : eventType;
       const { data: rpcData, error: rpcErr } = await rpcClient.rpc(
         "get_push_targets",
         {
-          p_event_type: eventType,
+          p_event_type: rpcEventType,
           p_target_user_id: targetUserId || null,
         }
       );

@@ -11,6 +11,8 @@ export function InboxTab({
   isAdmin,
   currentUser,
   allUsers,
+  onlineUserIds,
+  isAnyAdminOnline,
   onSendMessage,
   onMarkThreadRead,
 }: {
@@ -18,6 +20,8 @@ export function InboxTab({
   isAdmin: boolean;
   currentUser: UserProfile;
   allUsers: UserProfile[];
+  onlineUserIds: string[];
+  isAnyAdminOnline: boolean;
   onSendMessage: (targetUserId: string, text: string) => Promise<boolean>;
   onMarkThreadRead: (targetUserId: string) => Promise<void>;
 }) {
@@ -26,6 +30,7 @@ export function InboxTab({
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const onlineSet = useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
 
   const chatTargets = useMemo(() => {
     if (!isAdmin) return [];
@@ -58,8 +63,8 @@ export function InboxTab({
       : enriched;
 
     return filtered.sort((a, b) => {
-      if (b.unread !== a.unread) return b.unread - a.unread;
       if (b.lastTime !== a.lastTime) return b.lastTime - a.lastTime;
+      if (b.unread !== a.unread) return b.unread - a.unread;
       return (a.user.name || a.user.email || "").localeCompare(
         b.user.name || b.user.email || ""
       );
@@ -114,15 +119,18 @@ export function InboxTab({
       <div className="bg-white border border-blue-100 rounded-2xl shadow-sm overflow-hidden flex flex-col h-[calc(100vh-14rem)] min-h-[420px] max-h-[680px]">
         <div className="px-4 py-3 bg-gradient-to-r from-blue-700 to-sky-600 text-white flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-black text-sm shrink-0">
+            <div className="relative w-9 h-9 rounded-full bg-white/20 flex items-center justify-center font-black text-sm shrink-0">
               A
+              {isAnyAdminOnline && (
+                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 ring-2 ring-blue-700" />
+              )}
             </div>
             <div className="min-w-0">
               <h1 className="text-sm font-extrabold truncate">
                 অ্যাডমিন ও সুপার অ্যাডমিন ইনবক্স
               </h1>
               <p className="text-[11px] text-blue-100 truncate">
-                সরাসরি মেসেঞ্জারের মতো কথা বলুন
+                {isAnyAdminOnline ? "অনলাইন • সরাসরি কথা বলুন" : "সরাসরি মেসেঞ্জারের মতো কথা বলুন"}
               </p>
             </div>
           </div>
@@ -234,6 +242,7 @@ export function InboxTab({
           ) : (
             chatTargets.map(({ user, lastMsg, unread }) => {
               const isSelected = selectedUserId === user.id;
+              const isOnline = onlineSet.has(user.id);
               const label = user.name || user.email || user.phone || "ইউজার";
               return (
                 <button
@@ -246,8 +255,11 @@ export function InboxTab({
                       : "hover:bg-slate-50"
                   }`}
                 >
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+                  <div className="relative w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-sky-500 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
                     {label.slice(0, 1).toUpperCase()}
+                    {isOnline && (
+                      <span className="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                    )}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1.5">
@@ -303,10 +315,13 @@ export function InboxTab({
               >
                 ←
               </button>
-              <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
+              <div className="relative w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0">
                 {(activeUser.name || activeUser.email || "U")
                   .slice(0, 1)
                   .toUpperCase()}
+                {onlineSet.has(activeUser.id) && (
+                  <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-white" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
@@ -318,7 +333,11 @@ export function InboxTab({
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 truncate">
-                  {activeUser.phone || activeUser.email || ""}
+                  {onlineSet.has(activeUser.id) ? (
+                    <span className="text-emerald-600 font-bold">অনলাইন</span>
+                  ) : (
+                    activeUser.phone || activeUser.email || ""
+                  )}
                 </p>
               </div>
             </div>
