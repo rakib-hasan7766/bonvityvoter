@@ -1407,28 +1407,26 @@ export default function Home() {
             <p className="text-slate-900 font-bold text-xs mb-3">যোগাযোগ</p>
             <ul className="space-y-2 text-xs">
               <li className="flex items-center gap-2">
-                <MapPinIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span>৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
-              </li>
-              <li className="flex items-center gap-2 pt-1">
+                <MailIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <a
                   href="mailto:service.infobg@gmail.com"
-                  title="Email: service.infobg@gmail.com"
-                  aria-label="Email: service.infobg@gmail.com"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 transition shadow-2xs"
+                  className="hover:text-blue-700 transition-colors"
                 >
-                  <MailIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="text-[11px] font-semibold">ইমেইল</span>
+                  service.infobg@gmail.com
                 </a>
+              </li>
+              <li className="flex items-center gap-2">
+                <PhoneIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <a
                   href="tel:01773334957"
-                  title="Phone: 01773334957"
-                  aria-label="Phone: 01773334957"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 transition shadow-2xs"
+                  className="hover:text-blue-700 transition-colors"
                 >
-                  <PhoneIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="text-[11px] font-semibold">কল</span>
+                  01773334957
                 </a>
+              </li>
+              <li className="flex items-center gap-2">
+                <MapPinIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span>৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
               </li>
             </ul>
           </div>
