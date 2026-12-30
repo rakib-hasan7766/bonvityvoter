@@ -2504,20 +2504,51 @@ export default function DashboardPage() {
 
   async function deleteInboxThread(targetUserId: string) {
     if (!isSuperAdmin) return;
+    const targetUser = allUsers.find((u) => u.id === targetUserId);
+    const isTargetAdmin = isAdminRole(targetUser?.role);
     showConfirm(
       "আপনি কি এই ইউজারের সাথে সব চ্যাট ডিলিট করতে চান? ডিলিট করলে নতুন করে চ্যাট শুরু হবে।",
       async () => {
-        const { error } = await supabase
-          .from("inbox_messages")
-          .delete()
-          .eq("user_id", targetUserId);
-        if (error) {
-          showAlert("চ্যাট ডিলিট ব্যর্থ: " + error.message, "error");
-          return;
+        if (isTargetAdmin) {
+          const [r1, r2] = await Promise.all([
+            supabase
+              .from("inbox_messages")
+              .delete()
+              .eq("user_id", targetUserId)
+              .eq("sender_id", profile?.id || ""),
+            supabase
+              .from("inbox_messages")
+              .delete()
+              .eq("user_id", profile?.id || "")
+              .eq("sender_id", targetUserId),
+          ]);
+          const err = r1.error || r2.error;
+          if (err) {
+            showAlert("চ্যাট ডিলিট ব্যর্থ: " + err.message, "error");
+            return;
+          }
+          setInboxMessages((prev) =>
+            prev.filter(
+              (m) =>
+                !(
+                  (m.user_id === targetUserId && m.sender_id === profile?.id) ||
+                  (m.user_id === profile?.id && m.sender_id === targetUserId)
+                )
+            )
+          );
+        } else {
+          const { error } = await supabase
+            .from("inbox_messages")
+            .delete()
+            .eq("user_id", targetUserId);
+          if (error) {
+            showAlert("চ্যাট ডিলিট ব্যর্থ: " + error.message, "error");
+            return;
+          }
+          setInboxMessages((prev) =>
+            prev.filter((m) => m.user_id !== targetUserId)
+          );
         }
-        setInboxMessages((prev) =>
-          prev.filter((m) => m.user_id !== targetUserId)
-        );
         showToast("চ্যাট ডিলিট হয়েছে — নতুন করে চ্যাট শুরু করতে পারবেন ✓");
       },
       "danger"
@@ -2582,6 +2613,8 @@ export default function DashboardPage() {
     if (!profile?.id) return false;
     const roleNow = normalizeRole(profile.role);
     const isAdminSender = isAdminRole(roleNow);
+    const targetUser = allUsers.find((u) => u.id === targetUserId);
+    const isTargetAdmin = isAdminRole(targetUser?.role);
     const { data, error } = await supabase
       .from("inbox_messages")
       .insert({
@@ -2589,8 +2622,8 @@ export default function DashboardPage() {
         sender_id: profile.id,
         sender_role: roleNow,
         message: text,
-        is_read_by_admin: isAdminSender,
-        is_read_by_user: !isAdminSender,
+        is_read_by_admin: isTargetAdmin ? false : isAdminSender,
+        is_read_by_user: isTargetAdmin ? true : !isAdminSender,
       })
       .select("*")
       .single();
@@ -2631,7 +2664,25 @@ export default function DashboardPage() {
   async function markInboxThreadRead(targetUserId: string) {
     if (!profile?.id) return;
     const isAdminNow = isAdminRole(profile.role);
-    if (isAdminNow) {
+    const targetUser = allUsers.find((u) => u.id === targetUserId);
+    const isTargetAdmin = isAdminRole(targetUser?.role);
+    if (isAdminNow && isTargetAdmin) {
+      setInboxMessages((prev) =>
+        prev.map((m) =>
+          m.user_id === profile.id &&
+          m.sender_id === targetUserId &&
+          !m.is_read_by_admin
+            ? { ...m, is_read_by_admin: true }
+            : m
+        )
+      );
+      await supabase
+        .from("inbox_messages")
+        .update({ is_read_by_admin: true })
+        .eq("user_id", profile.id)
+        .eq("sender_id", targetUserId)
+        .eq("is_read_by_admin", false);
+    } else if (isAdminNow) {
       setInboxMessages((prev) =>
         prev.map((m) =>
           m.user_id === targetUserId && !m.is_read_by_admin
@@ -3022,7 +3073,10 @@ export default function DashboardPage() {
       label: "ইনবক্স",
       badge: isAdmin
         ? inboxMessages.filter(
-            (m) => !m.is_read_by_admin && !isAdminRole(m.sender_role)
+            (m) =>
+              !m.is_read_by_admin &&
+              m.sender_id !== profile.id &&
+              (!isAdminRole(m.sender_role) || m.user_id === profile.id)
           ).length
         : inboxMessages.filter(
             (m) => !m.is_read_by_user && isAdminRole(m.sender_role)
@@ -3425,9 +3479,7 @@ export default function DashboardPage() {
         {tab === "volunteers" && canViewVolunteers(role) && (
           <VolunteersTab
             applications={volunteerApps}
-            volunteers={allUsers.filter(
-              (u) => isVolunteerRole(u.role) || u.role === "manager"
-            )}
+            volunteers={allUsers.filter((u) => isVolunteerRole(u.role))}
             tasks={volunteerTasks}
             checkins={volunteerCheckins}
             areas={areas}
