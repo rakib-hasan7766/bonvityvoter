@@ -1,4 +1,3 @@
-import * as XLSX from "xlsx";
 import { supabase } from "./supabase";
 
 interface BackupVoterRow {
@@ -57,6 +56,7 @@ export async function downloadVoterExcelBackup(options: {
   areaId: string; // "all" or uuid
   areaMap: Record<string, string>;
 }): Promise<{ count: number; filename: string }> {
+  const XLSX = await import("xlsx");
   const p_area_id = options.areaId === "all" ? null : options.areaId;
   const PAGE = 1000;
   let from = 0;
