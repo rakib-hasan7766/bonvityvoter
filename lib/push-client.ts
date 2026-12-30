@@ -159,6 +159,8 @@ export async function triggerWebPush(payload: {
     | "request"
     | "volunteer_application"
     | "volunteer_task"
+    | "inbox_message"
+    | "inbox_reply"
     | "test";
   targetUserId?: string;
   title: string;
