@@ -874,12 +874,12 @@ export default function Home() {
       <section id="story" className="max-w-6xl mx-auto px-4 sm:px-6 py-10">
         <div className="glass-card rounded-3xl p-5 sm:p-7 reveal grid lg:grid-cols-3 gap-5 items-center">
           <div className="flex items-center gap-4 lg:block">
-            <div className="w-24 h-24 sm:w-28 sm:h-28 lg:w-full lg:h-48 rounded-2xl overflow-hidden border border-slate-200 shrink-0 lg:mb-3">
+            <div className="w-24 sm:w-28 lg:w-full lg:max-w-[220px] lg:mx-auto rounded-2xl overflow-hidden border border-slate-200 bg-white shrink-0 lg:mb-3">
               <SafeImage
                 src={c.about_image}
                 fallbackSrc={DEFAULT.about_image}
                 alt="মোঃ আব্দুর রউফ (বিমান)"
-                className="w-full h-full object-contain bg-slate-50"
+                className="w-full h-auto block"
               />
             </div>
             <div>
