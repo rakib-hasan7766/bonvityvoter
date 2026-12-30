@@ -264,6 +264,8 @@ export default function DashboardPage() {
   const [savingSettings, setSavingSettings] = useState(false);
   const [wipeConfirmText, setWipeConfirmText] = useState("");
   const [wipingData, setWipingData] = useState(false);
+  const [clearMarksConfirmText, setClearMarksConfirmText] = useState("");
+  const [clearingCardMarks, setClearingCardMarks] = useState(false);
   const [deleteBatches, setDeleteBatches] = useState<DeleteBatchRow[]>([]);
   const [busyBatchId, setBusyBatchId] = useState<string | null>(null);
   const [purgingExpired, setPurgingExpired] = useState(false);
@@ -1178,6 +1180,50 @@ export default function DashboardPage() {
       showAlert("All Data Delete ব্যর্থ: " + (err?.message || ""), "error");
     } finally {
       setWipingData(false);
+    }
+  }
+
+  async function handleClearCardMarks() {
+    if (!canManageSettings(role) || clearMarksConfirmText.trim() !== "CLEAR TAGS")
+      return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      showAlert("ইন্টারনেট সংযোগ ছাড়া সব কার্ডের ট্যাগ/স্লিপ ক্লিয়ার করা যাবে না।", "warning");
+      return;
+    }
+    setClearingCardMarks(true);
+    try {
+      const { error } = await supabase
+        .from("voters")
+        .update({
+          slip_given: false,
+          slip_given_at: null,
+          slip_given_by: null,
+          is_starred: false,
+          campaign_tag: null,
+          follow_up_note: null,
+          voter_status: "active",
+        })
+        .eq("is_deleted", false);
+      if (error) throw new Error(error.message);
+
+      setAllVoters((prev) =>
+        prev.map((v) => ({
+          ...v,
+          slip_given: false,
+          slip_given_at: null,
+          slip_given_by: null,
+          is_starred: false,
+          campaign_tag: null,
+          follow_up_note: null,
+          voter_status: "active",
+        }))
+      );
+      setClearMarksConfirmText("");
+      showToast("সব ভোটার কার্ডের স্লিপ, ট্যাগ, স্টার ও নোট ক্লিয়ার হয়েছে ✓");
+    } catch (err: any) {
+      showAlert("ট্যাগ ও স্লিপ ক্লিয়ার ব্যর্থ: " + (err?.message || ""), "error");
+    } finally {
+      setClearingCardMarks(false);
     }
   }
 
@@ -3212,6 +3258,11 @@ export default function DashboardPage() {
                   setWipeConfirmText={setWipeConfirmText}
                   wipingData={wipingData}
                   onWipeAllData={handleWipeAllData}
+                  canClearCardMarks={canManageSettings(role)}
+                  clearMarksConfirmText={clearMarksConfirmText}
+                  setClearMarksConfirmText={setClearMarksConfirmText}
+                  clearingCardMarks={clearingCardMarks}
+                  onClearCardMarks={handleClearCardMarks}
                   onOpenAiSettings={
                     canManageAiSettings(role) ? () => setTab("ai_settings") : undefined
                   }
