@@ -8,6 +8,7 @@ import {
   normalizeBdPhone,
   phoneToSyntheticEmail,
 } from "@/lib/auth-identifier";
+import { claimSingleDeviceSession } from "@/lib/session-guard";
 
 const REMEMBER_KEY = "kharna_remember_session";
 export const SAVED_CREDENTIALS_KEY = "bonvity_saved_login";
@@ -41,7 +42,19 @@ export default function AdminLoginModal({
   useEffect(() => {
     if (mode) {
       setTab(mode);
-      setMsg(lockClose ? MAINTENANCE_MSG : "");
+      let kicked = false;
+      try {
+        kicked =
+          new URLSearchParams(window.location.search).get("session_kicked") ===
+          "1";
+      } catch {}
+      setMsg(
+        lockClose
+          ? MAINTENANCE_MSG
+          : kicked
+          ? "অন্য একটি ডিভাইসে এই অ্যাকাউন্টে লগইন করা হয়েছে, তাই এই ডিভাইস থেকে লগআউট করা হয়েছে।"
+          : ""
+      );
       if (mode === "login") {
         try {
           const raw = window.localStorage.getItem(SAVED_CREDENTIALS_KEY);
@@ -153,6 +166,9 @@ export default function AdminLoginModal({
         }
 
         if (signUpData?.session) {
+          if (signUpData.user?.id) {
+            await claimSingleDeviceSession(signUpData.user.id);
+          }
           setMsg("রেজিস্ট্রেশন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
           onLoginSuccess({ isAdmin: false });
           setTimeout(() => {
@@ -225,6 +241,10 @@ export default function AdminLoginModal({
       const { data: sessCheck } = await supabase.auth.getSession();
       if (!sessCheck.session?.user) {
         await supabase.auth.refreshSession();
+      }
+
+      if (userId) {
+        await claimSingleDeviceSession(userId);
       }
 
       try {

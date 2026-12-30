@@ -136,6 +136,11 @@ import { DashboardSidebar, MobileBottomNav } from "./components/DashboardNav";
 import { ThermalPrinterButton } from "./components/ThermalPrinterButton";
 import { BellIcon } from "@/components/ui/Icons";
 import { triggerWebPush } from "@/lib/push-client";
+import {
+  checkSingleDeviceSession,
+  clearLocalSessionToken,
+  getLocalSessionToken,
+} from "@/lib/session-guard";
 
 export default function DashboardPage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -924,8 +929,17 @@ export default function DashboardPage() {
         return;
       }
       if (p?.is_suspended) {
+        clearLocalSessionToken();
         await supabase.auth.signOut();
         window.location.replace("/?login=1");
+        return;
+      }
+      const singleSessionCheck = await checkSingleDeviceSession(uid);
+      if (!active) return;
+      if (!singleSessionCheck.valid) {
+        clearLocalSessionToken();
+        await supabase.auth.signOut();
+        window.location.replace("/?login=1&session_kicked=1");
         return;
       }
       if (!isAdminRole(p?.role) && settingsRes?.maintenanceMode) {
@@ -2597,15 +2611,45 @@ export default function DashboardPage() {
         }
       });
 
-    const timer = window.setInterval(() => {
+    const sessionCh = supabase
+      .channel(`single-session-${profile.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "users",
+          filter: `id=eq.${profile.id}`,
+        },
+        async (payload) => {
+          const nextToken = (payload.new as { active_session_token?: string | null })
+            ?.active_session_token;
+          const localToken = getLocalSessionToken();
+          if (nextToken && localToken && nextToken !== localToken) {
+            clearLocalSessionToken();
+            await supabase.auth.signOut();
+            window.location.replace("/?login=1&session_kicked=1");
+          }
+        }
+      )
+      .subscribe();
+
+    const timer = window.setInterval(async () => {
       if (typeof navigator !== "undefined" && navigator.onLine) {
         void loadInboxMessages();
+        const res = await checkSingleDeviceSession(profile.id);
+        if (!res.valid) {
+          clearLocalSessionToken();
+          await supabase.auth.signOut();
+          window.location.replace("/?login=1&session_kicked=1");
+        }
       }
     }, 10000);
     return () => {
       window.clearInterval(timer);
       supabase.removeChannel(ch);
       supabase.removeChannel(presenceCh);
+      supabase.removeChannel(sessionCh);
     };
   }, [profile?.id, profile?.role, loadInboxMessages]);
 
@@ -3584,6 +3628,7 @@ export default function DashboardPage() {
             onShowToast={showToast}
             onShowAlert={showAlert}
             onLogout={async () => {
+              clearLocalSessionToken();
               await supabase.auth.signOut();
               window.location.href = "/";
             }}
