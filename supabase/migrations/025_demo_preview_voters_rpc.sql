@@ -7,7 +7,6 @@ RETURNS TABLE (
   area_id uuid,
   serial_no text,
   name text,
-  voter_no text,
   father_husband_name text,
   mother_name text,
   occupation text,
@@ -32,7 +31,6 @@ AS $$
     v.area_id,
     '***'::text AS serial_no,
     v.name,
-    v.voter_no,
     v.father_husband_name,
     v.mother_name,
     v.occupation,
@@ -48,7 +46,7 @@ AS $$
     COALESCE(v.voter_status, 'active') AS voter_status,
     ''::text AS follow_up_note
   FROM public.voters v
-  WHERE v.is_deleted = false
+  WHERE COALESCE(v.is_deleted, false) = false
     AND v.deleted_at IS NULL
   ORDER BY v.id ASC
   LIMIT 5000;
