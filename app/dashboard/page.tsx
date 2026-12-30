@@ -981,6 +981,9 @@ export default function DashboardPage() {
         }));
 
         setAreas(mappedAreas);
+        setActiveAreaId((prev) =>
+          prev === "all" || mappedAreas.some((a) => a.id === prev) ? prev : "all"
+        );
         setAllVoters(mappedVoters);
         setAllUsers(DEMO_USERS as unknown as UserProfile[]);
         setOpinions(DEMO_OPINIONS as unknown as OpinionRow[]);

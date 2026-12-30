@@ -9,13 +9,27 @@ import {
 export const dynamic = "force-dynamic";
 
 const VOTER_SELECT =
-  "id,area_id,name,voter_no,father_husband_name,mother_name,occupation,address_full,ward_name,gender,age,family_id,is_starred,slip_given,campaign_tag,voter_status";
+  "id,area_id,name,gender,father_husband_name,mother_name,occupation,age,address_full,ward_name,family_id,slip_given,is_starred,campaign_tag,voter_status,is_deleted";
 
 function maskVoterRow(v: Record<string, unknown>) {
   return {
-    ...v,
+    id: v.id,
+    area_id: v.area_id,
     serial_no: "***",
+    name: v.name || "",
+    gender: v.gender === "female" ? "female" : "male",
+    father_husband_name: v.father_husband_name || "",
+    mother_name: v.mother_name || "",
+    occupation: v.occupation || "",
     birth_date: "**/**/****",
+    age: v.age ?? null,
+    address_full: v.address_full || "",
+    ward_name: v.ward_name || "",
+    family_id: v.family_id || "",
+    slip_given: Boolean(v.slip_given),
+    is_starred: Boolean(v.is_starred),
+    campaign_tag: v.campaign_tag || null,
+    voter_status: v.voter_status || "active",
     follow_up_note: "",
   };
 }
@@ -47,24 +61,29 @@ export async function GET() {
       let page = 0;
       const pageSize = 1000;
       let voterQueryOk = true;
+      let useStarFallback = false;
 
-      while (page < 10) {
+      while (page < 15) {
         const from = page * pageSize;
         const to = from + pageSize - 1;
-        const { data, error } = await admin
+        const res = await admin
           .from("voters")
-          .select(VOTER_SELECT)
-          .eq("is_deleted", false)
-          .is("deleted_at", null)
+          .select(useStarFallback ? "*" : VOTER_SELECT)
+          .or("is_deleted.eq.false,is_deleted.is.null")
           .order("id", { ascending: true })
           .range(from, to);
 
-        if (error) {
+        if (res.error) {
+          if (!useStarFallback) {
+            useStarFallback = true;
+            continue;
+          }
           voterQueryOk = false;
           break;
         }
-        if (!data || data.length === 0) break;
-        allVoters.push(...data);
+        const data = (res.data || []) as unknown as Record<string, unknown>[];
+        if (data.length === 0) break;
+        allVoters.push(...data.filter((r) => r.is_deleted !== true));
         if (data.length < pageSize) break;
         page += 1;
       }
@@ -95,18 +114,21 @@ export async function GET() {
         anonClient.rpc("get_demo_preview_voters"),
       ]);
 
-      if (!areasErr && Array.isArray(areasData) && areasData.length > 0) {
-        const votersList =
-          !rpcRes.error && Array.isArray(rpcRes.data)
-            ? rpcRes.data.map(maskVoterRow)
-            : [];
-        if (votersList.length > 0) {
-          return NextResponse.json({
-            areas: areasData,
-            voters: votersList,
-            source: "live_rpc_masked",
-          });
-        }
+      const realAreas =
+        !areasErr && Array.isArray(areasData) && areasData.length > 0
+          ? areasData
+          : null;
+      const realVoters =
+        !rpcRes.error && Array.isArray(rpcRes.data)
+          ? rpcRes.data.map(maskVoterRow)
+          : null;
+
+      if (realAreas || realVoters) {
+        return NextResponse.json({
+          areas: realAreas || DEMO_AREAS,
+          voters: realVoters || [],
+          source: realVoters ? "live_rpc_masked" : "live_areas_only",
+        });
       }
     }
 
