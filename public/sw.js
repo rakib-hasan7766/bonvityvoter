@@ -6,6 +6,7 @@ const APP_SHELL = [
   "/manifest.webmanifest",
   "/icon.svg",
   "/icon-maskable.svg",
+  "/candidate-fallback.svg",
 ];
 
 self.addEventListener("install", (event) => {

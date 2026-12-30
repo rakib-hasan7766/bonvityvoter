@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { SafeImage } from "@/components/ui/SafeImage";
+
+const DEFAULT_POSTER_IMAGE =
+  "https://images.unsplash.com/photo-1560250097-0b93528c311a?w=800&q=80";
 
 interface ShowcaseSlide {
   id: string;
@@ -140,8 +144,9 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
               </div>
 
               <div className="relative aspect-video bg-slate-100 overflow-hidden group">
-                <img
+                <SafeImage
                   src={posterImage}
+                  fallbackSrc={DEFAULT_POSTER_IMAGE}
                   alt="ক্যাম্পেইন প্রিভিউ"
                   loading="lazy"
                   decoding="async"
@@ -199,8 +204,9 @@ export function VideoShowcase({ posterImage }: { posterImage: string }) {
             </div>
             <div className="p-5 sm:p-6 space-y-4 bg-slate-50">
               <div className="aspect-video rounded-2xl overflow-hidden border border-slate-200 bg-white relative">
-                <img
+                <SafeImage
                   src={posterImage}
+                  fallbackSrc={DEFAULT_POSTER_IMAGE}
                   alt={active.title}
                   className="w-full h-full object-cover"
                 />
