@@ -24,6 +24,7 @@ export interface SearchTabProps {
   isVolunteer: boolean;
   isManager: boolean;
   isAdmin: boolean;
+  isDemoMode?: boolean;
   dailySearchLimit: number;
   dailyCardLimit: number;
   todayCount: number;
@@ -70,6 +71,7 @@ export function SearchTab({
   isVolunteer,
   isManager,
   isAdmin,
+  isDemoMode = false,
   dailySearchLimit,
   dailyCardLimit,
   todayCount,
@@ -415,7 +417,7 @@ export function SearchTab({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    {!isUser && !isVolunteer && (
+                    {!isUser && !isVolunteer && !isDemoMode && (
                       <span className="text-xs font-bold text-blue-800 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
                         #{toBn(v.serial_no)}
                       </span>
@@ -543,7 +545,7 @@ export function SearchTab({
                   </p>
                   <p className="truncate">
                     <span className="text-slate-400 block text-[11px]">জন্ম তারিখ</span>
-                    {formatDob(v.birth_date, canViewVoterDob(v.id))}
+                    {isDemoMode ? "লুকানো (ডেমো)" : formatDob(v.birth_date, canViewVoterDob(v.id))}
                   </p>
                   <p className="col-span-2 text-slate-600 pt-1.5 border-t border-blue-100/70">
                     <span className="text-slate-400">ঠিকানা:</span>{" "}

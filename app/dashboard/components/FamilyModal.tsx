@@ -18,6 +18,7 @@ export function FamilyModal({
   familyGen3,
   isUser,
   isVolunteer = false,
+  isDemoMode = false,
   canViewVoterDob,
   printLayout,
   onClose,
@@ -34,6 +35,7 @@ export function FamilyModal({
   familyGen3: FamilyRelation<Voter>[];
   isUser: boolean;
   isVolunteer?: boolean;
+  isDemoMode?: boolean;
   canViewVoterDob: (voterId: string) => boolean;
   printLayout: PrintLayoutConfig;
   onClose: () => void;
@@ -111,7 +113,7 @@ export function FamilyModal({
                 aria-label={`${v.name} নির্বাচন`}
               />
             )}
-            {!isUser && !isVolunteer && (
+            {!isUser && !isVolunteer && !isDemoMode && (
               <span className="text-[10px] font-bold bg-blue-700 text-white px-2 py-0.5 rounded-full">
                 #{toBn(v.serial_no)}
               </span>
@@ -187,7 +189,7 @@ export function FamilyModal({
             <strong className="text-slate-400">পেশা:</strong>{" "}
             {v.occupation || "-"} •{" "}
             <strong className="text-slate-400">জন্ম:</strong>{" "}
-            {formatDob(v.birth_date, canViewVoterDob(v.id))}
+            {isDemoMode ? "লুকানো (ডেমো)" : formatDob(v.birth_date, canViewVoterDob(v.id))}
           </p>
           <p>
             <strong className="text-slate-400">ঠিকানা:</strong>{" "}

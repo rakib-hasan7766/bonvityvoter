@@ -42,6 +42,7 @@ export function VoterCardModal({
   areaName,
   isUser,
   isManager,
+  isDemoMode = false,
   canViewDob,
   isDobPending,
   printLayout,
@@ -59,6 +60,7 @@ export function VoterCardModal({
   areaName: string;
   isUser: boolean;
   isManager: boolean;
+  isDemoMode?: boolean;
   canViewDob: boolean;
   isDobPending: boolean;
   printLayout: PrintLayoutConfig;
@@ -117,7 +119,7 @@ export function VoterCardModal({
             <div>
               <p className="text-lg font-bold leading-snug">{voter.name}</p>
               <p className="text-xs text-blue-100 mt-1">
-                ক্রমিক {toBn(voter.serial_no)} •{" "}
+                {!isDemoMode ? <>ক্রমিক {toBn(voter.serial_no)} • </> : null}
                 {voter.gender === "male" ? "পুরুষ" : "মহিলা"}
               </p>
             </div>
@@ -209,7 +211,7 @@ export function VoterCardModal({
             />
             <InfoBox
               label="জন্ম তারিখ"
-              value={formatDob(voter.birth_date, canViewDob)}
+              value={isDemoMode ? "লুকানো (ডেমো)" : formatDob(voter.birth_date, canViewDob)}
               unclear={unclearFields.includes("birth_date")}
             />
             <InfoBox label="পাড়া" value={voter.ward_name} />
