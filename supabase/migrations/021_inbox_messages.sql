@@ -52,6 +52,13 @@ CREATE POLICY inbox_messages_update
     OR public.current_user_role() IN ('admin', 'super_admin')
   );
 
+DROP POLICY IF EXISTS inbox_messages_super_admin_delete ON public.inbox_messages;
+CREATE POLICY inbox_messages_super_admin_delete
+  ON public.inbox_messages
+  FOR DELETE
+  TO authenticated
+  USING (public.current_user_role() = 'super_admin');
+
 DO $$
 BEGIN
   ALTER PUBLICATION supabase_realtime ADD TABLE public.inbox_messages;

@@ -10,7 +10,6 @@ import {
   VolunteerTaskRow,
   VolunteerTaskType,
 } from "@/lib/dashboard-types";
-import { ROLE_LABELS, normalizeRole } from "@/lib/roles";
 import { toBn } from "@/lib/voter-utils";
 import { formatDateTimeBn } from "../utils";
 import { TASK_TYPE_LABELS } from "./VolunteerHubTab";
@@ -26,9 +25,6 @@ const TASK_TYPE_OPTIONS = [
 
 export function VolunteersTab({
   applications,
-  isAdmin,
-  currentUserId,
-  staffUsers,
   volunteers,
   tasks,
   checkins,
@@ -36,14 +32,10 @@ export function VolunteersTab({
   areaMap,
   userMap,
   onReview,
-  onTransfer,
   onAssignTask,
   onDeleteTask,
 }: {
   applications: VolunteerApplicationRow[];
-  isAdmin: boolean;
-  currentUserId: string;
-  staffUsers: UserProfile[];
   volunteers: UserProfile[];
   tasks: VolunteerTaskRow[];
   checkins: VolunteerCheckinRow[];
@@ -51,7 +43,6 @@ export function VolunteersTab({
   areaMap: Record<string, string>;
   userMap: Record<string, UserProfile>;
   onReview: (id: string, approve: boolean) => void;
-  onTransfer: (id: string, assignedTo: string | null) => Promise<void>;
   onAssignTask: (payload: {
     volunteer_id: string;
     area_id?: string | null;
@@ -73,11 +64,6 @@ export function VolunteersTab({
   const [targetCount, setTargetCount] = useState("25");
   const [dueDate, setDueDate] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [transferringId, setTransferringId] = useState<string | null>(null);
-
-  const visibleApplications = isAdmin
-    ? applications
-    : applications.filter((a) => a.assigned_to === currentUserId);
 
   const selectedVolunteerId =
     volId && volunteers.some((v) => v.id === volId)
@@ -89,141 +75,96 @@ export function VolunteersTab({
       <section className="space-y-3">
         <div>
           <h1 className="text-base font-bold text-slate-900">
-            {isAdmin
-              ? `স্বেচ্ছাসেবক আবেদন (${toBn(visibleApplications.length)})`
-              : `আমার দায়িত্বের স্বেচ্ছাসেবক আবেদন (${toBn(visibleApplications.length)})`}
+            স্বেচ্ছাসেবক আবেদন ({toBn(applications.length)})
           </h1>
           <p className="text-[11px] text-slate-500">
-            {isAdmin
-              ? "অনুমোদন করলে আবেদনকারী স্বেচ্ছাসেবক রোল পাবেন। চাইলে ম্যানেজারের কাছে ট্রান্সফার করতে পারবেন।"
-              : "অ্যাডমিন বা সুপার অ্যাডমিন যেসব আবেদন আপনার কাছে ট্রান্সফার করেছেন সেগুলো এখানে দেখাবে।"}
+            অনুমোদন করলে আবেদনকারী স্বেচ্ছাসেবক রোল ও স্বেচ্ছাসেবক ড্যাশবোর্ড অ্যাক্সেস পাবেন।
           </p>
         </div>
 
-        {visibleApplications.length === 0 ? (
+        {applications.length === 0 ? (
           <div className="bg-white border border-blue-100 rounded-xl p-6 text-center text-xs text-slate-500">
-            {isAdmin
-              ? "বর্তমানে কোনো স্বেচ্ছাসেবক আবেদন নেই।"
-              : "আপনার কাছে কোনো স্বেচ্ছাসেবক আবেদন ট্রান্সফার করা হয়নি।"}
+            বর্তমানে কোনো স্বেচ্ছাসেবক আবেদন নেই।
           </div>
         ) : (
           <div className="grid sm:grid-cols-2 gap-3">
-            {visibleApplications.map((app) => {
-              const assignee = app.assigned_to
-                ? userMap[app.assigned_to]
-                : undefined;
-              return (
-                <div
-                  key={app.id}
-                  className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-sm space-y-2"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">{app.name}</p>
-                      <p className="text-xs text-blue-700 font-semibold flex items-center gap-1.5 mt-0.5">
-                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z" />
-                        </svg>
-                        <span>{app.phone}</span>
-                      </p>
-                      {app.generated_email && (
-                        <p className="text-[11px] text-slate-600 mt-0.5 flex items-center gap-1.5">
-                          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <rect x="2" y="4" width="20" height="16" rx="2" />
-                            <path d="m22 7-10 6L2 7" />
-                          </svg>
-                          <span>{app.generated_email}</span>
-                        </p>
-                      )}
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        এলাকা: {(app.area_id && areaMap[app.area_id]) || "নির্ধারিত নয়"}
-                        {app.ward_name ? ` • পাড়া: ${app.ward_name}` : ""}
-                      </p>
-                    </div>
-                    <span
-                      className={`text-[10px] px-2 py-0.5 rounded font-bold ${
-                        app.status === "approved"
-                          ? "bg-blue-100 text-blue-800"
-                          : app.status === "rejected"
-                          ? "bg-rose-100 text-rose-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
-                    >
-                      {app.status === "approved"
-                        ? "অনুমোদিত"
-                        : app.status === "rejected"
-                        ? "প্রত্যাখ্যাত"
-                        : "অপেক্ষমাণ"}
-                    </span>
-                  </div>
-                  {app.message && (
-                    <p className="text-xs text-slate-700 bg-slate-50 border rounded-lg p-2">
-                      {app.message}
+            {applications.map((app) => (
+              <div
+                key={app.id}
+                className="bg-white border border-blue-100 rounded-xl p-3.5 shadow-sm space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">{app.name}</p>
+                    <p className="text-xs text-blue-700 font-semibold flex items-center gap-1.5 mt-0.5">
+                      <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.58 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                      <span>{app.phone}</span>
                     </p>
-                  )}
-                  <p className="text-[10px] text-slate-400">
-                    {formatDateTimeBn(app.created_at)}
-                    {app.user_id ? " • অটো-অ্যাকাউন্ট যুক্ত" : " • লগইন ছাড়া আবেদন"}
-                    {assignee
-                      ? ` • ট্রান্সফার: ${assignee.name || assignee.email}`
-                      : ""}
-                  </p>
-
-                  {isAdmin && (
-                    <div className="pt-1">
-                      <CustomSelect
-                        title="ম্যানেজারকে ট্রান্সফার করুন"
-                        value={app.assigned_to || ""}
-                        onChange={async (val) => {
-                          setTransferringId(app.id);
-                          await onTransfer(app.id, val || null);
-                          setTransferringId(null);
-                        }}
-                        options={[
-                          { value: "", label: "ট্রান্সফার করা হয়নি" },
-                          ...staffUsers.map((u) => ({
-                            value: u.id,
-                            label: `${u.name || u.email || "স্টাফ"} (${
-                              ROLE_LABELS[normalizeRole(u.role)]
-                            })`,
-                          })),
-                        ]}
-                      />
-                      {transferringId === app.id && (
-                        <p className="text-[10px] text-blue-600 mt-1">
-                          ট্রান্সফার হচ্ছে...
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {app.status === "pending" && (
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={() => onReview(app.id, true)}
-                        className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
-                      >
-                        অনুমোদন
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onReview(app.id, false)}
-                        className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border py-2 rounded-lg text-xs font-bold cursor-pointer"
-                      >
-                        প্রত্যাখ্যান
-                      </button>
-                    </div>
-                  )}
+                    {app.generated_email && (
+                      <p className="text-[11px] text-slate-600 mt-0.5 flex items-center gap-1.5">
+                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <rect x="2" y="4" width="20" height="16" rx="2" />
+                          <path d="m22 7-10 6L2 7" />
+                        </svg>
+                        <span>{app.generated_email}</span>
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      এলাকা: {(app.area_id && areaMap[app.area_id]) || "নির্ধারিত নয়"}
+                      {app.ward_name ? ` • পাড়া: ${app.ward_name}` : ""}
+                    </p>
+                  </div>
+                  <span
+                    className={`text-[10px] px-2 py-0.5 rounded font-bold ${
+                      app.status === "approved"
+                        ? "bg-blue-100 text-blue-800"
+                        : app.status === "rejected"
+                        ? "bg-rose-100 text-rose-800"
+                        : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {app.status === "approved"
+                      ? "অনুমোদিত"
+                      : app.status === "rejected"
+                      ? "প্রত্যাখ্যাত"
+                      : "অপেক্ষমাণ"}
+                  </span>
                 </div>
-              );
-            })}
+                {app.message && (
+                  <p className="text-xs text-slate-700 bg-slate-50 border rounded-lg p-2">
+                    {app.message}
+                  </p>
+                )}
+                <p className="text-[10px] text-slate-400">
+                  {formatDateTimeBn(app.created_at)}
+                  {app.user_id ? " • অটো-অ্যাকাউন্ট যুক্ত" : " • লগইন ছাড়া আবেদন"}
+                </p>
+                {app.status === "pending" && (
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onReview(app.id, true)}
+                      className="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      অনুমোদন
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onReview(app.id, false)}
+                      className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border py-2 rounded-lg text-xs font-bold cursor-pointer"
+                    >
+                      প্রত্যাখ্যান
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         )}
       </section>
 
-      {isAdmin && (
-      <>
       <section className="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-xs space-y-4">
         <div>
           <h2 className="text-sm font-extrabold text-slate-900">
@@ -446,8 +387,6 @@ export function VolunteersTab({
             })}
           </div>
         </section>
-      )}
-      </>
       )}
     </div>
   );
