@@ -41,6 +41,7 @@ import {
   canManageSettings,
   canManageUsers,
   canManageVolunteers,
+  canViewVolunteers,
   canUploadVoters,
   canViewActivityLog,
   canViewMyInfo,
@@ -673,7 +674,11 @@ export default function DashboardPage() {
             .from("volunteer_applications")
             .select("*")
             .order("created_at", { ascending: false })
-        : Promise.resolve({ data: [] }),
+        : supabase
+            .from("volunteer_applications")
+            .select("*")
+            .eq("assigned_to", profileRef.current?.id || "")
+            .order("created_at", { ascending: false }),
       supabase
         .from("volunteer_tasks")
         .select("*")
@@ -2464,17 +2469,52 @@ export default function DashboardPage() {
   }
 
   async function reviewVolunteerApplication(id: string, approve: boolean) {
-    if (!isAdmin) return;
-    const { error } = await supabase.rpc("review_volunteer_application", {
-      p_application_id: id,
-      p_approve: approve,
-    });
-    if (error) {
-      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
-      return;
+    const targetApp = volunteerApps.find((a) => a.id === id);
+    const isAssignedManager =
+      role === "manager" && targetApp?.assigned_to === profile?.id;
+    if (!isAdmin && !isAssignedManager) return;
+
+    if (isAdmin) {
+      const { error } = await supabase.rpc("review_volunteer_application", {
+        p_application_id: id,
+        p_approve: approve,
+      });
+      if (error) {
+        showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+        return;
+      }
+    } else {
+      const { error } = await supabase
+        .from("volunteer_applications")
+        .update({ status: approve ? "approved" : "rejected" })
+        .eq("id", id)
+        .eq("assigned_to", profile?.id || "");
+      if (error) {
+        showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+        return;
+      }
     }
     await loadAdminData();
     showToast(approve ? "স্বেচ্ছাসেবক অনুমোদিত ✓" : "প্রত্যাখ্যাত");
+  }
+
+  async function transferVolunteerApplication(
+    id: string,
+    assignedTo: string | null
+  ) {
+    if (!isAdmin) return;
+    const { error } = await supabase
+      .from("volunteer_applications")
+      .update({ assigned_to: assignedTo })
+      .eq("id", id);
+    if (error) {
+      showAlert("ট্রান্সফার ব্যর্থ: " + error.message, "error");
+      return;
+    }
+    setVolunteerApps((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, assigned_to: assignedTo } : a))
+    );
+    showToast(assignedTo ? "ম্যানেজারকে ট্রান্সফার হয়েছে ✓" : "ট্রান্সফার বাতিল হয়েছে");
   }
 
   async function assignVolunteerTask(payload: {
@@ -2795,8 +2835,12 @@ export default function DashboardPage() {
     {
       k: "volunteers",
       label: "স্বেচ্ছাসেবক",
-      badge: volunteerApps.filter((a) => a.status === "pending").length,
-      show: canManageVolunteers(role),
+      badge: isAdmin
+        ? volunteerApps.filter((a) => a.status === "pending").length
+        : volunteerApps.filter(
+            (a) => a.status === "pending" && a.assigned_to === profile.id
+          ).length,
+      show: canViewVolunteers(role),
     },
     {
       k: "notice",
@@ -3140,9 +3184,12 @@ export default function DashboardPage() {
           />
         )}
 
-        {tab === "volunteers" && canManageVolunteers(role) && (
+        {tab === "volunteers" && canViewVolunteers(role) && (
           <VolunteersTab
             applications={volunteerApps}
+            isAdmin={isAdmin}
+            currentUserId={profile.id}
+            staffUsers={staffUsers}
             volunteers={allUsers.filter(
               (u) => isVolunteerRole(u.role) || u.role === "manager"
             )}
@@ -3152,6 +3199,7 @@ export default function DashboardPage() {
             areaMap={areaMap}
             userMap={userMap}
             onReview={reviewVolunteerApplication}
+            onTransfer={transferVolunteerApplication}
             onAssignTask={assignVolunteerTask}
             onDeleteTask={deleteVolunteerTask}
           />
