@@ -41,6 +41,12 @@ function TabIcon({ tab, className = "w-4 h-4" }: { tab: DashboardTabKey; classNa
           <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" strokeLinejoin="round" />
         </svg>
       );
+    case "inbox":
+      return (
+        <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+        </svg>
+      );
     case "stats":
       return (
         <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2">
@@ -146,7 +152,7 @@ export function DashboardSidebar({
   onSelectTab: (tab: DashboardTabKey) => void;
   activeAreaName: string;
 }) {
-  const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "my_info", "my_opinions", "stats", "profile"];
+  const coreKeys: DashboardTabKey[] = ["volunteer_hub", "search", "inbox", "my_info", "my_opinions", "stats", "profile"];
   const serviceKeys: DashboardTabKey[] = ["opinions", "requests", "volunteers", "notice", "public_info"];
   const systemKeys: DashboardTabKey[] = ["ai_settings", "upload", "print", "users", "recycle", "activity_log"];
 

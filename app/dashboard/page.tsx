@@ -44,6 +44,7 @@ import {
   canViewVolunteers,
   canUploadVoters,
   canViewActivityLog,
+  canViewInbox,
   canViewMyInfo,
   canViewMyOpinions,
   canViewOpinions,
@@ -81,6 +82,7 @@ import {
   AreaRow,
   DeleteBatchRow,
   DeleteRequestRow,
+  InboxMessageRow,
   ManagerAreaRow,
   ModalState,
   OpinionRow,
@@ -115,6 +117,7 @@ import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
 const PrintLayoutSection = dynamic(() => import("@/components/PrintLayoutSection"), { ssr: false });
 const StatsTab = dynamic(() => import("./tabs/StatsTab").then((m) => m.StatsTab), { ssr: false });
 const OpinionsTab = dynamic(() => import("./tabs/OpinionsTab").then((m) => m.OpinionsTab), { ssr: false });
+const InboxTab = dynamic(() => import("./tabs/InboxTab").then((m) => m.InboxTab), { ssr: false });
 const ActivityLogTab = dynamic(() => import("./tabs/ActivityLogTab").then((m) => m.ActivityLogTab), { ssr: false });
 const RequestsTab = dynamic(() => import("./tabs/RequestsTab").then((m) => m.RequestsTab), { ssr: false });
 const NoticeTab = dynamic(() => import("./tabs/NoticeTab").then((m) => m.NoticeTab), { ssr: false });
@@ -237,6 +240,7 @@ export default function DashboardPage() {
   const [requests, setRequests] = useState<DeleteRequestRow[]>([]);
   const [opinions, setOpinions] = useState<OpinionRow[]>([]);
   const [myOpinions, setMyOpinions] = useState<OpinionRow[]>([]);
+  const [inboxMessages, setInboxMessages] = useState<InboxMessageRow[]>([]);
   const [myAreaIds, setMyAreaIds] = useState<string[]>([]);
   const [newAreaName, setNewAreaName] = useState("");
   const [addingArea, setAddingArea] = useState(false);
@@ -604,6 +608,28 @@ export default function DashboardPage() {
     setUploads((data as UploadRow[]) || []);
   }, []);
 
+  const loadInboxMessages = useCallback(async () => {
+    const uid = profileRef.current?.id;
+    const roleNow = profileRef.current?.role;
+    if (!uid) return;
+    const q = isAdminRole(roleNow)
+      ? supabase
+          .from("inbox_messages")
+          .select("*")
+          .order("created_at", { ascending: true })
+          .limit(500)
+      : supabase
+          .from("inbox_messages")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: true })
+          .limit(200);
+    const { data, error } = await q;
+    if (!error && data) {
+      setInboxMessages(data as InboxMessageRow[]);
+    }
+  }, []);
+
   const loadAdminData = useCallback(async () => {
     const today = getTodayStr();
     const isAdminNow = isAdminRole(profileRef.current?.role);
@@ -648,12 +674,7 @@ export default function DashboardPage() {
             .select("*")
             .is("deleted_at", null)
             .order("created_at", { ascending: false })
-        : supabase
-            .from("opinions")
-            .select("*")
-            .is("deleted_at", null)
-            .eq("assigned_to", profileRef.current?.id || "")
-            .order("created_at", { ascending: false }),
+        : Promise.resolve({ data: [] }),
       // RLS limits this to the signed-in user's own rows.
       supabase.from("opinion_reads").select("opinion_id"),
       isAdminNow
@@ -942,6 +963,7 @@ export default function DashboardPage() {
         loadUploads(),
         loadUserDobRequests(uid),
         loadSiteSettings(),
+        loadInboxMessages(),
         ...(isAdminRole(p?.role) || isManagerRole(p?.role) ? [loadAdminData()] : []),
       ]);
       setLoading(false);
@@ -2517,6 +2539,91 @@ export default function DashboardPage() {
     showToast(assignedTo ? "ম্যানেজারকে ট্রান্সফার হয়েছে ✓" : "ট্রান্সফার বাতিল হয়েছে");
   }
 
+  useEffect(() => {
+    if (!profile?.id) return;
+    const ch = supabase
+      .channel(`inbox-live-${profile.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "inbox_messages" },
+        () => {
+          void loadInboxMessages();
+        }
+      )
+      .subscribe();
+    const timer = window.setInterval(() => {
+      if (typeof navigator !== "undefined" && navigator.onLine) {
+        void loadInboxMessages();
+      }
+    }, 10000);
+    return () => {
+      window.clearInterval(timer);
+      supabase.removeChannel(ch);
+    };
+  }, [profile?.id, loadInboxMessages]);
+
+  async function sendInboxMessage(targetUserId: string, text: string) {
+    if (!profile?.id) return false;
+    const roleNow = normalizeRole(profile.role);
+    const isAdminSender = isAdminRole(roleNow);
+    const { data, error } = await supabase
+      .from("inbox_messages")
+      .insert({
+        user_id: targetUserId,
+        sender_id: profile.id,
+        sender_role: roleNow,
+        message: text,
+        is_read_by_admin: isAdminSender,
+        is_read_by_user: !isAdminSender,
+      })
+      .select("*")
+      .single();
+    if (error) {
+      showAlert("মেসেজ পাঠানো যায়নি: " + error.message, "error");
+      return false;
+    }
+    if (data) {
+      setInboxMessages((prev) =>
+        prev.some((m) => m.id === (data as InboxMessageRow).id)
+          ? prev
+          : [...prev, data as InboxMessageRow]
+      );
+    }
+    return true;
+  }
+
+  async function markInboxThreadRead(targetUserId: string) {
+    if (!profile?.id) return;
+    const isAdminNow = isAdminRole(profile.role);
+    if (isAdminNow) {
+      setInboxMessages((prev) =>
+        prev.map((m) =>
+          m.user_id === targetUserId && !m.is_read_by_admin
+            ? { ...m, is_read_by_admin: true }
+            : m
+        )
+      );
+      await supabase
+        .from("inbox_messages")
+        .update({ is_read_by_admin: true })
+        .eq("user_id", targetUserId)
+        .eq("is_read_by_admin", false);
+    } else {
+      setInboxMessages((prev) =>
+        prev.map((m) =>
+          m.user_id === targetUserId && !m.is_read_by_user
+            ? { ...m, is_read_by_user: true }
+            : m
+        )
+      );
+      await supabase
+        .from("inbox_messages")
+        .update({ is_read_by_user: true })
+        .eq("user_id", targetUserId)
+        .eq("is_read_by_user", false);
+    }
+  }
+
   async function assignVolunteerTask(payload: {
     volunteer_id: string;
     area_id?: string | null;
@@ -2807,6 +2914,19 @@ export default function DashboardPage() {
       show: canViewVolunteerHub(role),
     },
     { k: "search", label: "ভোটার সার্চ", badge: 0, show: true },
+    { k: "stats", label: "পরিসংখ্যান", badge: 0, show: canViewStats(role) },
+    {
+      k: "inbox",
+      label: "ইনবক্স",
+      badge: isAdmin
+        ? inboxMessages.filter(
+            (m) => !m.is_read_by_admin && !isAdminRole(m.sender_role)
+          ).length
+        : inboxMessages.filter(
+            (m) => !m.is_read_by_user && isAdminRole(m.sender_role)
+          ).length,
+      show: canViewInbox(role),
+    },
     {
       k: "my_info",
       label: "আমার তথ্য",
@@ -2819,7 +2939,16 @@ export default function DashboardPage() {
       badge: myOpinions.length,
       show: canViewMyOpinions(role),
     },
-    { k: "stats", label: "পরিসংখ্যান", badge: 0, show: canViewStats(role) },
+    {
+      k: "volunteers",
+      label: "স্বেচ্ছাসেবক",
+      badge: isAdmin
+        ? volunteerApps.filter((a) => a.status === "pending").length
+        : volunteerApps.filter(
+            (a) => a.status === "pending" && a.assigned_to === profile.id
+          ).length,
+      show: canViewVolunteers(role),
+    },
     {
       k: "opinions",
       label: "অভিযোগ",
@@ -2831,16 +2960,6 @@ export default function DashboardPage() {
       label: "রিকোয়েস্ট",
       badge: pendingReqCount,
       show: canManageRequests(role),
-    },
-    {
-      k: "volunteers",
-      label: "স্বেচ্ছাসেবক",
-      badge: isAdmin
-        ? volunteerApps.filter((a) => a.status === "pending").length
-        : volunteerApps.filter(
-            (a) => a.status === "pending" && a.assigned_to === profile.id
-          ).length,
-      show: canViewVolunteers(role),
     },
     {
       k: "notice",
@@ -3144,6 +3263,17 @@ export default function DashboardPage() {
 
         {tab === "my_opinions" && canViewMyOpinions(role) && (
           <MyOpinionsTab opinions={myOpinions} />
+        )}
+
+        {tab === "inbox" && canViewInbox(role) && (
+          <InboxTab
+            messages={inboxMessages}
+            isAdmin={isAdmin}
+            currentUser={profile}
+            allUsers={allUsers}
+            onSendMessage={sendInboxMessage}
+            onMarkThreadRead={markInboxThreadRead}
+          />
         )}
 
         {tab === "opinions" && canViewOpinions(role) && (

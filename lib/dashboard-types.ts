@@ -170,3 +170,14 @@ export interface VolunteerCheckinRow {
   note?: string | null;
   created_at: string;
 }
+
+export interface InboxMessageRow {
+  id: string;
+  user_id: string;
+  sender_id: string;
+  sender_role: string;
+  message: string;
+  is_read_by_admin: boolean;
+  is_read_by_user: boolean;
+  created_at: string;
+}
