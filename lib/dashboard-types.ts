@@ -179,5 +179,6 @@ export interface InboxMessageRow {
   message: string;
   is_read_by_admin: boolean;
   is_read_by_user: boolean;
+  edited_at?: string | null;
   created_at: string;
 }

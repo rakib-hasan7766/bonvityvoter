@@ -17,6 +17,8 @@ export function InboxTab({
   onSendMessage,
   onMarkThreadRead,
   onDeleteThread,
+  onEditMessage,
+  onUnsendMessage,
 }: {
   messages: InboxMessageRow[];
   isAdmin: boolean;
@@ -28,12 +30,18 @@ export function InboxTab({
   onSendMessage: (targetUserId: string, text: string) => Promise<boolean>;
   onMarkThreadRead: (targetUserId: string) => Promise<void>;
   onDeleteThread?: (targetUserId: string) => Promise<void>;
+  onEditMessage?: (messageId: string, newText: string) => Promise<boolean>;
+  onUnsendMessage?: (messageId: string) => Promise<boolean>;
 }) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [deletingThread, setDeletingThread] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState("");
+  const [busyMsgId, setBusyMsgId] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const onlineSet = useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
 
@@ -107,6 +115,18 @@ export function InboxTab({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeThread.length, activeUserId]);
 
+  useEffect(() => {
+    const hasRecentOwnMsg = activeThread.some(
+      (m) =>
+        m.sender_id === currentUser.id &&
+        Date.now() - new Date(m.created_at).getTime() <= 65_000
+    );
+    if (!hasRecentOwnMsg) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 2000);
+    return () => window.clearInterval(id);
+  }, [activeThread, currentUser.id]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = draft.trim();
@@ -117,6 +137,128 @@ export function InboxTab({
       setDraft("");
     }
     setSending(false);
+  };
+
+  const renderMessageBubble = (m: InboxMessageRow, isMineSide: boolean) => {
+    const canModify =
+      m.sender_id === currentUser.id &&
+      nowMs - new Date(m.created_at).getTime() <= 60_000;
+    const isEditing = editingId === m.id;
+    const isBusy = busyMsgId === m.id;
+
+    return (
+      <div
+        key={m.id}
+        className={`flex flex-col ${isMineSide ? "items-end" : "items-start"}`}
+      >
+        <div
+          className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 shadow-2xs ${
+            isMineSide
+              ? "bg-blue-600 text-white rounded-br-sm"
+              : "bg-white border border-blue-100 text-slate-800 rounded-bl-sm"
+          }`}
+        >
+          {((!isAdmin && !isMineSide) || (isAdmin && isMineSide)) && (
+            <p
+              className={`text-[10px] font-bold mb-0.5 ${
+                isMineSide ? "text-blue-100" : "text-blue-700"
+              }`}
+            >
+              {ROLE_LABELS[normalizeRole(m.sender_role)]}
+            </p>
+          )}
+
+          {isEditing ? (
+            <div className="space-y-1.5 min-w-[200px]">
+              <input
+                value={editDraft}
+                onChange={(e) => setEditDraft(e.target.value)}
+                onKeyDown={async (e) => {
+                  if (e.key === "Escape") {
+                    setEditingId(null);
+                  } else if (e.key === "Enter" && onEditMessage && editDraft.trim()) {
+                    setBusyMsgId(m.id);
+                    const ok = await onEditMessage(m.id, editDraft);
+                    setBusyMsgId(null);
+                    if (ok) setEditingId(null);
+                  }
+                }}
+                autoFocus
+                className="w-full rounded-lg px-2.5 py-1.5 text-xs text-slate-900 bg-white border border-blue-200 focus:outline-none select-text"
+              />
+              <div className="flex justify-end gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className="px-2 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[10px] font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy || !editDraft.trim()}
+                  onClick={async () => {
+                    if (!onEditMessage) return;
+                    setBusyMsgId(m.id);
+                    const ok = await onEditMessage(m.id, editDraft);
+                    setBusyMsgId(null);
+                    if (ok) setEditingId(null);
+                  }}
+                  className="px-2 py-0.5 rounded bg-white text-blue-700 text-[10px] font-extrabold cursor-pointer disabled:opacity-50"
+                >
+                  {isBusy ? "..." : "সেভ"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed select-text">
+              {m.message}
+            </p>
+          )}
+
+          <p
+            className={`text-[9px] mt-1 ${
+              isMineSide ? "text-blue-100 text-right" : "text-slate-400"
+            }`}
+          >
+            {formatDateTimeBn(m.created_at)}
+            {m.edited_at ? " • (সম্পাদিত)" : ""}
+          </p>
+        </div>
+
+        {canModify && !isEditing && (
+          <div className="flex items-center gap-2 mt-1 px-1">
+            {onEditMessage && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  setEditingId(m.id);
+                  setEditDraft(m.message);
+                }}
+                className="text-[10px] font-bold text-slate-500 hover:text-blue-700 cursor-pointer"
+              >
+                এডিট
+              </button>
+            )}
+            {onUnsendMessage && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={async () => {
+                  setBusyMsgId(m.id);
+                  await onUnsendMessage(m.id);
+                  setBusyMsgId(null);
+                }}
+                className="text-[10px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+              >
+                {isBusy ? "..." : "আনসেন্ড"}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   if (!isAdmin) {
@@ -155,39 +297,9 @@ export function InboxTab({
               </p>
             </div>
           ) : (
-            activeThread.map((m) => {
-              const mine = !isAdminRole(m.sender_role);
-              return (
-                <div
-                  key={m.id}
-                  className={`flex ${mine ? "justify-end" : "justify-start"}`}
-                >
-                  <div
-                    className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 shadow-2xs ${
-                      mine
-                        ? "bg-blue-600 text-white rounded-br-sm"
-                        : "bg-white border border-blue-100 text-slate-800 rounded-bl-sm"
-                    }`}
-                  >
-                    {!mine && (
-                      <p className="text-[10px] font-extrabold text-blue-700 mb-0.5">
-                        {ROLE_LABELS[normalizeRole(m.sender_role)]}
-                      </p>
-                    )}
-                    <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed select-text">
-                      {m.message}
-                    </p>
-                    <p
-                      className={`text-[9px] mt-1 ${
-                        mine ? "text-blue-100 text-right" : "text-slate-400"
-                      }`}
-                    >
-                      {formatDateTimeBn(m.created_at)}
-                    </p>
-                  </div>
-                </div>
-              );
-            })
+            activeThread.map((m) =>
+              renderMessageBubble(m, !isAdminRole(m.sender_role))
+            )
           )}
           <div ref={bottomRef} />
         </div>
@@ -367,39 +479,9 @@ export function InboxTab({
                   এখনো কোনো মেসেজ নেই — নিচে লিখে কথোপকথন শুরু করুন।
                 </div>
               ) : (
-                activeThread.map((m) => {
-                  const isMine = isAdminRole(m.sender_role);
-                  return (
-                    <div
-                      key={m.id}
-                      className={`flex ${isMine ? "justify-end" : "justify-start"}`}
-                    >
-                      <div
-                        className={`max-w-[82%] sm:max-w-[70%] rounded-2xl px-3.5 py-2 shadow-2xs ${
-                          isMine
-                            ? "bg-blue-600 text-white rounded-br-sm"
-                            : "bg-white border border-blue-100 text-slate-800 rounded-bl-sm"
-                        }`}
-                      >
-                        {isMine && (
-                          <p className="text-[10px] font-bold text-blue-100 mb-0.5">
-                            {ROLE_LABELS[normalizeRole(m.sender_role)]}
-                          </p>
-                        )}
-                        <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed select-text">
-                          {m.message}
-                        </p>
-                        <p
-                          className={`text-[9px] mt-1 ${
-                            isMine ? "text-blue-100 text-right" : "text-slate-400"
-                          }`}
-                        >
-                          {formatDateTimeBn(m.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })
+                activeThread.map((m) =>
+                  renderMessageBubble(m, isAdminRole(m.sender_role))
+                )
               )}
               <div ref={bottomRef} />
             </div>

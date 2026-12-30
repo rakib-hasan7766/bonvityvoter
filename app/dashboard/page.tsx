@@ -2660,6 +2660,72 @@ export default function DashboardPage() {
     }
   }
 
+  async function editInboxMessage(messageId: string, newText: string) {
+    if (!profile?.id) return false;
+    const trimmed = newText.trim();
+    if (!trimmed) return false;
+    const target = inboxMessages.find((m) => m.id === messageId);
+    if (!target || target.sender_id !== profile.id) return false;
+    if (Date.now() - new Date(target.created_at).getTime() > 60_000) {
+      showAlert("১ মিনিট পার হয়ে গেছে, এখন মেসেজ এডিট করা যাবে না।", "warning");
+      return false;
+    }
+
+    const editedAt = new Date().toISOString();
+    let { error } = await supabase
+      .from("inbox_messages")
+      .update({ message: trimmed, edited_at: editedAt })
+      .eq("id", messageId)
+      .eq("sender_id", profile.id);
+
+    if (error && /edited_at/i.test(error.message || "")) {
+      const retry = await supabase
+        .from("inbox_messages")
+        .update({ message: trimmed })
+        .eq("id", messageId)
+        .eq("sender_id", profile.id);
+      error = retry.error;
+    }
+
+    if (error) {
+      showAlert("মেসেজ এডিট ব্যর্থ: " + error.message, "error");
+      return false;
+    }
+
+    setInboxMessages((prev) =>
+      prev.map((m) =>
+        m.id === messageId ? { ...m, message: trimmed, edited_at: editedAt } : m
+      )
+    );
+    showToast("মেসেজ এডিট হয়েছে ✓");
+    return true;
+  }
+
+  async function unsendInboxMessage(messageId: string) {
+    if (!profile?.id) return false;
+    const target = inboxMessages.find((m) => m.id === messageId);
+    if (!target || target.sender_id !== profile.id) return false;
+    if (Date.now() - new Date(target.created_at).getTime() > 60_000) {
+      showAlert("১ মিনিট পার হয়ে গেছে, এখন মেসেজ আনসেন্ড করা যাবে না।", "warning");
+      return false;
+    }
+
+    const { error } = await supabase
+      .from("inbox_messages")
+      .delete()
+      .eq("id", messageId)
+      .eq("sender_id", profile.id);
+
+    if (error) {
+      showAlert("মেসেজ আনসেন্ড ব্যর্থ: " + error.message, "error");
+      return false;
+    }
+
+    setInboxMessages((prev) => prev.filter((m) => m.id !== messageId));
+    showToast("মেসেজ আনসেন্ড হয়েছে ✓");
+    return true;
+  }
+
   async function assignVolunteerTask(payload: {
     volunteer_id: string;
     area_id?: string | null;
@@ -3313,6 +3379,8 @@ export default function DashboardPage() {
             onSendMessage={sendInboxMessage}
             onMarkThreadRead={markInboxThreadRead}
             onDeleteThread={deleteInboxThread}
+            onEditMessage={editInboxMessage}
+            onUnsendMessage={unsendInboxMessage}
           />
         )}
 
