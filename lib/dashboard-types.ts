@@ -127,6 +127,7 @@ export interface VolunteerApplicationRow {
   message?: string | null;
   user_id?: string | null;
   generated_email?: string | null;
+  assigned_to?: string | null;
   status: "pending" | "approved" | "rejected";
   created_at: string;
 }
