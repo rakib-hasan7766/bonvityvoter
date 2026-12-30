@@ -2659,18 +2659,37 @@ export default function DashboardPage() {
     const isAdminSender = isAdminRole(roleNow);
     const targetUser = allUsers.find((u) => u.id === targetUserId);
     const isTargetAdmin = isAdminRole(targetUser?.role);
-    const { data, error } = await supabase
+    const senderName =
+      profile.name?.trim() || profile.email?.trim() || "";
+    let { data, error } = await supabase
       .from("inbox_messages")
       .insert({
         user_id: targetUserId,
         sender_id: profile.id,
         sender_role: roleNow,
+        sender_name: senderName || null,
         message: text,
         is_read_by_admin: isTargetAdmin ? false : isAdminSender,
         is_read_by_user: isTargetAdmin ? true : !isAdminSender,
       })
       .select("*")
       .single();
+    if (error && /sender_name/i.test(error.message || "")) {
+      const retry = await supabase
+        .from("inbox_messages")
+        .insert({
+          user_id: targetUserId,
+          sender_id: profile.id,
+          sender_role: roleNow,
+          message: text,
+          is_read_by_admin: isTargetAdmin ? false : isAdminSender,
+          is_read_by_user: isTargetAdmin ? true : !isAdminSender,
+        })
+        .select("*")
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
     if (error) {
       showAlert("মেসেজ পাঠানো যায়নি: " + error.message, "error");
       return false;
