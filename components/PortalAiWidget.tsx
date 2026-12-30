@@ -78,6 +78,44 @@ export function PortalAiWidget() {
   const [loading, setLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const [btnPos, setBtnPos] = useState<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const dragStateRef = useRef<{
+    startX: number;
+    startY: number;
+    origX: number;
+    origY: number;
+    moved: boolean;
+  } | null>(null);
+
+  const clampBtnPos = (x: number, y: number) => {
+    const w = btnRef.current?.offsetWidth || 136;
+    const h = btnRef.current?.offsetHeight || 44;
+    const maxX = Math.max(8, window.innerWidth - w - 8);
+    const maxY = Math.max(8, window.innerHeight - h - 8);
+    return {
+      x: Math.min(Math.max(8, x), maxX),
+      y: Math.min(Math.max(8, y), maxY),
+    };
+  };
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("bonvity_ai_btn_pos");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (typeof parsed?.x === "number" && typeof parsed?.y === "number") {
+          setBtnPos(clampBtnPos(parsed.x, parsed.y));
+        }
+      }
+    } catch {}
+    const onResize = () => {
+      setBtnPos((prev) => (prev ? clampBtnPos(prev.x, prev.y) : prev));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -379,12 +417,89 @@ export function PortalAiWidget() {
 
       {/* Floating Launcher Button */}
       <button
+        ref={btnRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onPointerDown={(e) => {
+          if (e.button !== 0 && e.pointerType === "mouse") return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          dragStateRef.current = {
+            startX: e.clientX,
+            startY: e.clientY,
+            origX: rect.left,
+            origY: rect.top,
+            moved: false,
+          };
+          setDragging(true);
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {}
+        }}
+        onPointerMove={(e) => {
+          const st = dragStateRef.current;
+          if (!st) return;
+          const dx = e.clientX - st.startX;
+          const dy = e.clientY - st.startY;
+          if (!st.moved && Math.hypot(dx, dy) > 5) {
+            st.moved = true;
+          }
+          if (st.moved) {
+            setBtnPos(clampBtnPos(st.origX + dx, st.origY + dy));
+          }
+        }}
+        onPointerUp={(e) => {
+          const st = dragStateRef.current;
+          setDragging(false);
+          try {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          } catch {}
+          if (st?.moved) {
+            const next = clampBtnPos(
+              st.origX + (e.clientX - st.startX),
+              st.origY + (e.clientY - st.startY)
+            );
+            setBtnPos(next);
+            try {
+              window.localStorage.setItem(
+                "bonvity_ai_btn_pos",
+                JSON.stringify(next)
+              );
+            } catch {}
+            setTimeout(() => {
+              if (dragStateRef.current === st) {
+                dragStateRef.current = null;
+              }
+            }, 0);
+          } else {
+            dragStateRef.current = null;
+          }
+        }}
+        onPointerCancel={() => {
+          setDragging(false);
+          dragStateRef.current = null;
+        }}
+        onClick={(e) => {
+          if (dragStateRef.current?.moved) {
+            e.preventDefault();
+            dragStateRef.current = null;
+            return;
+          }
+          setOpen((v) => !v);
+        }}
+        style={
+          btnPos
+            ? { left: btnPos.x, top: btnPos.y, right: "auto", bottom: "auto" }
+            : undefined
+        }
         aria-label={`${meta.assistantName} খুলুন`}
-        className={`fixed z-[94] right-4 sm:right-5 ${
-          isDashboard ? "bottom-20 lg:bottom-5" : "bottom-5"
-        } group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 transition-all active:scale-95 cursor-pointer`}
+        className={`fixed z-[94] touch-none select-none ${
+          btnPos
+            ? ""
+            : `right-4 sm:right-5 ${
+                isDashboard ? "bottom-20 lg:bottom-5" : "bottom-5"
+              }`
+        } group inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-700 to-sky-600 hover:from-blue-600 hover:to-sky-500 text-white pl-3.5 pr-4 py-2.5 shadow-[0_12px_30px_-6px_rgba(37,99,235,0.55)] border border-white/30 ${
+          dragging ? "scale-105 cursor-grabbing" : "transition-all active:scale-95 cursor-grab"
+        }`}
       >
         <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center">
           {open ? (
