@@ -71,7 +71,7 @@ AS $$
   WHERE COALESCE(v.is_deleted, false) = false
     AND v.deleted_at IS NULL
   ORDER BY v.id ASC
-  LIMIT 5000;
+  LIMIT 50000;
 $$;
 
 REVOKE ALL ON FUNCTION public.get_demo_preview_voters() FROM PUBLIC;
