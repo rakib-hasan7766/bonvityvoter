@@ -20,12 +20,15 @@ import { triggerWebPush } from "@/lib/push-client";
 import {
   BookIcon,
   ClipboardIcon,
+  FacebookIcon,
   HomeIcon,
   ImageIcon,
   MailIcon,
   MapPinIcon,
   MegaphoneIcon,
+  PhoneIcon,
   SearchIcon,
+  WhatsAppIcon,
 } from "@/components/ui/Icons";
 import { SafeImage } from "@/components/ui/SafeImage";
 
@@ -1404,12 +1407,28 @@ export default function Home() {
             <p className="text-slate-900 font-bold text-xs mb-3">যোগাযোগ</p>
             <ul className="space-y-2 text-xs">
               <li className="flex items-center gap-2">
-                <MailIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <span>info@kharnaunion.com</span>
-              </li>
-              <li className="flex items-center gap-2">
                 <MapPinIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                 <span>৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া</span>
+              </li>
+              <li className="flex items-center gap-2 pt-1">
+                <a
+                  href="mailto:service.infobg@gmail.com"
+                  title="Email: service.infobg@gmail.com"
+                  aria-label="Email: service.infobg@gmail.com"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 transition shadow-2xs"
+                >
+                  <MailIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span className="text-[11px] font-semibold">ইমেইল</span>
+                </a>
+                <a
+                  href="tel:01773334957"
+                  title="Phone: 01773334957"
+                  aria-label="Phone: 01773334957"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-blue-700 hover:border-blue-300 transition shadow-2xs"
+                >
+                  <PhoneIcon className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span className="text-[11px] font-semibold">কল</span>
+                </a>
               </li>
             </ul>
           </div>
@@ -1447,16 +1466,48 @@ export default function Home() {
             </button>
           </div>
         </div>
-        <div className="border-t border-slate-200 mt-8 pt-5 text-center text-[11px] space-y-1">
+        <div className="border-t border-slate-200 mt-8 pt-5 text-center text-[11px] space-y-2">
           <p>
             © ২০২৭ মোঃ আব্দুর রউফ (বিমান) — ৩ নং ওয়ার্ড বনভেটি, ৫ নং খরনা ইউনিয়ন, শাজাহানপুর, বগুড়া • সর্বস্বত্ব সংরক্ষিত
           </p>
-          <p className="text-slate-500 tracking-wider font-medium">
-            Developer:{" "}
-            <span className="grad-text font-extrabold text-xs tracking-wide">
-              Rakib Hasan
+          <div className="flex flex-wrap items-center justify-center gap-2 text-slate-500 font-medium">
+            <span>
+              Developer:{" "}
+              <span className="grad-text font-extrabold text-xs tracking-wide">
+                Rakib Hasan
+              </span>
             </span>
-          </p>
+            <div className="inline-flex items-center gap-1.5">
+              <a
+                href="mailto:rakib.bogura6677@gmail.com"
+                title="Email: rakib.bogura6677@gmail.com"
+                aria-label="Developer Email"
+                className="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-600 hover:text-blue-700 hover:border-blue-300 flex items-center justify-center transition shadow-2xs"
+              >
+                <MailIcon className="w-3.5 h-3.5" />
+              </a>
+              <a
+                href="https://wa.me/8801401836677"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="WhatsApp: 01401836677"
+                aria-label="Developer WhatsApp"
+                className="w-7 h-7 rounded-full bg-white border border-slate-200 text-emerald-600 hover:bg-emerald-50 hover:border-emerald-300 flex items-center justify-center transition shadow-2xs"
+              >
+                <WhatsAppIcon className="w-3.5 h-3.5" />
+              </a>
+              <a
+                href="https://www.facebook.com/share/1AXf9UanSy/"
+                target="_blank"
+                rel="noopener noreferrer"
+                title="Facebook"
+                aria-label="Developer Facebook"
+                className="w-7 h-7 rounded-full bg-white border border-slate-200 text-blue-600 hover:bg-blue-50 hover:border-blue-300 flex items-center justify-center transition shadow-2xs"
+              >
+                <FacebookIcon className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
         </div>
       </footer>
 
