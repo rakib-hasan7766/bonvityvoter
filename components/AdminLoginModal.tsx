@@ -3,6 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { fetchSiteSettings } from "@/lib/site-settings";
+import {
+  isEmailIdentifier,
+  normalizeBdPhone,
+  phoneToSyntheticEmail,
+} from "@/lib/auth-identifier";
 
 const REMEMBER_KEY = "kharna_remember_session";
 export const SAVED_CREDENTIALS_KEY = "bonvity_saved_login";
@@ -22,7 +27,9 @@ export default function AdminLoginModal({
   onLoginSuccess,
 }: AdminLoginModalProps) {
   const [tab, setTab] = useState<"login" | "register">(mode || "login");
+  const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberSession, setRememberSession] = useState(true);
@@ -40,8 +47,9 @@ export default function AdminLoginModal({
           const raw = window.localStorage.getItem(SAVED_CREDENTIALS_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed?.email && parsed?.password) {
-              setEmail(parsed.email);
+            const savedId = parsed?.identifier || parsed?.email;
+            if (savedId && parsed?.password) {
+              setIdentifier(savedId);
               setPassword(parsed.password);
               setAutoLoaded(true);
             }
@@ -95,18 +103,95 @@ export default function AdminLoginModal({
           setMsg(MAINTENANCE_MSG);
           return;
         }
-        const { error } = await supabase.auth.signUp({
-          email,
+        const trimmedName = fullName.trim();
+        const trimmedEmail = email.trim();
+        const trimmedPhone = phone.trim();
+
+        if (!trimmedName) {
+          setMsg("আপনার পুরো নাম লিখুন।");
+          return;
+        }
+
+        const normalizedPhone = trimmedPhone
+          ? normalizeBdPhone(trimmedPhone)
+          : null;
+        if (trimmedPhone && !normalizedPhone) {
+          setMsg("সঠিক ১১ ডিজিটের মোবাইল নম্বর লিখুন (যেমন: 017XXXXXXXX)।");
+          return;
+        }
+
+        if (!trimmedEmail && !normalizedPhone) {
+          setMsg("মোবাইল নম্বর অথবা ইমেইল ঠিকানা—কমপক্ষে একটি দিন।");
+          return;
+        }
+
+        if (trimmedEmail && !isEmailIdentifier(trimmedEmail)) {
+          setMsg("সঠিক ইমেইল ঠিকানা লিখুন।");
+          return;
+        }
+
+        const signupEmail =
+          trimmedEmail || phoneToSyntheticEmail(normalizedPhone!);
+
+        const { data: signUpData, error } = await supabase.auth.signUp({
+          email: signupEmail,
           password,
-          options: { data: { name: fullName } },
+          options: {
+            data: {
+              name: trimmedName,
+              ...(normalizedPhone ? { phone: normalizedPhone } : {}),
+            },
+          },
         });
         if (error) throw error;
+
+        if (signUpData?.session && signUpData?.user?.id && normalizedPhone) {
+          await supabase
+            .from("users")
+            .update({ phone: normalizedPhone })
+            .eq("id", signUpData.user.id);
+        }
+
+        if (signUpData?.session) {
+          setMsg("রেজিস্ট্রেশন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+          onLoginSuccess({ isAdmin: false });
+          setTimeout(() => {
+            window.location.replace("/dashboard");
+          }, 400);
+          return;
+        }
+
         setMsg("রেজিস্ট্রেশন সফল! ইমেইল যাচাই করে লগইন করুন।");
         return;
       }
 
+      const rawId = identifier.trim();
+      if (!rawId) {
+        setMsg("ইমেইল অথবা মোবাইল নম্বর লিখুন।");
+        return;
+      }
+
+      let loginEmail = rawId;
+      if (!isEmailIdentifier(rawId)) {
+        const normalizedPhone = normalizeBdPhone(rawId);
+        if (!normalizedPhone) {
+          setMsg("সঠিক ইমেইল অথবা ১১ ডিজিটের মোবাইল নম্বর দিন।");
+          return;
+        }
+        const res = await fetch("/api/auth/resolve-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: normalizedPhone }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json?.email) {
+          throw new Error(json?.error || "এই নম্বরের অ্যাকাউন্ট খুঁজে পাওয়া যায়নি।");
+        }
+        loginEmail = json.email;
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
-        email,
+        email: loginEmail,
         password,
       });
       if (error) throw error;
@@ -147,7 +232,7 @@ export default function AdminLoginModal({
         if (rememberSession) {
           window.localStorage.setItem(
             SAVED_CREDENTIALS_KEY,
-            JSON.stringify({ email, password })
+            JSON.stringify({ identifier: rawId, email: loginEmail, password })
           );
         } else {
           window.localStorage.removeItem(SAVED_CREDENTIALS_KEY);
@@ -253,7 +338,7 @@ export default function AdminLoginModal({
                 <button
                   type="button"
                   onClick={() => {
-                    setEmail("");
+                    setIdentifier("");
                     setPassword("");
                     setAutoLoaded(false);
                   }}
@@ -264,20 +349,54 @@ export default function AdminLoginModal({
               </div>
             )}
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                ইমেইল ঠিকানা
-              </label>
-              <input
-                required
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
-                placeholder="name@domain.com"
-              />
-            </div>
+            {tab === "login" ? (
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                  ইমেইল অথবা মোবাইল নম্বর
+                </label>
+                <input
+                  required
+                  type="text"
+                  autoComplete="username"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
+                  placeholder="name@domain.com অথবা 01XXXXXXXXX"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    মোবাইল নম্বর
+                  </label>
+                  <input
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
+                    placeholder="01XXXXXXXXX"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                    ইমেইল ঠিকানা
+                  </label>
+                  <input
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
+                    placeholder="name@domain.com"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">
+                    মোবাইল নম্বর ও ইমেইল—উভয়ই অথবা যেকোনো একটি দিন।
+                  </p>
+                </div>
+              </>
+            )}
 
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">

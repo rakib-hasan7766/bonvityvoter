@@ -70,6 +70,7 @@ export interface UserProfile {
   id: string;
   name?: string | null;
   email?: string | null;
+  phone?: string | null;
   role: string;
   can_view_dob?: boolean;
   dob_request_pending?: boolean;

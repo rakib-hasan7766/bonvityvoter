@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { normalizeBdPhone } from "@/lib/auth-identifier";
 import { ROLE_LABELS, normalizeRole } from "@/lib/roles";
 import type { UserProfile } from "@/lib/dashboard-types";
 
@@ -24,6 +25,7 @@ export function ProfileTab({
 }) {
   const [name, setName] = useState(profile.name || "");
   const [email, setEmail] = useState(profile.email || "");
+  const [phone, setPhone] = useState(profile.phone || "");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -40,6 +42,8 @@ export function ProfileTab({
 
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
+    const trimmedPhone = phone.trim();
+    const normalizedPhone = trimmedPhone ? normalizeBdPhone(trimmedPhone) : null;
 
     if (!trimmedName) {
       onShowAlert("আপনার নাম লিখুন।", "warning");
@@ -47,6 +51,10 @@ export function ProfileTab({
     }
     if (!trimmedEmail || !trimmedEmail.includes("@")) {
       onShowAlert("সঠিক ইমেইল ঠিকানা দিন।", "warning");
+      return;
+    }
+    if (trimmedPhone && !normalizedPhone) {
+      onShowAlert("সঠিক ১১ ডিজিটের মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)।", "warning");
       return;
     }
     if (newPassword && newPassword.length < 6) {
@@ -63,9 +71,9 @@ export function ProfileTab({
       const authPayload: {
         email?: string;
         password?: string;
-        data?: { name?: string };
+        data?: { name?: string; phone?: string };
       } = {
-        data: { name: trimmedName },
+        data: { name: trimmedName, phone: normalizedPhone || "" },
       };
 
       const emailChanged =
@@ -80,20 +88,35 @@ export function ProfileTab({
       const { error: authErr } = await supabase.auth.updateUser(authPayload);
       if (authErr) throw authErr;
 
-      const dbPatch: Record<string, string> = { name: trimmedName };
+      const dbPatch: Record<string, string | null> = {
+        name: trimmedName,
+        phone: normalizedPhone,
+      };
       if (emailChanged) {
         dbPatch.email = trimmedEmail;
       }
-      const { error: dbErr } = await supabase
+      let { error: dbErr } = await supabase
         .from("users")
         .update(dbPatch)
         .eq("id", profile.id);
+
+      // Fallback if users.phone column is not migrated yet
+      if (dbErr && /phone/i.test(dbErr.message || "")) {
+        const fallbackPatch: Record<string, string> = { name: trimmedName };
+        if (emailChanged) fallbackPatch.email = trimmedEmail;
+        const retry = await supabase
+          .from("users")
+          .update(fallbackPatch)
+          .eq("id", profile.id);
+        dbErr = retry.error;
+      }
       if (dbErr) throw dbErr;
 
       onProfileUpdated({
         ...profile,
         name: trimmedName,
         email: trimmedEmail,
+        phone: normalizedPhone,
       });
       setNewPassword("");
       setConfirmPassword("");
@@ -133,7 +156,7 @@ export function ProfileTab({
                 আমার প্রোফাইল
               </h2>
               <p className="text-xs text-slate-500">
-                নাম, ইমেইল ও পাসওয়ার্ড পরিবর্তন করুন
+                নাম, মোবাইল নম্বর, ইমেইল ও পাসওয়ার্ড পরিবর্তন করুন
               </p>
             </div>
           </div>
@@ -157,6 +180,19 @@ export function ProfileTab({
           </div>
 
           <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              মোবাইল নম্বর (নম্বর দিয়ে লগইনের জন্য)
+            </label>
+            <input
+              type="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="01XXXXXXXXX"
+              className="w-full bg-slate-50 border border-blue-200 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:outline-none focus:border-blue-600 select-text"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
             <label className="block text-xs font-bold text-slate-700 mb-1">
               ইমেইল ঠিকানা
             </label>
