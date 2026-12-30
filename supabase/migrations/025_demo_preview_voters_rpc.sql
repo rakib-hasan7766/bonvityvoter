@@ -13,7 +13,7 @@ AS $$
   SELECT
     a.id::text AS id,
     a.name::text AS name,
-    COALESCE(a.gender::text, 'male') AS gender
+    'male'::text AS gender
   FROM public.areas a
   WHERE a.deleted_at IS NULL
   ORDER BY a.name ASC;

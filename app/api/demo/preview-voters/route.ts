@@ -42,7 +42,7 @@ export async function GET() {
     if (admin) {
       let areasRes = await admin
         .from("areas")
-        .select("id,name,gender")
+        .select("id,name")
         .is("deleted_at", null)
         .order("name");
 
@@ -52,7 +52,7 @@ export async function GET() {
           admin = fb;
           areasRes = await admin
             .from("areas")
-            .select("id,name,gender")
+            .select("id,name")
             .is("deleted_at", null)
             .order("name");
         }
@@ -114,7 +114,7 @@ export async function GET() {
         anonClient.rpc("get_demo_preview_areas"),
         anonClient
           .from("areas")
-          .select("id,name,gender")
+          .select("id,name")
           .is("deleted_at", null)
           .order("name"),
         anonClient.rpc("get_demo_preview_voters"),
