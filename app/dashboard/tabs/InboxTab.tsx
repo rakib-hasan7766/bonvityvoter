@@ -9,26 +9,31 @@ import { formatDateTimeBn } from "../utils";
 export function InboxTab({
   messages,
   isAdmin,
+  isSuperAdmin = false,
   currentUser,
   allUsers,
   onlineUserIds,
   isAnyAdminOnline,
   onSendMessage,
   onMarkThreadRead,
+  onDeleteThread,
 }: {
   messages: InboxMessageRow[];
   isAdmin: boolean;
+  isSuperAdmin?: boolean;
   currentUser: UserProfile;
   allUsers: UserProfile[];
   onlineUserIds: string[];
   isAnyAdminOnline: boolean;
   onSendMessage: (targetUserId: string, text: string) => Promise<boolean>;
   onMarkThreadRead: (targetUserId: string) => Promise<void>;
+  onDeleteThread?: (targetUserId: string) => Promise<void>;
 }) {
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [deletingThread, setDeletingThread] = useState(false);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const onlineSet = useMemo(() => new Set(onlineUserIds), [onlineUserIds]);
 
@@ -340,6 +345,20 @@ export function InboxTab({
                   )}
                 </p>
               </div>
+              {isSuperAdmin && onDeleteThread && activeThread.length > 0 && (
+                <button
+                  type="button"
+                  disabled={deletingThread}
+                  onClick={async () => {
+                    setDeletingThread(true);
+                    await onDeleteThread(activeUser.id);
+                    setDeletingThread(false);
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold cursor-pointer shrink-0 transition"
+                >
+                  {deletingThread ? "ডিলিট হচ্ছে..." : "চ্যাট ডিলিট"}
+                </button>
+              )}
             </div>
 
             <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-2.5">

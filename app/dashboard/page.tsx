@@ -2489,52 +2489,39 @@ export default function DashboardPage() {
   }
 
   async function reviewVolunteerApplication(id: string, approve: boolean) {
-    const targetApp = volunteerApps.find((a) => a.id === id);
-    const isAssignedManager =
-      role === "manager" && targetApp?.assigned_to === profile?.id;
-    if (!isAdmin && !isAssignedManager) return;
-
-    if (isAdmin) {
-      const { error } = await supabase.rpc("review_volunteer_application", {
-        p_application_id: id,
-        p_approve: approve,
-      });
-      if (error) {
-        showAlert("আপডেট ব্যর্থ: " + error.message, "error");
-        return;
-      }
-    } else {
-      const { error } = await supabase
-        .from("volunteer_applications")
-        .update({ status: approve ? "approved" : "rejected" })
-        .eq("id", id)
-        .eq("assigned_to", profile?.id || "");
-      if (error) {
-        showAlert("আপডেট ব্যর্থ: " + error.message, "error");
-        return;
-      }
+    if (!isAdmin) return;
+    const { error } = await supabase.rpc("review_volunteer_application", {
+      p_application_id: id,
+      p_approve: approve,
+    });
+    if (error) {
+      showAlert("আপডেট ব্যর্থ: " + error.message, "error");
+      return;
     }
     await loadAdminData();
     showToast(approve ? "স্বেচ্ছাসেবক অনুমোদিত ✓" : "প্রত্যাখ্যাত");
   }
 
-  async function transferVolunteerApplication(
-    id: string,
-    assignedTo: string | null
-  ) {
-    if (!isAdmin) return;
-    const { error } = await supabase
-      .from("volunteer_applications")
-      .update({ assigned_to: assignedTo })
-      .eq("id", id);
-    if (error) {
-      showAlert("ট্রান্সফার ব্যর্থ: " + error.message, "error");
-      return;
-    }
-    setVolunteerApps((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, assigned_to: assignedTo } : a))
+  async function deleteInboxThread(targetUserId: string) {
+    if (!isSuperAdmin) return;
+    showConfirm(
+      "আপনি কি এই ইউজারের সাথে সব চ্যাট ডিলিট করতে চান? ডিলিট করলে নতুন করে চ্যাট শুরু হবে।",
+      async () => {
+        const { error } = await supabase
+          .from("inbox_messages")
+          .delete()
+          .eq("user_id", targetUserId);
+        if (error) {
+          showAlert("চ্যাট ডিলিট ব্যর্থ: " + error.message, "error");
+          return;
+        }
+        setInboxMessages((prev) =>
+          prev.filter((m) => m.user_id !== targetUserId)
+        );
+        showToast("চ্যাট ডিলিট হয়েছে — নতুন করে চ্যাট শুরু করতে পারবেন ✓");
+      },
+      "danger"
     );
-    showToast(assignedTo ? "ম্যানেজারকে ট্রান্সফার হয়েছে ✓" : "ট্রান্সফার বাতিল হয়েছে");
   }
 
   useEffect(() => {
@@ -3318,12 +3305,14 @@ export default function DashboardPage() {
           <InboxTab
             messages={inboxMessages}
             isAdmin={isAdmin}
+            isSuperAdmin={isSuperAdmin}
             currentUser={profile}
             allUsers={allUsers}
             onlineUserIds={onlineUserIds}
             isAnyAdminOnline={isAnyAdminOnline}
             onSendMessage={sendInboxMessage}
             onMarkThreadRead={markInboxThreadRead}
+            onDeleteThread={deleteInboxThread}
           />
         )}
 
@@ -3368,9 +3357,6 @@ export default function DashboardPage() {
         {tab === "volunteers" && canViewVolunteers(role) && (
           <VolunteersTab
             applications={volunteerApps}
-            isAdmin={isAdmin}
-            currentUserId={profile.id}
-            staffUsers={staffUsers}
             volunteers={allUsers.filter(
               (u) => isVolunteerRole(u.role) || u.role === "manager"
             )}
@@ -3380,7 +3366,6 @@ export default function DashboardPage() {
             areaMap={areaMap}
             userMap={userMap}
             onReview={reviewVolunteerApplication}
-            onTransfer={transferVolunteerApplication}
             onAssignTask={assignVolunteerTask}
             onDeleteTask={deleteVolunteerTask}
           />
