@@ -15,6 +15,7 @@ import { VideoShowcase } from "@/components/home/VideoShowcase";
 import { PriorityVideoShowcase } from "@/components/home/PriorityVideoShowcase";
 import { TrackOpinionModal } from "@/components/home/TrackOpinionModal";
 import { VolunteerModal } from "@/components/home/VolunteerModal";
+import { VoterSearchModal } from "@/components/home/VoterSearchModal";
 import { triggerWebPush } from "@/lib/push-client";
 import {
   BookIcon,
@@ -181,17 +182,9 @@ export default function Home() {
   const [publicInfo, setPublicInfo] =
     useState<PublicInfoData>(DEFAULT_PUBLIC_INFO);
   const [publicAreas, setPublicAreas] = useState<{ id: string; name: string }[]>([]);
-  const [vcName, setVcName] = useState("");
-  const [vcParent, setVcParent] = useState("");
-  const [vcYear, setVcYear] = useState("");
-  const [vcLoading, setVcLoading] = useState(false);
-  const [vcError, setVcError] = useState("");
-  const [vcMatches, setVcMatches] = useState<
-    { name: string; voting_center: string; serial_no: string }[] | null
-  >(null);
-
   const [trackModalOpen, setTrackModalOpen] = useState(false);
   const [volunteerModalOpen, setVolunteerModalOpen] = useState(false);
+  const [voterSearchOpen, setVoterSearchOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -504,13 +497,14 @@ export default function Home() {
             <a href="#" className="nav-link active px-2.5 py-1.5 text-blue-700">
               হোম
             </a>
-            <a
-              href="#voter-lookup"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-100 transition-all font-bold text-xs"
+            <button
+              type="button"
+              onClick={() => setVoterSearchOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 hover:bg-blue-100 transition-all font-bold text-xs cursor-pointer"
             >
               <SearchIcon className="w-3.5 h-3.5" />
               <span>ভোটার সার্চ</span>
-            </a>
+            </button>
             <a
               href="#story"
               className="nav-link px-2.5 py-1.5 text-slate-600 hover:text-blue-700"
@@ -548,13 +542,14 @@ export default function Home() {
           </nav>
 
           <div className="flex items-center gap-1.5 md:hidden">
-            <a
-              href="#voter-lookup"
-              className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800"
+            <button
+              type="button"
+              onClick={() => setVoterSearchOpen(true)}
+              className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-800 cursor-pointer"
             >
               <SearchIcon className="w-3.5 h-3.5" />
               <span>ভোটার সার্চ</span>
-            </a>
+            </button>
             {isLoggedIn ? (
               <a
                 href="/dashboard"
@@ -716,13 +711,14 @@ export default function Home() {
             </div>
 
             <div className="rise d4 mt-5 grid grid-cols-3 gap-2 max-w-xl">
-              <a
-                href="#voter-lookup"
-                className="card-drift drift-d1 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition"
+              <button
+                type="button"
+                onClick={() => setVoterSearchOpen(true)}
+                className="card-drift drift-d1 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition cursor-pointer"
               >
                 <span className="block text-[11px] font-bold text-blue-700">লগইন ছাড়াই</span>
                 <span className="block text-[10px] text-slate-600 mt-0.5">কেন্দ্র ও ক্রমিক খুঁজুন</span>
-              </a>
+              </button>
               <Link
                 href="/info#voting-guide"
                 className="card-drift drift-d2 rounded-xl bg-white hover:bg-blue-50/70 border border-blue-100 hover:border-blue-300 px-3 py-2 text-center shadow-xs transition"
@@ -1037,118 +1033,6 @@ export default function Home() {
               </div>
             )}
           </div>
-        </div>
-      </section>
-
-      {/* ================= PUBLIC VOTER CENTER LOOKUP ================= */}
-      <section id="voter-lookup" className="max-w-3xl mx-auto px-4 sm:px-6 py-12 scroll-mt-20 reveal">
-        <div className="glass-card rounded-3xl p-6 sm:p-8 border border-blue-400/25 space-y-4">
-          <div>
-            <span className="text-blue-700 font-bold text-xs tracking-widest uppercase">
-              লগইন ছাড়াই
-            </span>
-            <h2 className="text-xl sm:text-2xl font-black mt-1">
-              আপনার <span className="grad-text">ভোটকেন্দ্র ও ক্রমিক</span> খুঁজুন
-            </h2>
-            <p className="text-xs text-slate-600 mt-1">
-              লগইন ছাড়াই নাম, পিতা বা মাতার নাম এবং জন্মসাল দিয়ে আপনার ভোটার ক্রমিক নম্বর ও ভোটকেন্দ্র বের করুন।
-            </p>
-          </div>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!vcName.trim() || !vcParent.trim() || !vcYear.trim()) return;
-              setVcLoading(true);
-              setVcError("");
-              setVcMatches(null);
-              try {
-                const { data, error } = await supabase.rpc(
-                  "public_find_voter_center",
-                  {
-                    p_name: vcName.trim(),
-                    p_parent_name: vcParent.trim(),
-                    p_birth_year: vcYear.trim(),
-                  }
-                );
-                if (error) throw error;
-                setVcMatches(
-                  (data as {
-                    name: string;
-                    voting_center: string;
-                    serial_no: string;
-                  }[]) || []
-                );
-              } catch (err: any) {
-                setVcError(err?.message || "খোঁজা যায়নি, আবার চেষ্টা করুন।");
-              } finally {
-                setVcLoading(false);
-              }
-            }}
-            className="space-y-2.5"
-          >
-            <input
-              required
-              value={vcName}
-              onChange={(e) => setVcName(e.target.value)}
-              placeholder="আপনার নাম"
-              className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
-            />
-            <div className="grid sm:grid-cols-2 gap-2.5">
-              <input
-                required
-                value={vcParent}
-                onChange={(e) => setVcParent(e.target.value)}
-                placeholder="পিতা বা মাতার নাম"
-                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
-              />
-              <input
-                required
-                value={vcYear}
-                onChange={(e) => setVcYear(e.target.value)}
-                placeholder="জন্মসাল (যেমন: ১৯৯৯)"
-                className="w-full bg-slate-50 border border-slate-200 text-slate-900 rounded-xl px-3.5 py-2.5 text-slate-900 placeholder-slate-400 text-xs sm:text-sm focus:outline-none focus:border-blue-400"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={vcLoading}
-              className="w-full bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-400 hover:to-blue-500 disabled:opacity-50 text-white py-2.5 rounded-xl font-bold text-xs sm:text-sm cursor-pointer"
-            >
-              {vcLoading ? "খুঁজছে..." : "কেন্দ্র ও ক্রমিক দেখুন"}
-            </button>
-          </form>
-          {vcError && (
-            <p className="text-xs text-rose-300 bg-rose-500/10 border border-rose-400/25 rounded-xl p-2.5">
-              {vcError}
-            </p>
-          )}
-          {vcMatches !== null && vcMatches.length === 0 && (
-            <p className="text-xs text-slate-600">
-              প্রদত্ত তথ্যের সাথে মিল রেখে কোনো ভোটার পাওয়া যায়নি।
-            </p>
-          )}
-          {vcMatches && vcMatches.length > 0 && (
-            <div className="space-y-2">
-              {vcMatches.map((m, idx) => (
-                <div
-                  key={`${m.serial_no}-${idx}`}
-                  className="bg-slate-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {m.name}
-                    </p>
-                    <p className="text-[11px] text-slate-700 truncate">
-                      ভোটকেন্দ্র: {m.voting_center}
-                    </p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800 text-xs font-extrabold shrink-0">
-                    ক্রমিক #{m.serial_no}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 
@@ -1496,9 +1380,13 @@ export default function Home() {
             <p className="text-slate-900 font-bold text-xs mb-3">দ্রুত লিংক</p>
             <ul className="space-y-1.5 text-xs">
               <li>
-                <a href="#voter-lookup" className="hover:text-blue-700 transition-colors">
+                <button
+                  type="button"
+                  onClick={() => setVoterSearchOpen(true)}
+                  className="hover:text-blue-700 transition-colors cursor-pointer"
+                >
                   ভোটকেন্দ্র ও ক্রমিক খুঁজুন
-                </a>
+                </button>
               </li>
               <li>
                 <a href="#story" className="hover:text-blue-700 transition-colors">
@@ -1571,6 +1459,11 @@ export default function Home() {
           </p>
         </div>
       </footer>
+
+      <VoterSearchModal
+        open={voterSearchOpen}
+        onClose={() => setVoterSearchOpen(false)}
+      />
     </main>
   );
 }
