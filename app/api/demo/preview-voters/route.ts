@@ -34,7 +34,16 @@ function maskVoterRow(v: Record<string, unknown>) {
   };
 }
 
+let cachedDemoPayload: {
+  expiresAt: number;
+  body: Record<string, unknown>;
+} | null = null;
+const DEMO_CACHE_TTL_MS = 30_000;
+
 export async function GET() {
+  if (cachedDemoPayload && Date.now() < cachedDemoPayload.expiresAt) {
+    return NextResponse.json(cachedDemoPayload.body);
+  }
   let debugError = "";
   try {
     let admin = getSupabaseAdmin() || getSupabaseAdminFallback();
@@ -91,11 +100,16 @@ export async function GET() {
       }
 
       if (!areasRes.error && voterQueryOk) {
-        return NextResponse.json({
+        const body = {
           areas: areasRes.data || [],
           voters: allVoters.map(maskVoterRow),
           source: "live_masked",
-        });
+        };
+        cachedDemoPayload = {
+          expiresAt: Date.now() + DEMO_CACHE_TTL_MS,
+          body,
+        };
+        return NextResponse.json(body);
       }
       if (areasRes.error) {
         debugError = areasRes.error.message || debugError;
@@ -154,12 +168,19 @@ export async function GET() {
       const realVoters = rpcOk ? pagedRpcVoters.map(maskVoterRow) : null;
 
       if (realAreas || realVoters) {
-        return NextResponse.json({
+        const body = {
           areas: realAreas || [],
           voters: realVoters || [],
           source: realVoters ? "live_rpc_masked" : "live_areas_only",
           debugError,
-        });
+        };
+        if (realVoters && realVoters.length > 0) {
+          cachedDemoPayload = {
+            expiresAt: Date.now() + DEMO_CACHE_TTL_MS,
+            body,
+          };
+        }
+        return NextResponse.json(body);
       }
     }
 

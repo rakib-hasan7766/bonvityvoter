@@ -557,11 +557,8 @@ export default function DashboardPage() {
     let all: Voter[] = [];
     let useFallback = false;
 
-    while (true) {
-      let data: any[] | null = null;
-      let error: any = null;
-
-      if (!useFallback) {
+    const fetchPage = async (offset: number, starFallback: boolean) => {
+      if (!starFallback) {
         let q = supabase
           .from("voters")
           .select(
@@ -571,36 +568,65 @@ export default function DashboardPage() {
           .order("serial_no", { ascending: true })
           .order("id");
         if (onlyAreas) q = q.in("area_id", onlyAreas);
-        const res = await q.range(from, from + PAGE - 1);
-        data = res.data;
-        error = res.error;
-        if (error) {
-          useFallback = true;
-          from = 0;
-          all = [];
-          continue;
-        }
-      } else {
-        let q = supabase
-          .from("voters")
-          .select("*")
-          .order("serial_no", { ascending: true })
-          .order("id");
-        if (onlyAreas) q = q.in("area_id", onlyAreas);
-        const res = await q.range(from, from + PAGE - 1);
-        data = res.data;
-        error = res.error;
-        if (error) {
-          console.error("loadVoters error:", error);
-          break;
+        return q.range(offset, offset + PAGE - 1);
+      }
+      let q = supabase
+        .from("voters")
+        .select("*")
+        .order("serial_no", { ascending: true })
+        .order("id");
+      if (onlyAreas) q = q.in("area_id", onlyAreas);
+      return q.range(offset, offset + PAGE - 1);
+    };
+
+    const firstRes = await fetchPage(0, false);
+    let firstData = firstRes.data;
+    if (firstRes.error) {
+      useFallback = true;
+      const retryRes = await fetchPage(0, true);
+      if (retryRes.error) {
+        console.error("loadVoters error:", retryRes.error);
+        if (!silent) setLoading(false);
+        return;
+      }
+      firstData = retryRes.data;
+    }
+
+    if (firstData && firstData.length > 0) {
+      all.push(
+        ...((firstData as any[]).filter((r) => r.is_deleted !== true) as Voter[])
+      );
+      if (firstData.length === PAGE) {
+        from = PAGE;
+        while (true) {
+          const batchOffsets = [from, from + PAGE, from + PAGE * 2];
+          const batchResults = await Promise.all(
+            batchOffsets.map((off) => fetchPage(off, useFallback))
+          );
+          let done = false;
+          for (const res of batchResults) {
+            if (res.error) {
+              console.error("loadVoters batch error:", res.error);
+              done = true;
+              break;
+            }
+            const rows = res.data || [];
+            if (rows.length === 0) {
+              done = true;
+              break;
+            }
+            all.push(
+              ...((rows as any[]).filter((r) => r.is_deleted !== true) as Voter[])
+            );
+            if (rows.length < PAGE) {
+              done = true;
+              break;
+            }
+          }
+          if (done) break;
+          from += PAGE * 3;
         }
       }
-
-      if (!data || data.length === 0) break;
-      const activeRows = (data as any[]).filter((r) => r.is_deleted !== true);
-      all = [...all, ...(activeRows as Voter[])];
-      if (data.length < PAGE) break;
-      from += PAGE;
     }
     if (all.length > 0 || from === 0) {
       setAllVoters(all);
@@ -713,7 +739,7 @@ export default function DashboardPage() {
             .from("activity_log")
             .select("*")
             .order("created_at", { ascending: false })
-            .limit(300)
+            .limit(150)
         : Promise.resolve({ data: [] }),
       isAdminNow
         ? supabase
@@ -729,7 +755,7 @@ export default function DashboardPage() {
         .from("volunteer_checkins")
         .select("*")
         .order("created_at", { ascending: false })
-        .limit(100),
+        .limit(50),
     ]);
     const orderedAreas = applySavedAreaOrder((ar as AreaRow[]) || []);
     setAllUsers((u as UserProfile[]) || []);
@@ -2770,6 +2796,7 @@ export default function DashboardPage() {
 
     const timer = window.setInterval(async () => {
       if (isDemoModeRef.current) return;
+      if (typeof document !== "undefined" && document.hidden) return;
       if (typeof navigator !== "undefined" && navigator.onLine) {
         void loadInboxMessages();
         const res = await checkSingleDeviceSession(profile.id);
@@ -2779,7 +2806,7 @@ export default function DashboardPage() {
           window.location.replace("/?login=1&session_kicked=1");
         }
       }
-    }, 10000);
+    }, 30000);
     return () => {
       window.clearInterval(timer);
       supabase.removeChannel(ch);
