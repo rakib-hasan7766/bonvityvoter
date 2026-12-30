@@ -927,19 +927,24 @@ export default function DashboardPage() {
         profileRef.current = demoProfile;
         setProfile(demoProfile);
 
-        let rawAreas: Record<string, unknown>[] = DEMO_AREAS;
-        let rawVoters: Record<string, unknown>[] = DEMO_VOTERS;
+        let rawAreas: Record<string, unknown>[] = [];
+        let rawVoters: Record<string, unknown>[] = [];
         try {
           const res = await fetch("/api/demo/preview-voters", {
             cache: "no-store",
           });
           if (res.ok) {
             const json = await res.json();
-            if (Array.isArray(json?.areas) && json.areas.length > 0) {
+            if (Array.isArray(json?.areas)) {
               rawAreas = json.areas;
             }
-            if (Array.isArray(json?.voters) && json.voters.length > 0) {
+            if (Array.isArray(json?.voters)) {
               rawVoters = json.voters;
+            }
+            if (json?.source === "fallback" || json?.source === "live_areas_only") {
+              showToast(
+                "লাইভ ভোটার লোড করতে Supabase-এ ডেমো RPC SQL রান করুন"
+              );
             }
           }
         } catch {}

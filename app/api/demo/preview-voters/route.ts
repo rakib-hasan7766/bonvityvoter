@@ -142,7 +142,7 @@ export async function GET() {
 
       if (realAreas || realVoters) {
         return NextResponse.json({
-          areas: realAreas || DEMO_AREAS,
+          areas: realAreas || [],
           voters: realVoters || [],
           source: realVoters ? "live_rpc_masked" : "live_areas_only",
           debugError,
@@ -151,15 +151,15 @@ export async function GET() {
     }
 
     return NextResponse.json({
-      areas: DEMO_AREAS,
-      voters: DEMO_VOTERS,
+      areas: [],
+      voters: [],
       source: "fallback",
       debugError: debugError || "missing_service_role_or_rpc",
     });
   } catch (err: any) {
     return NextResponse.json({
-      areas: DEMO_AREAS,
-      voters: DEMO_VOTERS,
+      areas: [],
+      voters: [],
       source: "fallback",
       debugError: err?.message || "unknown_error",
     });
