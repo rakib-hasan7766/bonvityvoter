@@ -5,6 +5,7 @@ export type DashboardTabKey =
   | "volunteer_hub"
   | "stats"
   | "opinions"
+  | "inbox"
   | "requests"
   | "notice"
   | "upload"
@@ -75,7 +76,11 @@ export function canViewStats(role?: string | null): boolean {
 }
 
 export function canViewOpinions(role?: string | null): boolean {
-  return isAdminRole(role) || isManagerRole(role);
+  return isAdminRole(role);
+}
+
+export function canViewInbox(_role?: string | null): boolean {
+  return true;
 }
 
 export function canDeleteOpinions(role?: string | null): boolean {
@@ -193,12 +198,13 @@ export function canManageVolunteers(role?: string | null): boolean {
 
 export function getAllowedDashboardTabs(role?: string | null): DashboardTabKey[] {
   const r = normalizeRole(role);
-  if (r === "user") return ["search", "my_info", "my_opinions", "profile"];
-  if (r === "volunteer") return ["volunteer_hub", "search", "my_info", "my_opinions", "profile"];
-  if (r === "manager") return ["search", "stats", "opinions", "volunteers", "profile"];
+  if (r === "user") return ["search", "inbox", "my_info", "my_opinions", "profile"];
+  if (r === "volunteer") return ["volunteer_hub", "search", "inbox", "my_info", "my_opinions", "profile"];
+  if (r === "manager") return ["search", "stats", "inbox", "volunteers", "profile"];
   const adminTabs: DashboardTabKey[] = [
     "search",
     "stats",
+    "inbox",
     "opinions",
     "requests",
     "volunteers",
