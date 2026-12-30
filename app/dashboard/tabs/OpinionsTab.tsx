@@ -99,12 +99,12 @@ export function OpinionsTab({
         />
         {isAdmin && (
           <CustomSelect
-            title="দায়িত্বপ্রাপ্ত ব্যক্তি"
+            title="ট্রান্সফার / দায়িত্বপ্রাপ্ত"
             value={assignedFilter}
             onChange={setAssignedFilter}
             options={[
               { value: "all", label: "সবাই" },
-              { value: "unassigned", label: "দায়িত্ব দেওয়া হয়নি" },
+              { value: "unassigned", label: "ট্রান্সফার করা হয়নি" },
               ...staffUsers.map((u) => ({
                 value: u.id,
                 label: `${u.name || u.email || "স্টাফ"} (${
@@ -121,12 +121,12 @@ export function OpinionsTab({
           <p className="text-sm font-bold text-slate-800">
             {isAdmin
               ? "এই ফিল্টারে কোনো অভিযোগ বা মতামত নেই"
-              : "আপনার দায়িত্বে কোনো অভিযোগ নেই"}
+              : "আপনার কাছে কোনো অভিযোগ ট্রান্সফার করা হয়নি"}
           </p>
           <p className="text-xs text-slate-500">
             {isAdmin
               ? "হোম পেজ থেকে কেউ মতামত বা অভিযোগ পাঠালে এখানে দেখাবে।"
-              : "অ্যাডমিন কোনো অভিযোগের দায়িত্ব দিলে এখানে দেখাবে।"}
+              : "অ্যাডমিন বা সুপার অ্যাডমিন কোনো অভিযোগ ট্রান্সফার করলে এখানে দেখতে পাবেন।"}
           </p>
         </div>
       ) : (
@@ -227,7 +227,7 @@ export function OpinionsTab({
                     />
                     {isAdmin && (
                       <CustomSelect
-                        title="দায়িত্ব দিন"
+                        title="ম্যানেজারকে ট্রান্সফার করুন"
                         value={op.assigned_to || ""}
                         onChange={async (val) => {
                           setSavingId(op.id);
@@ -237,7 +237,7 @@ export function OpinionsTab({
                           setSavingId(null);
                         }}
                         options={[
-                          { value: "", label: "দায়িত্ব দেওয়া হয়নি" },
+                          { value: "", label: "ট্রান্সফার করা হয়নি" },
                           ...staffUsers.map((u) => ({
                             value: u.id,
                             label: `${u.name || u.email || "স্টাফ"} (${
