@@ -28,6 +28,17 @@ import {
   saveSiteSettings,
 } from "@/lib/site-settings";
 import {
+  DEMO_AREAS,
+  DEMO_INBOX_MESSAGES,
+  DEMO_OPINIONS,
+  DEMO_READONLY_WARNING,
+  DEMO_USERS,
+  DEMO_VOLUNTEER_APPS,
+  DEMO_VOTERS,
+  clearDemoSession,
+  getDemoSession,
+} from "@/lib/demo-mode";
+import {
   DashboardTabKey,
   canChangeUserRole,
   canDeleteOpinions,
@@ -148,6 +159,8 @@ export default function DashboardPage() {
   const [draggedAreaId, setDraggedAreaId] = useState<string | null>(null);
   const [allVoters, setAllVoters] = useState<Voter[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const isDemoModeRef = useRef(false);
   const profileRef = useRef<UserProfile | null>(null);
   const myAreaIdsRef = useRef<string[]>([]);
 
@@ -318,6 +331,11 @@ export default function DashboardPage() {
     title?: string
   ) {
     setDialog({ type: "alert", message, variant, title });
+  }
+  function guardDemoAction(): boolean {
+    if (!isDemoModeRef.current && !isDemoMode) return false;
+    showAlert(DEMO_READONLY_WARNING, "warning", "ডেমো মোড");
+    return true;
   }
   function showConfirm(
     message: string,
@@ -880,6 +898,100 @@ export default function DashboardPage() {
     };
 
     const initDashboard = async (userId?: string) => {
+      const demoSession = !userId ? getDemoSession() : null;
+      if (demoSession) {
+        let fetchedSettings = DEFAULT_SITE_SETTINGS;
+        try {
+          fetchedSettings = await fetchSiteSettings();
+        } catch {}
+        if (!active) return;
+        if (!fetchedSettings.demoRoles?.[demoSession.role]) {
+          clearDemoSession();
+          window.location.replace("/?login=1");
+          return;
+        }
+        isDemoModeRef.current = true;
+        setIsDemoMode(true);
+        setSiteSettings(fetchedSettings);
+
+        const demoProfile: UserProfile = {
+          id: demoSession.id,
+          name: demoSession.name,
+          email: demoSession.email,
+          phone: demoSession.phone,
+          role: demoSession.role,
+          can_view_dob: false,
+          daily_search_limit: 50,
+          daily_card_limit: 30,
+        };
+        profileRef.current = demoProfile;
+        setProfile(demoProfile);
+
+        let rawAreas: Record<string, unknown>[] = DEMO_AREAS;
+        let rawVoters: Record<string, unknown>[] = DEMO_VOTERS;
+        try {
+          const res = await fetch("/api/demo/preview-voters");
+          if (res.ok) {
+            const json = await res.json();
+            if (Array.isArray(json?.areas) && json.areas.length > 0) {
+              rawAreas = json.areas;
+            }
+            if (Array.isArray(json?.voters) && json.voters.length > 0) {
+              rawVoters = json.voters;
+            }
+          }
+        } catch {}
+        if (!active) return;
+
+        const mappedAreas: AreaRow[] = rawAreas.map((a) => ({
+          id: String(a.id ?? ""),
+          name: String(a.name ?? "এলাকা"),
+          gender: a.gender === "female" ? "female" : "male",
+        }));
+        const mappedVoters: Voter[] = rawVoters.map((v) => ({
+          id: String(v.id ?? ""),
+          area_id: String(v.area_id ?? mappedAreas[0]?.id ?? ""),
+          serial_no: "***",
+          name: String(v.name ?? ""),
+          voter_no: String(v.voter_no ?? ""),
+          father_husband_name: String(
+            v.father_husband_name ?? v.father_name ?? ""
+          ),
+          mother_name: String(v.mother_name ?? ""),
+          occupation: String(v.occupation ?? v.profession ?? ""),
+          birth_date: "**/**/****",
+          address_full: String(v.address_full ?? v.address ?? ""),
+          ward_name: String(v.ward_name ?? ""),
+          gender: v.gender === "female" ? "female" : "male",
+          age: v.age ? Number(v.age) : null,
+          family_id: String(v.family_id ?? ""),
+          is_starred: Boolean(v.is_starred),
+          slip_given: Boolean(v.slip_given),
+          campaign_tag: v.campaign_tag
+            ? String(v.campaign_tag)
+            : v.voter_tag
+            ? String(v.voter_tag)
+            : null,
+          voter_status: v.voter_status
+            ? String(v.voter_status)
+            : v.status
+            ? String(v.status)
+            : "active",
+          follow_up_note: String(v.follow_up_note ?? v.note ?? ""),
+        }));
+
+        setAreas(mappedAreas);
+        setAllVoters(mappedVoters);
+        setAllUsers(DEMO_USERS as unknown as UserProfile[]);
+        setOpinions(DEMO_OPINIONS as unknown as OpinionRow[]);
+        setVolunteerApps(
+          DEMO_VOLUNTEER_APPS as unknown as VolunteerApplicationRow[]
+        );
+        setInboxMessages(DEMO_INBOX_MESSAGES as unknown as InboxMessageRow[]);
+        setLoading(false);
+        return;
+      }
+
       let uid = userId;
       if (!uid) {
         try {
@@ -1139,6 +1251,7 @@ export default function DashboardPage() {
   }
 
   async function handleSavePublicInfo(nextInfo?: PublicInfoData) {
+    if (guardDemoAction()) return;
     if (!canManagePublicInfo(role)) return;
     setSavingPublicInfo(true);
     try {
@@ -1152,6 +1265,7 @@ export default function DashboardPage() {
   }
 
   async function savePrintLayout() {
+    if (guardDemoAction()) return;
     if (!isAdmin) return;
     setSavingPrintLayout(true);
     try {
@@ -1180,6 +1294,7 @@ export default function DashboardPage() {
 
   async function handleSaveSiteSettings(e: React.FormEvent) {
     e.preventDefault();
+    if (guardDemoAction()) return;
     if (!canManageSettings(role)) return;
     setSavingSettings(true);
     try {
@@ -1197,6 +1312,7 @@ export default function DashboardPage() {
   }
 
   async function handleExportBackup(areaId: string) {
+    if (guardDemoAction()) return;
     if (!canExportBackup(role)) return;
     setExportingBackup(true);
     try {
@@ -1210,6 +1326,7 @@ export default function DashboardPage() {
   }
 
   async function handleWipeAllData() {
+    if (guardDemoAction()) return;
     if (!canWipeAllData(role) || wipeConfirmText.trim() !== "DELETE ALL")
       return;
     setWipingData(true);
@@ -1230,6 +1347,7 @@ export default function DashboardPage() {
   }
 
   async function handleClearCardMarks() {
+    if (guardDemoAction()) return;
     if (!canManageSettings(role) || clearMarksConfirmText.trim() !== "CLEAR TAGS")
       return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -1858,6 +1976,7 @@ export default function DashboardPage() {
   }
 
   async function toggleSlipGiven(v: Voter) {
+    if (guardDemoAction()) return;
     await applySlipEvents([v], !v.slip_given);
   }
 
@@ -1865,10 +1984,12 @@ export default function DashboardPage() {
     targetVoters: Voter[],
     slipGiven: boolean
   ) {
+    if (guardDemoAction()) return;
     await applySlipEvents(targetVoters, slipGiven);
   }
 
   async function toggleStar(v: Voter) {
+    if (guardDemoAction()) return;
     if (isUser) return;
     const newVal = !v.is_starred;
     const updater = (x: Voter): Voter =>
@@ -1891,6 +2012,7 @@ export default function DashboardPage() {
   }
 
   function handleDeleteVoter(v: Voter) {
+    if (guardDemoAction()) return;
     if (isAdmin) {
       showConfirm(
         "এই ভোটার ডিলিট করবেন?",
@@ -2428,6 +2550,7 @@ export default function DashboardPage() {
     correctValue: string,
     reason?: string
   ): Promise<boolean> {
+    if (guardDemoAction()) return false;
     if (!profile?.id) return false;
     const { error } = await supabase.rpc("submit_voter_correction", {
       p_voter_id: voterId,
@@ -2463,6 +2586,7 @@ export default function DashboardPage() {
       voter_status?: string;
     }
   ) {
+    if (guardDemoAction()) return;
     if (isUser) return;
     const { data, error } = await supabase.rpc("update_voter_field_meta", {
       p_voter_id: voterId,
@@ -2635,6 +2759,7 @@ export default function DashboardPage() {
       .subscribe();
 
     const timer = window.setInterval(async () => {
+      if (isDemoModeRef.current) return;
       if (typeof navigator !== "undefined" && navigator.onLine) {
         void loadInboxMessages();
         const res = await checkSingleDeviceSession(profile.id);
@@ -2654,6 +2779,7 @@ export default function DashboardPage() {
   }, [profile?.id, profile?.role, loadInboxMessages]);
 
   async function sendInboxMessage(targetUserId: string, text: string) {
+    if (guardDemoAction()) return false;
     if (!profile?.id) return false;
     const roleNow = normalizeRole(profile.role);
     const isAdminSender = isAdminRole(roleNow);
@@ -2775,6 +2901,7 @@ export default function DashboardPage() {
   }
 
   async function editInboxMessage(messageId: string, newText: string) {
+    if (guardDemoAction()) return false;
     if (!profile?.id) return false;
     const trimmed = newText.trim();
     if (!trimmed) return false;
@@ -2816,6 +2943,7 @@ export default function DashboardPage() {
   }
 
   async function unsendInboxMessage(messageId: string) {
+    if (guardDemoAction()) return false;
     if (!profile?.id) return false;
     const target = inboxMessages.find((m) => m.id === messageId);
     if (!target || target.sender_id !== profile.id) return false;
@@ -3242,6 +3370,23 @@ export default function DashboardPage() {
       className="dashboard-shell min-h-screen bg-[#f8fbff] arch-grid text-slate-800 pb-24 lg:pb-12 overflow-x-hidden select-none"
       style={{ touchAction: "manipulation" }}
     >
+      {isDemoMode && (
+        <div className="bg-amber-500 text-slate-950 px-3 sm:px-6 py-2 text-xs font-bold flex flex-wrap items-center justify-between gap-2 shadow-sm">
+          <span>
+            ডেমো মোড ({profile?.name || "ভিজিটর"}) — শুধুমাত্র দেখার জন্য। কোনো তথ্য বা স্ট্যাটাস পরিবর্তন করা যাবে না এবং ক্রমিক নং ও জন্ম তারিখ লুকানো আছে।
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              clearDemoSession();
+              window.location.href = "/";
+            }}
+            className="px-3 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold hover:bg-slate-800 cursor-pointer"
+          >
+            ডেমো থেকে বের হন
+          </button>
+        </div>
+      )}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-blue-100 text-slate-900 shadow-sm">
         <div className="w-full px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -3425,6 +3570,7 @@ export default function DashboardPage() {
             isVolunteer={isVolunteer}
             isManager={isManager}
             isAdmin={isAdmin}
+            isDemoMode={isDemoMode}
             dailySearchLimit={dailySearchLimit}
             dailyCardLimit={dailyCardLimit}
             todayCount={todayCount}
@@ -3647,6 +3793,11 @@ export default function DashboardPage() {
             onShowToast={showToast}
             onShowAlert={showAlert}
             onLogout={async () => {
+              if (isDemoMode) {
+                clearDemoSession();
+                window.location.href = "/";
+                return;
+              }
               clearLocalSessionToken();
               await supabase.auth.signOut();
               window.location.href = "/";
@@ -3770,6 +3921,7 @@ export default function DashboardPage() {
           areaName={areaMap[selectedVoter.area_id] || "-"}
           isUser={isUser}
           isManager={isManager}
+          isDemoMode={isDemoMode}
           canViewDob={canViewVoterDob(selectedVoter.id)}
           isDobPending={pendingDobVoterIds.includes(selectedVoter.id)}
           printLayout={printLayout}
@@ -3794,6 +3946,7 @@ export default function DashboardPage() {
           familyGen3={familyGen3}
           isUser={isUser}
           isVolunteer={isVolunteer}
+          isDemoMode={isDemoMode}
           canViewVoterDob={canViewVoterDob}
           printLayout={printLayout}
           onClose={closeModal}

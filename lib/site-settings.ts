@@ -1,4 +1,15 @@
 import { supabase } from "./supabase";
+import type { UserRole } from "./roles";
+
+export type DemoRolesConfig = Record<UserRole, boolean>;
+
+export const DEFAULT_DEMO_ROLES: DemoRolesConfig = {
+  super_admin: true,
+  admin: true,
+  manager: true,
+  volunteer: true,
+  user: true,
+};
 
 export interface SiteSettingsData {
   maintenanceMode: boolean;
@@ -8,6 +19,7 @@ export interface SiteSettingsData {
   allowUserCardOpen: boolean;
   showNoticeBellOnHome: boolean;
   showGalleryOnHome: boolean;
+  demoRoles: DemoRolesConfig;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsData = {
@@ -19,6 +31,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsData = {
   allowUserCardOpen: true,
   showNoticeBellOnHome: true,
   showGalleryOnHome: true,
+  demoRoles: { ...DEFAULT_DEMO_ROLES },
 };
 
 export const SITE_SETTINGS_KEY = "site_settings_v1";
@@ -27,6 +40,7 @@ export function parseSiteSettings(raw?: string | null): SiteSettingsData {
   if (!raw) return DEFAULT_SITE_SETTINGS;
   try {
     const parsed = JSON.parse(raw);
+    const rawDemoRoles = parsed?.demoRoles || {};
     return {
       maintenanceMode: Boolean(parsed?.maintenanceMode),
       maintenanceTitle:
@@ -37,6 +51,13 @@ export function parseSiteSettings(raw?: string | null): SiteSettingsData {
       allowUserCardOpen: parsed?.allowUserCardOpen ?? true,
       showNoticeBellOnHome: parsed?.showNoticeBellOnHome ?? true,
       showGalleryOnHome: parsed?.showGalleryOnHome ?? true,
+      demoRoles: {
+        super_admin: rawDemoRoles.super_admin ?? DEFAULT_DEMO_ROLES.super_admin,
+        admin: rawDemoRoles.admin ?? DEFAULT_DEMO_ROLES.admin,
+        manager: rawDemoRoles.manager ?? DEFAULT_DEMO_ROLES.manager,
+        volunteer: rawDemoRoles.volunteer ?? DEFAULT_DEMO_ROLES.volunteer,
+        user: rawDemoRoles.user ?? DEFAULT_DEMO_ROLES.user,
+      },
     };
   } catch {
     return DEFAULT_SITE_SETTINGS;

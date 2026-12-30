@@ -180,6 +180,95 @@ export function SettingsTab({
             <span>হোমে কাজের ছবি</span>
           </label>
         </div>
+
+        <div className="bg-slate-50 border border-blue-100 rounded-xl p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold text-slate-800">
+                ডেমো লগইন কন্ট্রোল (রোল অনুযায়ী ON / OFF)
+              </p>
+              <p className="text-[11px] text-slate-500">
+                যেই রোলগুলো অন থাকবে, শুধু সেগুলো লগইন পেজে দেখাবে। সব অফ করলে লগইন পেজ থেকে ডেমো লগইন অংশটি চলে যাবে।
+              </p>
+            </div>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setSiteSettings((s) => ({
+                    ...s,
+                    demoRoles: {
+                      super_admin: true,
+                      admin: true,
+                      manager: true,
+                      volunteer: true,
+                      user: true,
+                    },
+                  }))
+                }
+                className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-[11px] font-bold hover:bg-emerald-200 cursor-pointer"
+              >
+                সব অন
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSiteSettings((s) => ({
+                    ...s,
+                    demoRoles: {
+                      super_admin: false,
+                      admin: false,
+                      manager: false,
+                      volunteer: false,
+                      user: false,
+                    },
+                  }))
+                }
+                className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 text-[11px] font-bold hover:bg-rose-200 cursor-pointer"
+              >
+                সব অফ
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-xs">
+            {(
+              [
+                ["super_admin", "সুপার অ্যাডমিন"],
+                ["admin", "অ্যাডমিন"],
+                ["manager", "ম্যানেজার"],
+                ["volunteer", "স্বেচ্ছাসেবক"],
+                ["user", "সাধারণ ইউজার"],
+              ] as const
+            ).map(([roleKey, roleLabel]) => (
+              <label
+                key={roleKey}
+                className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-2 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(siteSettings.demoRoles?.[roleKey])}
+                  onChange={(e) =>
+                    setSiteSettings((s) => ({
+                      ...s,
+                      demoRoles: {
+                        ...(s.demoRoles || {
+                          super_admin: true,
+                          admin: true,
+                          manager: true,
+                          volunteer: true,
+                          user: true,
+                        }),
+                        [roleKey]: e.target.checked,
+                      },
+                    }))
+                  }
+                />
+                <span className="font-medium text-slate-700">{roleLabel}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
         <div className="flex gap-2">
           <button
             type="submit"

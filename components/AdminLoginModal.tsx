@@ -2,7 +2,17 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { fetchSiteSettings } from "@/lib/site-settings";
+import {
+  DEFAULT_DEMO_ROLES,
+  fetchSiteSettings,
+  type DemoRolesConfig,
+} from "@/lib/site-settings";
+import {
+  DEMO_ACCOUNTS,
+  matchDemoCredentials,
+  setDemoSession,
+} from "@/lib/demo-mode";
+import type { UserRole } from "@/lib/roles";
 import {
   isEmailIdentifier,
   normalizeBdPhone,
@@ -38,10 +48,30 @@ export default function AdminLoginModal({
   const [fullName, setFullName] = useState("");
   const [msg, setMsg] = useState("");
   const [loading, setLoading] = useState(false);
+  const [demoRoles, setDemoRoles] = useState<DemoRolesConfig>(DEFAULT_DEMO_ROLES);
+
+  const handleDemoLogin = useCallback(
+    (role: UserRole) => {
+      if (!demoRoles[role]) {
+        setMsg("এই রোলের ডেমো লগইন বর্তমানে বন্ধ রাখা হয়েছে।");
+        return;
+      }
+      setDemoSession(role);
+      setMsg("ডেমো লগইন সফল! ড্যাশবোর্ডে নিয়ে যাচ্ছি...");
+      onLoginSuccess({ isAdmin: role !== "user" });
+      setTimeout(() => {
+        window.location.replace("/dashboard");
+      }, 250);
+    },
+    [demoRoles, onLoginSuccess]
+  );
 
   useEffect(() => {
     if (mode) {
       setTab(mode);
+      fetchSiteSettings()
+        .then((s) => setDemoRoles(s.demoRoles))
+        .catch(() => {});
       let kicked = false;
       try {
         kicked =
@@ -184,6 +214,16 @@ export default function AdminLoginModal({
       const rawId = identifier.trim();
       if (!rawId) {
         setMsg("ইমেইল অথবা মোবাইল নম্বর লিখুন।");
+        return;
+      }
+
+      const matchedDemo = matchDemoCredentials(rawId, password);
+      if (matchedDemo) {
+        if (!demoRoles[matchedDemo.role]) {
+          setMsg("এই রোলের ডেমো লগইন বর্তমানে সুপার অ্যাডমিন কর্তৃক বন্ধ রাখা হয়েছে।");
+          return;
+        }
+        handleDemoLogin(matchedDemo.role);
         return;
       }
 
@@ -478,6 +518,46 @@ export default function AdminLoginModal({
                 : "অ্যাকাউন্ট তৈরি করুন →"}
             </button>
           </form>
+
+          {tab === "login" &&
+            DEMO_ACCOUNTS.some((acc) => demoRoles[acc.role]) && (
+              <div className="mt-4 pt-3.5 border-t border-slate-200 space-y-2.5 max-h-60 overflow-y-auto pr-0.5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-extrabold text-blue-900">
+                    ডেমো লগইন (শুধুমাত্র দেখার জন্য)
+                  </p>
+                  <span className="text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 px-2 py-0.5 rounded-full">
+                    ক্রমিক নং ও জন্ম তারিখ লুকানো থাকবে
+                  </span>
+                </div>
+                <div className="space-y-1.5">
+                  {DEMO_ACCOUNTS.filter((acc) => demoRoles[acc.role]).map(
+                    (acc) => (
+                      <div
+                        key={acc.role}
+                        className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">
+                            {acc.label}
+                          </p>
+                          <p className="text-[11px] text-slate-600 font-mono truncate">
+                            {acc.email} • {acc.password}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDemoLogin(acc.role)}
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+                        >
+                          ডেমো লগইন
+                        </button>
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
         </div>
       </div>
     </div>
