@@ -64,7 +64,7 @@ export async function GET() {
       let voterQueryOk = true;
       let useStarFallback = false;
 
-      while (page < 15) {
+      while (page < 50) {
         const from = page * pageSize;
         const to = from + pageSize - 1;
         const res = await admin
@@ -102,7 +102,7 @@ export async function GET() {
       }
     }
 
-    // Fallback to anon client + SECURITY DEFINER RPCs
+    // Fallback to anon client + SECURITY DEFINER RPCs (paginated to bypass PostgREST 1000-row cap)
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
     const anonKey = process.env.NEXT_PUBLIC_SUPABASE_KEY?.trim();
     if (url && anonKey) {
@@ -110,14 +110,13 @@ export async function GET() {
         auth: { persistSession: false, autoRefreshToken: false },
       });
 
-      const [areasRpcRes, areasTableRes, votersRpcRes] = await Promise.all([
+      const [areasRpcRes, areasTableRes] = await Promise.all([
         anonClient.rpc("get_demo_preview_areas"),
         anonClient
           .from("areas")
           .select("id,name")
           .is("deleted_at", null)
           .order("name"),
-        anonClient.rpc("get_demo_preview_voters"),
       ]);
 
       const realAreas =
@@ -131,14 +130,28 @@ export async function GET() {
           ? areasTableRes.data
           : null;
 
-      const realVoters =
-        !votersRpcRes.error && Array.isArray(votersRpcRes.data)
-          ? votersRpcRes.data.map(maskVoterRow)
-          : null;
+      const pagedRpcVoters: Record<string, unknown>[] = [];
+      let rpcOk = true;
+      const rpcPageSize = 1000;
+      for (let rpcPage = 0; rpcPage < 50; rpcPage += 1) {
+        const from = rpcPage * rpcPageSize;
+        const to = from + rpcPageSize - 1;
+        const votersRpcRes = await anonClient
+          .rpc("get_demo_preview_voters")
+          .range(from, to);
 
-      if (votersRpcRes.error) {
-        debugError = votersRpcRes.error.message || debugError;
+        if (votersRpcRes.error) {
+          rpcOk = false;
+          debugError = votersRpcRes.error.message || debugError;
+          break;
+        }
+        const rows = (votersRpcRes.data || []) as Record<string, unknown>[];
+        if (rows.length === 0) break;
+        pagedRpcVoters.push(...rows);
+        if (rows.length < rpcPageSize) break;
       }
+
+      const realVoters = rpcOk ? pagedRpcVoters.map(maskVoterRow) : null;
 
       if (realAreas || realVoters) {
         return NextResponse.json({
