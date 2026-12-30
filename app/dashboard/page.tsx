@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { supabase } from "@/lib/supabase";
 import {
   parseVoterExcel,
@@ -91,7 +92,6 @@ import {
   VolunteerTaskType,
   Voter,
 } from "@/lib/dashboard-types";
-import PrintLayoutSection from "@/components/PrintLayoutSection";
 import { DialogModal, DialogState } from "@/components/ui/DialogModal";
 import {
   AREA_ORDER_KEY,
@@ -107,22 +107,24 @@ import {
   must,
 } from "./utils";
 import { SearchTab, WardStat } from "./tabs/SearchTab";
-import { StatsTab } from "./tabs/StatsTab";
-import { OpinionsTab } from "./tabs/OpinionsTab";
 import { MyOpinionsTab } from "./tabs/MyOpinionsTab";
 import { MyInfoTab } from "./tabs/MyInfoTab";
-import { ActivityLogTab } from "./tabs/ActivityLogTab";
-import { RequestsTab } from "./tabs/RequestsTab";
-import { NoticeTab } from "./tabs/NoticeTab";
-import { PublicInfoTab } from "./tabs/PublicInfoTab";
-import { VolunteersTab } from "./tabs/VolunteersTab";
 import { VolunteerHubTab } from "./tabs/VolunteerHubTab";
-import { UploadTab } from "./tabs/UploadTab";
-import { SettingsTab } from "./tabs/SettingsTab";
-import { AiSettingsTab } from "./tabs/AiSettingsTab";
-import { ProfileTab } from "./tabs/ProfileTab";
-import { UsersTab } from "./tabs/UsersTab";
-import { RecycleBinTab } from "./tabs/RecycleBinTab";
+
+const PrintLayoutSection = dynamic(() => import("@/components/PrintLayoutSection"), { ssr: false });
+const StatsTab = dynamic(() => import("./tabs/StatsTab").then((m) => m.StatsTab), { ssr: false });
+const OpinionsTab = dynamic(() => import("./tabs/OpinionsTab").then((m) => m.OpinionsTab), { ssr: false });
+const ActivityLogTab = dynamic(() => import("./tabs/ActivityLogTab").then((m) => m.ActivityLogTab), { ssr: false });
+const RequestsTab = dynamic(() => import("./tabs/RequestsTab").then((m) => m.RequestsTab), { ssr: false });
+const NoticeTab = dynamic(() => import("./tabs/NoticeTab").then((m) => m.NoticeTab), { ssr: false });
+const PublicInfoTab = dynamic(() => import("./tabs/PublicInfoTab").then((m) => m.PublicInfoTab), { ssr: false });
+const VolunteersTab = dynamic(() => import("./tabs/VolunteersTab").then((m) => m.VolunteersTab), { ssr: false });
+const UploadTab = dynamic(() => import("./tabs/UploadTab").then((m) => m.UploadTab), { ssr: false });
+const SettingsTab = dynamic(() => import("./tabs/SettingsTab").then((m) => m.SettingsTab), { ssr: false });
+const AiSettingsTab = dynamic(() => import("./tabs/AiSettingsTab").then((m) => m.AiSettingsTab), { ssr: false });
+const ProfileTab = dynamic(() => import("./tabs/ProfileTab").then((m) => m.ProfileTab), { ssr: false });
+const UsersTab = dynamic(() => import("./tabs/UsersTab").then((m) => m.UsersTab), { ssr: false });
+const RecycleBinTab = dynamic(() => import("./tabs/RecycleBinTab").then((m) => m.RecycleBinTab), { ssr: false });
 import { VoterCardModal } from "./components/VoterCardModal";
 import { FamilyModal } from "./components/FamilyModal";
 import { SlipLogModal } from "./components/SlipLogModal";
@@ -866,14 +868,21 @@ export default function DashboardPage() {
         return;
       }
 
+      // Instant cache-first hydration so UI opens immediately while fresh data syncs
+      void hydrateFromOffline(uid);
+
       let p: any = null;
+      let areaList: any[] | null = null;
+      let settingsRes: any = null;
       try {
-        const res = await supabase
-          .from("users")
-          .select("*")
-          .eq("id", uid)
-          .single();
-        p = res.data;
+        const [userRes, areasRes, fetchedSettings] = await Promise.all([
+          supabase.from("users").select("*").eq("id", uid).single(),
+          supabase.from("areas").select("*").is("deleted_at", null).order("name"),
+          fetchSiteSettings(),
+        ]);
+        p = userRes.data;
+        areaList = areasRes.data;
+        settingsRes = fetchedSettings;
       } catch {}
       if (!active) return;
       if (!p) {
@@ -886,23 +895,13 @@ export default function DashboardPage() {
         window.location.replace("/?login=1");
         return;
       }
-      if (!isAdminRole(p?.role)) {
-        const settings = await fetchSiteSettings();
-        if (!active) return;
-        if (settings.maintenanceMode) {
-          window.location.replace("/maintenance");
-          return;
-        }
+      if (!isAdminRole(p?.role) && settingsRes?.maintenanceMode) {
+        window.location.replace("/maintenance");
+        return;
       }
       profileRef.current = p as UserProfile;
       setProfile(p as UserProfile);
 
-      const { data: areaList } = await supabase
-        .from("areas")
-        .select("*")
-        .is("deleted_at", null)
-        .order("name");
-      if (!active) return;
       const orderedAreas = applySavedAreaOrder((areaList as AreaRow[]) || []);
       setAreas(orderedAreas);
       if (orderedAreas[0]) setUploadAreaId(orderedAreas[0].id);
@@ -924,15 +923,15 @@ export default function DashboardPage() {
         }
       }
       await Promise.all([
-        loadVoters(),
+        loadVoters(true),
         loadUserActivity(uid),
         loadUploads(),
         loadUserDobRequests(uid),
         loadSiteSettings(),
+        ...(isAdminRole(p?.role) || isManagerRole(p?.role) ? [loadAdminData()] : []),
       ]);
-      if (isAdminRole(p?.role) || isManagerRole(p?.role)) {
-        await loadAdminData();
-      } else {
+      setLoading(false);
+      if (!isAdminRole(p?.role) && !isManagerRole(p?.role)) {
         const [{ data: myOps }, { data: volTasks }, { data: volChecks }] =
           await Promise.all([
             supabase.rpc("get_my_opinions"),
@@ -1009,7 +1008,7 @@ export default function DashboardPage() {
         siteSettings,
         publicInfo,
       }).then(() => setOfflineSnapshotAt(now));
-    }, 500);
+    }, 2500);
     return () => clearTimeout(timer);
   }, [profile, areas, myAreaIds, allVoters, printLayout, siteSettings, publicInfo]);
 

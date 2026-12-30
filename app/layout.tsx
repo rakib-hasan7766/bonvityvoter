@@ -1,8 +1,13 @@
 import type { Metadata, Viewport } from "next";
+import dynamic from "next/dynamic";
 import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import { PushNotificationGate } from "@/components/PushNotificationGate";
-import { PortalAiWidget } from "@/components/PortalAiWidget";
 import "./globals.css";
+
+const PortalAiWidget = dynamic(
+  () => import("@/components/PortalAiWidget").then((m) => m.PortalAiWidget),
+  { ssr: false }
+);
 
 export const metadata: Metadata = {
   title: "বনভেটি ২০২৭ — মোঃ আব্দুর রউফ (বিমান)",
